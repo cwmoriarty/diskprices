@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 
 const repoUrl = process.env.REPO_URL || 'https://github.com/cwmoriarty/diskprices';
 const htmlPath = path.resolve(process.cwd(), 'public', 'index.html');
+const appJsPath = path.resolve(process.cwd(), 'public', 'app.js');
 
 function gitValue(cmd, fallback) {
   try {
@@ -32,4 +33,9 @@ html = html.replace(
 html = html.replace(/href="\/styles\.css(?:\?v=[^"]*)?"/, `href="/styles.css?v=${shortSha}"`);
 html = html.replace(/src="\/app\.js(?:\?v=[^"]*)?"/, `src="/app.js?v=${shortSha}"`);
 fs.writeFileSync(htmlPath, html, 'utf8');
+
+let appJs = fs.readFileSync(appJsPath, 'utf8');
+appJs = appJs.replace(/from '\.\/planner\.mjs(?:\?v=[^']*)?'/, `from './planner.mjs?v=${shortSha}'`);
+fs.writeFileSync(appJsPath, appJs, 'utf8');
+
 console.log(`[stamp] Updated .libleft & asset versions -> ${shortSha} (${updated})`);
