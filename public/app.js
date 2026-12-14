@@ -667,6 +667,8 @@ function compareItems(a, b, key, dir) {
   return a.price_per_gb - b.price_per_gb;
 }
 
+const AMAZON_PARTNER_TAG = 'diskprices0e6-20';
+
 function updateExternalSearchLinks() {
   const parts = [];
   if (state.q.trim()) parts.push(state.q.trim());
@@ -708,7 +710,7 @@ function updateExternalSearchLinks() {
   const ebayCond = state.conditions.size === 1 && state.conditions.has('new') ? '&LH_ItemCondition=1000' : '';
 
   els.jumpEbay.href = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
-  els.jumpAmazon.href = `https://www.amazon.com/s?k=${qEnc}&s=price-asc-rank`;
+  els.jumpAmazon.href = `https://www.amazon.com/s?k=${qEnc}&s=price-asc-rank&tag=${AMAZON_PARTNER_TAG}`;
   els.jumpBestbuy.href = `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`;
   els.jumpNewegg.href = `https://www.newegg.com/p/pl?d=${qEnc}&Order=1`;
 }
