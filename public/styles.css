@@ -2541,53 +2541,104 @@ dialog.modal::backdrop {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 14px;
+  gap: 8px 12px;
 }
 
 .xy-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px;
 }
 
-.xy-select-wrap {
+.xy-pill-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  gap: 5px;
 }
 
-.xy-select-wrap select {
-  font-family: inherit;
-  font-size: 0.75rem;
-  color: var(--text);
-  background-color: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 8px;
-}
-
-.xy-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  user-select: none;
-}
-
-.xy-toggle[hidden] {
+.xy-pill-group[hidden],
+.xy-sep[hidden],
+.xy-pill[hidden] {
   display: none;
+}
+
+.xy-sep {
+  inline-size: 0;
+  block-size: 16px;
+  border-inline-start: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.xy-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--raised);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xy-pill,
+  .xy-legend-btn {
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+  }
+}
+
+@media (hover: hover) {
+  .xy-pill:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+}
+
+.xy-pill[aria-pressed="true"] {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.xy-pill:focus-visible,
+.xy-legend-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .xy-pill,
+  .xy-legend-btn {
+    min-block-size: 36px;
+    padding-inline: 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .xy-pill[aria-pressed="true"],
+  .xy-legend-btn[aria-pressed="true"] {
+    border-color: Highlight;
+    color: Highlight;
+  }
 }
 
 .xy-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .xy-legend-btn {
@@ -2595,20 +2646,23 @@ dialog.modal::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background-color: var(--raised);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.xy-legend-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
+@media (hover: hover) {
+  .xy-legend-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
 }
 
 .xy-legend-btn[aria-pressed="false"] {

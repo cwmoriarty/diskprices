@@ -394,11 +394,11 @@ const els = {
   xyDetails: document.getElementById('xy-details'),
   xySummaryLabel: document.getElementById('xy-summary-label'),
   xyPill: document.getElementById('xy-pill'),
-  xyYSelect: document.getElementById('xy-y-select'),
+  xyToolbar: document.getElementById('xy-toolbar'),
+  xyYPills: document.getElementById('xy-y-pills'),
+  xyYSep: document.getElementById('xy-y-sep'),
   xyLogX: document.getElementById('xy-log-x'),
-  xyClipWrap: document.getElementById('xy-clip-wrap'),
   xyClipOutliers: document.getElementById('xy-clip-outliers'),
-  xyClipLabel: document.getElementById('xy-clip-label'),
   xyLegend: document.getElementById('xy-legend'),
   xyStage: document.getElementById('xy-stage'),
   xySvg: document.getElementById('xy-svg'),
@@ -2957,13 +2957,13 @@ function renderXySelectedCard(point) {
   buy.href = safeUrl(buyInfo.url);
   buy.target = '_blank';
   buy.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-  buy.append(document.createTextNode('Open listing'), makeExtIcon(12));
+  buy.append(document.createTextNode('Open'), makeExtIcon(12));
   actions.append(buy);
 
   const jumpBtn = document.createElement('button');
   jumpBtn.type = 'button';
   jumpBtn.className = 'btn btn-secondary btn-xs';
-  jumpBtn.textContent = 'Jump to row';
+  jumpBtn.textContent = 'Row';
   jumpBtn.addEventListener('click', () => jumpToTableRow(item.id));
   actions.append(jumpBtn);
 
@@ -2971,7 +2971,7 @@ function renderXySelectedCard(point) {
   const pinBtn = document.createElement('button');
   pinBtn.type = 'button';
   pinBtn.className = 'btn btn-secondary btn-xs';
-  pinBtn.textContent = isPinned ? 'Pinned ✓' : '+ Compare';
+  pinBtn.textContent = isPinned ? 'Pinned' : 'Compare';
   pinBtn.addEventListener('click', () => {
     togglePin(item.id, null, item.title);
     renderTableBody(getFilteredItems());
@@ -3006,6 +3006,17 @@ function renderXySelectedCard(point) {
   els.xySelectedCard.replaceChildren(info, actions);
 }
 
+function syncXyToolbarTabindex() {
+  if (!els.xyToolbar || 'focusGroup' in HTMLElement.prototype) return;
+  const btns = [...els.xyToolbar.querySelectorAll('button:not([hidden])')].filter((b) => !b.closest('[hidden]'));
+  if (btns.length === 0) return;
+  const hasActive = btns.some((b) => b.tabIndex === 0);
+  btns.forEach((b, i) => {
+    if (!hasActive) b.tabIndex = i === 0 ? 0 : -1;
+    else if (b.tabIndex !== 0) b.tabIndex = -1;
+  });
+}
+
 function renderXyScatter(filtered) {
   lastScatterFiltered = filtered || [];
   const options = getScatterYOptions(state.category);
@@ -3014,10 +3025,33 @@ function renderXyScatter(filtered) {
     state.xyYMode = validIds.has(getDefaultXyYMode()) ? getDefaultXyYMode() : options[0].id;
   }
 
-  els.xyYSelect.replaceChildren(...options.map((o) => new Option(o.label, o.id)));
-  els.xyYSelect.value = state.xyYMode;
-  els.xyLogX.checked = state.xyLogX;
-  els.xyClipOutliers.checked = state.xyClipOutliers;
+  const showYPills = options.length > 1;
+  if (els.xyYPills) {
+    els.xyYPills.hidden = !showYPills;
+    if (els.xyYSep) els.xyYSep.hidden = !showYPills;
+    if (showYPills) {
+      els.xyYPills.replaceChildren(
+        ...options.map((o) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'xy-pill';
+          btn.setAttribute('aria-pressed', String(state.xyYMode === o.id));
+          btn.textContent = o.label;
+          btn.addEventListener('click', () => {
+            if (state.xyYMode === o.id) return;
+            state.xyYMode = o.id;
+            renderXyScatter(lastScatterFiltered);
+          });
+          return btn;
+        })
+      );
+    } else {
+      els.xyYPills.replaceChildren();
+    }
+  }
+
+  els.xyLogX.setAttribute('aria-pressed', String(state.xyLogX));
+  els.xyClipOutliers.setAttribute('aria-pressed', String(state.xyClipOutliers));
 
   const model = buildScatterModel(lastScatterFiltered, {
     category: state.category,
@@ -3027,15 +3061,11 @@ function renderXyScatter(filtered) {
     hiddenSeries: state.xyHiddenSeries,
   });
 
-  els.xySummaryLabel.textContent = `XY Value Graph · $ vs ${model.yLabel}`;
-  els.xyPill.textContent = model.points.length > 0
-    ? `${model.points.length} plotted · click any dot`
-    : 'No plottable points';
+  els.xySummaryLabel.textContent = 'XY Plot';
+  els.xyPill.textContent = model.points.length > 0 ? String(model.points.length) : '0';
 
-  els.xyClipWrap.hidden = !model.hasExtremeOutliers || state.xyLogX;
-  els.xyClipLabel.textContent = model.clippedCount > 0
-    ? `Trim ${model.clippedCount} outlier${model.clippedCount === 1 ? '' : 's'}`
-    : 'Trim outliers';
+  els.xyClipOutliers.hidden = !model.hasExtremeOutliers || state.xyLogX;
+  els.xyClipOutliers.textContent = 'Trim';
 
   els.xyLegend.replaceChildren(
     ...model.seriesList.map((s) => {
@@ -3046,7 +3076,7 @@ function renderXyScatter(filtered) {
       const dot = document.createElement('span');
       dot.className = `xy-legend-swatch ${s.cls || 'xy-s-5'}`;
       const txt = document.createElement('span');
-      txt.textContent = `${s.label} (${s.count})`;
+      txt.textContent = `${s.label} ${s.count}`;
       btn.append(dot, txt);
       btn.addEventListener('click', () => {
         if (state.xyHiddenSeries.has(s.id)) state.xyHiddenSeries.delete(s.id);
@@ -3056,6 +3086,7 @@ function renderXyScatter(filtered) {
       return btn;
     })
   );
+  syncXyToolbarTabindex();
 
   const selectedPt = state.xySelectedId
     ? model.points.find((p) => p.id === state.xySelectedId) || null
@@ -3763,20 +3794,38 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.xyYSelect.addEventListener('change', () => {
-    state.xyYMode = els.xyYSelect.value;
+  els.xyLogX.addEventListener('click', () => {
+    state.xyLogX = !state.xyLogX;
     renderXyScatter(lastScatterFiltered);
   });
 
-  els.xyLogX.addEventListener('change', () => {
-    state.xyLogX = els.xyLogX.checked;
+  els.xyClipOutliers.addEventListener('click', () => {
+    state.xyClipOutliers = !state.xyClipOutliers;
     renderXyScatter(lastScatterFiltered);
   });
 
-  els.xyClipOutliers.addEventListener('change', () => {
-    state.xyClipOutliers = els.xyClipOutliers.checked;
-    renderXyScatter(lastScatterFiltered);
-  });
+  if (els.xyToolbar && !('focusGroup' in HTMLElement.prototype)) {
+    const getToolbarBtns = () => [...els.xyToolbar.querySelectorAll('button:not([hidden])')].filter((b) => !b.closest('[hidden]'));
+    els.xyToolbar.addEventListener('focusin', ({ target }) => {
+      const btns = getToolbarBtns();
+      if (btns.includes(target)) btns.forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
+    });
+    els.xyToolbar.addEventListener('keydown', (e) => {
+      const btns = getToolbarBtns();
+      const idx = btns.indexOf(document.activeElement);
+      if (idx === -1) return;
+      const rtl = getComputedStyle(els.xyToolbar).direction === 'rtl';
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (idx + (rtl ? -1 : 1) + btns.length) % btns.length;
+      else if (e.key === 'ArrowLeft') next = (idx + (rtl ? 1 : -1) + btns.length) % btns.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = btns.length - 1;
+      if (next !== -1) {
+        e.preventDefault();
+        btns[next].focus();
+      }
+    });
+  }
 
   els.xyDetails.addEventListener('toggle', () => {
     if (els.xyDetails.open) renderXyScatter(lastScatterFiltered);

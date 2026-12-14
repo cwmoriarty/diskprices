@@ -9,9 +9,9 @@ export const SCATTER_SERIES_STYLES = {
   amd: { label: 'AMD', cssVar: '--xy-series-2', cls: 'xy-s-2' },
   intel: { label: 'Intel', cssVar: '--xy-series-3', cls: 'xy-s-3' },
   hdd: { label: 'HDD', cssVar: '--xy-series-1', cls: 'xy-s-1' },
-  ssd: { label: 'SSD / NVMe', cssVar: '--xy-series-3', cls: 'xy-s-3' },
-  external: { label: 'External', cssVar: '--xy-series-4', cls: 'xy-s-4' },
-  flash: { label: 'Flash / Media', cssVar: '--xy-series-5', cls: 'xy-s-5' },
+  ssd: { label: 'SSD', cssVar: '--xy-series-3', cls: 'xy-s-3' },
+  external: { label: 'Ext', cssVar: '--xy-series-4', cls: 'xy-s-4' },
+  flash: { label: 'Flash', cssVar: '--xy-series-5', cls: 'xy-s-5' },
   ddr5: { label: 'DDR5', cssVar: '--xy-series-1', cls: 'xy-s-1' },
   ddr4: { label: 'DDR4', cssVar: '--xy-series-3', cls: 'xy-s-3' },
   ddr3: { label: 'DDR3', cssVar: '--xy-series-4', cls: 'xy-s-4' },
@@ -22,31 +22,31 @@ export const SCATTER_SERIES_STYLES = {
 export function getScatterYOptions(category) {
   if (category === 'gpu') {
     return [
-      { id: 'g3d', label: 'PassMark G3D Mark' },
-      { id: 'vram', label: 'VRAM (GB)' },
-      { id: 'fp16', label: 'FP16 TFLOPS' },
-      { id: 'bw', label: 'Memory BW (GB/s)' },
-      { id: 'tok_s', label: 'Est. LLM Speed (tok/s)' },
-      { id: 'gb6_vulkan', label: 'Geekbench 6 Vulkan' },
-      { id: 'gb6_opencl', label: 'Geekbench 6 OpenCL' },
+      { id: 'g3d', label: 'G3D' },
+      { id: 'vram', label: 'VRAM' },
+      { id: 'fp16', label: 'FP16' },
+      { id: 'bw', label: 'BW' },
+      { id: 'tok_s', label: 'tok/s' },
+      { id: 'gb6_vulkan', label: 'Vulkan' },
+      { id: 'gb6_opencl', label: 'OpenCL' },
     ];
   }
   if (category === 'cpu') {
     return [
-      { id: 'passmark', label: 'PassMark CPU Mark' },
-      { id: 'gb6_multi', label: 'Geekbench 6 Multi' },
-      { id: 'gb6_single', label: 'Geekbench 6 Single' },
-      { id: 'cores', label: 'Core Count' },
+      { id: 'passmark', label: 'PM' },
+      { id: 'gb6_multi', label: 'GB' },
+      { id: 'gb6_single', label: 'GB 1T' },
+      { id: 'cores', label: 'Cores' },
     ];
   }
   if (category === 'ram') {
     return [
-      { id: 'capacity', label: 'Capacity (GB)' },
-      { id: 'speed', label: 'Speed (MT/s)' },
+      { id: 'capacity', label: 'GB' },
+      { id: 'speed', label: 'MT/s' },
     ];
   }
   return [
-    { id: 'capacity', label: 'Capacity (TB)' },
+    { id: 'capacity', label: 'TB' },
   ];
 }
 
@@ -79,46 +79,46 @@ function classifySeries(item, category) {
 function extractYMetric(item, category, yMode) {
   if (category === 'gpu') {
     if (yMode === 'gb6_vulkan') {
-      return { y: item.gb6_vulkan, yLabel: 'Geekbench 6 Vulkan', unitFmt: (p) => `$${p.toFixed(2)}/Vulkan`, ratio: item.price_per_gb6_vulkan_1k };
+      return { y: item.gb6_vulkan, yLabel: 'Vulkan', unitFmt: (p) => `$${p.toFixed(2)}/Vulkan`, ratio: item.price_per_gb6_vulkan_1k };
     }
     if (yMode === 'gb6_opencl') {
-      return { y: item.gb6_opencl, yLabel: 'Geekbench 6 OpenCL', unitFmt: (p) => `$${p.toFixed(2)}/OpenCL`, ratio: item.price_per_gb6_opencl_1k };
+      return { y: item.gb6_opencl, yLabel: 'OpenCL', unitFmt: (p) => `$${p.toFixed(2)}/OpenCL`, ratio: item.price_per_gb6_opencl_1k };
     }
     if (yMode === 'vram') {
-      return { y: item.vram_gb, yLabel: 'VRAM (GB)', unitFmt: (p) => `$${p.toFixed(2)}/VRAM`, ratio: item.price_per_vram_gb };
+      return { y: item.vram_gb, yLabel: 'VRAM', unitFmt: (p) => `$${p.toFixed(2)}/VRAM`, ratio: item.price_per_vram_gb };
     }
     if (yMode === 'fp16') {
-      return { y: item.fp16_tflops, yLabel: 'FP16 TFLOPS', unitFmt: (p) => `$${p.toFixed(2)}/TFLOP`, ratio: item.price_per_tflop };
+      return { y: item.fp16_tflops, yLabel: 'FP16', unitFmt: (p) => `$${p.toFixed(2)}/TFLOP`, ratio: item.price_per_tflop };
     }
     if (yMode === 'bw') {
       const ratio = item.vram_bw_gbs > 0 ? (item.total_price / item.vram_bw_gbs) * 100 : null;
-      return { y: item.vram_bw_gbs, yLabel: 'Memory BW (GB/s)', unitFmt: (p) => `$${p.toFixed(2)}/100 GB/s`, ratio };
+      return { y: item.vram_bw_gbs, yLabel: 'BW', unitFmt: (p) => `$${p.toFixed(2)}/100 GB/s`, ratio };
     }
     if (yMode === 'tok_s') {
-      return { y: item.est_tok_s, yLabel: 'Est. LLM Speed (tok/s)', unitFmt: (p) => `$${p.toFixed(2)}/(tok/s)`, ratio: item.price_per_tok_s };
+      return { y: item.est_tok_s, yLabel: 'tok/s', unitFmt: (p) => `$${p.toFixed(2)}/(tok/s)`, ratio: item.price_per_tok_s };
     }
-    return { y: item.g3d_score, yLabel: 'PassMark G3D Mark', unitFmt: (p) => `$${p.toFixed(2)}/G3D`, ratio: item.price_per_g3d_1k };
+    return { y: item.g3d_score, yLabel: 'G3D', unitFmt: (p) => `$${p.toFixed(2)}/G3D`, ratio: item.price_per_g3d_1k };
   }
   if (category === 'cpu') {
     if (yMode === 'gb6_multi') {
-      return { y: item.gb6_multi, yLabel: 'Geekbench 6 Multi', unitFmt: (p) => `$${p.toFixed(2)}/GB`, ratio: item.price_per_gb6_1k };
+      return { y: item.gb6_multi, yLabel: 'GB', unitFmt: (p) => `$${p.toFixed(2)}/GB`, ratio: item.price_per_gb6_1k };
     }
     if (yMode === 'gb6_single') {
-      return { y: item.gb6_single, yLabel: 'Geekbench 6 Single', unitFmt: (p) => `$${p.toFixed(2)}/GB 1T`, ratio: item.price_per_gb6_single_1k };
+      return { y: item.gb6_single, yLabel: 'GB 1T', unitFmt: (p) => `$${p.toFixed(2)}/GB 1T`, ratio: item.price_per_gb6_single_1k };
     }
     if (yMode === 'cores') {
       return { y: item.cpu_cores, yLabel: 'Cores', unitFmt: (p) => `$${p.toFixed(2)}/core`, ratio: item.price_per_core };
     }
-    return { y: item.passmark_score, yLabel: 'PassMark CPU Mark', unitFmt: (p) => `$${p.toFixed(2)}/PM`, ratio: item.price_per_passmark_1k };
+    return { y: item.passmark_score, yLabel: 'PM', unitFmt: (p) => `$${p.toFixed(2)}/PM`, ratio: item.price_per_passmark_1k };
   }
   if (category === 'ram') {
     if (yMode === 'speed') {
-      return { y: item.speed_mts, yLabel: 'Speed (MT/s)', unitFmt: () => `$${item.price_per_gb.toFixed(2)}/GB`, ratio: item.price_per_gb };
+      return { y: item.speed_mts, yLabel: 'MT/s', unitFmt: () => `$${item.price_per_gb.toFixed(2)}/GB`, ratio: item.price_per_gb };
     }
-    return { y: item.capacity_gb, yLabel: 'Capacity (GB)', unitFmt: (p) => `$${p.toFixed(2)}/GB`, ratio: item.price_per_gb };
+    return { y: item.capacity_gb, yLabel: 'GB', unitFmt: (p) => `$${p.toFixed(2)}/GB`, ratio: item.price_per_gb };
   }
   const tb = item.capacity_gb ? item.capacity_gb / 1000 : null;
-  return { y: tb, yLabel: 'Capacity (TB)', unitFmt: (p) => `$${p.toFixed(2)}/TB`, ratio: item.price_per_tb };
+  return { y: tb, yLabel: 'TB', unitFmt: (p) => `$${p.toFixed(2)}/TB`, ratio: item.price_per_tb };
 }
 
 function shortLabelForItem(item, category) {
@@ -384,7 +384,7 @@ export function renderScatterSvg({
         y: height / 2,
         'text-anchor': 'middle',
         class: 'xy-empty-text',
-      }, 'No plottable items match the current filters.')
+      }, 'No points.')
     );
     if (tooltip) tooltip.hidden = true;
     return;
@@ -442,7 +442,7 @@ export function renderScatterSvg({
     y: height - 6,
     'text-anchor': 'middle',
     class: 'xy-axis-title',
-  }, `$ (USD)${model.logX ? ' · log scale' : ''} →`));
+  }, model.logX ? '$ (log)' : '$'));
   gridGroup.append(svgEl('text', {
     x: 13,
     y: pad.top + plotH / 2,
@@ -451,12 +451,12 @@ export function renderScatterSvg({
     class: 'xy-axis-title',
   }, model.yLabel));
 
-  // Top-left "Better value" indicator (just like PassMark's XY scatter graph)
+  // Top-left value direction cue
   gridGroup.append(svgEl('text', {
     x: pad.left + 8,
     y: pad.top + 13,
     class: 'xy-best-cue',
-  }, '↖ Better value'));
+  }, '↖ Best'));
   svg.append(gridGroup);
 
   // Median value reference line (linear scale only so straight ray is mathematically accurate)
@@ -515,7 +515,6 @@ export function renderScatterSvg({
       bits.push(pt.item.recording_tech === 'possible_smr' ? 'Possible SMR' : pt.item.recording_tech);
     }
     if (category === 'ram' && pt.item.kit_label) bits.push(pt.item.kit_label);
-    bits.push('Click to inspect');
     sub.textContent = bits.filter(Boolean).join(' · ');
 
     tooltip.append(title, metrics, sub);

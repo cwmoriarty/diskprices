@@ -58,7 +58,7 @@ test('buildScatterModel handles GPU, CPU, RAM, and Storage modes + outlier trimm
   );
   assert.equal(storageModel.points.length, 2);
   assert.equal(storageModel.points[0].y, 14);
-  assert.equal(storageModel.yLabel, 'Capacity (TB)');
+  assert.equal(storageModel.yLabel, 'TB');
 });
 
 test('niceTicks, fmtCompactAxisVal, and getScatterYOptions cover all 4 categories', () => {

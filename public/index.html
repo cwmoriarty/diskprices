@@ -602,7 +602,6 @@
           <details class="tool-disclosure" id="breakdown-details">
             <summary class="tool-disclosure-summary">
               <span id="breakdown-summary-label">$/TB by Type</span>
-              <span class="meta-pill tabular" id="breakdown-pill">Click to filter</span>
             </summary>
             <div class="disclosure-body">
               <div class="breakdown-list" id="breakdown-list"></div>
@@ -612,29 +611,23 @@
 
         <details class="tool-disclosure xy-disclosure" id="xy-details" open>
           <summary class="tool-disclosure-summary">
-            <span id="xy-summary-label">XY Value Graph</span>
-            <span class="meta-pill tabular" id="xy-pill">Click any dot</span>
+            <span id="xy-summary-label">XY Plot</span>
+            <span class="meta-pill tabular" id="xy-pill">—</span>
           </summary>
           <div class="disclosure-body xy-body">
-            <div class="xy-toolbar">
+            <div class="xy-toolbar" id="xy-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="XY Plot controls" aria-controls="xy-svg">
               <div class="xy-controls">
-                <label class="xy-select-wrap">
-                  <span>Y-axis</span>
-                  <select id="xy-y-select" aria-label="XY chart Y-axis metric"></select>
-                </label>
-                <label class="xy-toggle" for="xy-log-x">
-                  <input type="checkbox" class="chk" id="xy-log-x">
-                  <span>Log $</span>
-                </label>
-                <label class="xy-toggle" id="xy-clip-wrap" for="xy-clip-outliers">
-                  <input type="checkbox" class="chk" id="xy-clip-outliers" checked>
-                  <span id="xy-clip-label">Trim outliers</span>
-                </label>
+                <div class="xy-pill-group" id="xy-y-pills" role="group" aria-label="Y-axis" hidden></div>
+                <span class="xy-sep" id="xy-y-sep" role="separator" aria-orientation="vertical" hidden></span>
+                <div class="xy-pill-group" role="group" aria-label="Scale">
+                  <button type="button" class="xy-pill" id="xy-log-x" aria-pressed="false">Log $</button>
+                  <button type="button" class="xy-pill" id="xy-clip-outliers" aria-pressed="true" hidden>Trim</button>
+                </div>
               </div>
-              <div class="xy-legend" id="xy-legend" aria-label="Toggle chart series"></div>
+              <div class="xy-legend" id="xy-legend" role="group" aria-label="Series"></div>
             </div>
             <div class="xy-stage" id="xy-stage">
-              <svg id="xy-svg" class="xy-svg" role="img" aria-label="Price versus value scatter graph"></svg>
+              <svg id="xy-svg" class="xy-svg" role="img" aria-label="XY Plot"></svg>
               <div id="xy-tooltip" class="xy-tooltip" role="tooltip" hidden></div>
             </div>
             <div class="xy-selected-card" id="xy-selected-card" hidden aria-live="polite"></div>
