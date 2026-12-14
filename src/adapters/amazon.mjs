@@ -1,0 +1,168 @@
+import { parseStorageListing } from '../parsers/storage.mjs';
+import { parseRamListing } from '../parsers/ram.mjs';
+
+const REGION_TOKEN_URL = {
+  na: 'https://api.amazon.com/auth/o2/token',
+  eu: 'https://api.amazon.co.uk/auth/o2/token',
+  fe: 'https://api.amazon.co.jp/auth/o2/token',
+};
+
+const MARKETPLACE_TO_LOCALE = {
+  'www.amazon.com': { locale: 'us', currency: 'USD' },
+  'www.amazon.co.uk': { locale: 'uk', currency: 'GBP' },
+  'www.amazon.de': { locale: 'de', currency: 'EUR' },
+  'www.amazon.ca': { locale: 'ca', currency: 'CAD' },
+  'www.amazon.fr': { locale: 'fr', currency: 'EUR' },
+  'www.amazon.it': { locale: 'it', currency: 'EUR' },
+  'www.amazon.es': { locale: 'es', currency: 'EUR' },
+  'www.amazon.in': { locale: 'in', currency: 'INR' },
+  'www.amazon.com.au': { locale: 'au', currency: 'AUD' },
+  'www.amazon.co.jp': { locale: 'jp', currency: 'JPY' },
+};
+
+const AMAZON_QUERIES = [
+  { category: 'storage', keywords: 'internal hard drive 3.5 inch NAS CMR' },
+  { category: 'storage', keywords: 'external hard drive desktop USB' },
+  { category: 'storage', keywords: 'M.2 NVMe SSD PCIe 4.0' },
+  { category: 'storage', keywords: '2.5 inch SATA SSD' },
+  { category: 'storage', keywords: 'external portable SSD USB-C' },
+  { category: 'storage', keywords: 'microSD SDXC memory card' },
+  { category: 'ram', keywords: 'DDR5 desktop RAM 32GB 64GB' },
+  { category: 'ram', keywords: 'DDR4 desktop RAM 32GB 64GB' },
+  { category: 'ram', keywords: 'DDR5 DDR4 laptop SODIMM RAM' },
+  { category: 'ram', keywords: 'ECC RDIMM server memory DDR4 DDR5' },
+];
+
+export function normalizeAmazonItem(item, { category, locale = 'us', currency = 'USD' }) {
+  if (!item || !item.asin) return null;
+  const title = item.itemInfo?.title?.displayValue;
+  const url = item.detailPageURL;
+  const offer = item.offersV2?.listings?.[0] || item.offers?.listings?.[0];
+  const price = Number(offer?.price?.money?.amount ?? offer?.price?.amount);
+  if (!title || !url || !Number.isFinite(price) || price <= 0) return null;
+
+  const conditionVal = offer?.condition?.value || 'New';
+  const raw = {
+    retailer: 'amazon',
+    retailerName: 'Amazon',
+    externalId: item.asin,
+    locale,
+    currency: offer?.price?.money?.currency || offer?.price?.currency || currency,
+    title,
+    vendor: item.itemInfo?.byLineInfo?.brand?.displayValue || '',
+    sku: item.asin,
+    price,
+    shipping: 0,
+    condition: conditionVal,
+    defaultCondition: 'new',
+    inStock: offer?.availability?.type !== 'OUT_OF_STOCK',
+    url,
+  };
+
+  return category === 'ram' ? parseRamListing(raw) : parseStorageListing(raw);
+}
+
+async function getAmazonAccessToken({ clientId, clientSecret, region }) {
+  const tokenUrl = REGION_TOKEN_URL[region] || REGION_TOKEN_URL.na;
+  const res = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: 'creatorsapi::default',
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Amazon Creators OAuth failed (HTTP ${res.status}): ${body.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  if (!data.access_token) throw new Error('Amazon Creators OAuth missing access_token');
+  return data.access_token;
+}
+
+export function createAmazonAdapter() {
+  return {
+    slug: 'amazon',
+    name: 'Amazon',
+    kind: 'official_api',
+    categories: 'storage,ram',
+    locale: 'us',
+    website: 'https://www.amazon.com',
+    requiresKeys: 'AMAZON_CREATORS_CREDENTIAL_ID,AMAZON_CREATORS_CREDENTIAL_SECRET,AMAZON_PARTNER_TAG',
+    isConfigured() {
+      return Boolean(
+        process.env.AMAZON_CREATORS_CREDENTIAL_ID &&
+        process.env.AMAZON_CREATORS_CREDENTIAL_SECRET &&
+        process.env.AMAZON_PARTNER_TAG
+      );
+    },
+    async sync() {
+      const clientId = process.env.AMAZON_CREATORS_CREDENTIAL_ID;
+      const clientSecret = process.env.AMAZON_CREATORS_CREDENTIAL_SECRET;
+      const partnerTag = process.env.AMAZON_PARTNER_TAG;
+      if (!clientId || !clientSecret || !partnerTag) {
+        return { listings: [], skipped: true };
+      }
+
+      const region = (process.env.AMAZON_REGION || 'na').toLowerCase();
+      const marketplace = process.env.AMAZON_MARKETPLACE || 'www.amazon.com';
+      const meta = MARKETPLACE_TO_LOCALE[marketplace] || { locale: 'us', currency: 'USD' };
+
+      const token = await getAmazonAccessToken({ clientId, clientSecret, region });
+      const seen = new Set();
+      const listings = [];
+      const warnings = [];
+
+      for (const query of AMAZON_QUERIES) {
+        try {
+          const res = await fetch('https://creatorsapi.amazon/catalog/v1/searchItems', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'x-marketplace': marketplace,
+            },
+            body: JSON.stringify({
+              keywords: query.keywords,
+              partnerTag,
+              marketplace,
+              itemCount: 10,
+              resources: [
+                'itemInfo.title',
+                'itemInfo.byLineInfo',
+                'offersV2.listings.price',
+                'offersV2.listings.condition',
+                'offersV2.listings.availability',
+              ],
+            }),
+          });
+          if (!res.ok) {
+            warnings.push(`${query.keywords}: HTTP ${res.status}`);
+            continue;
+          }
+          const data = await res.json();
+          const items = data.searchResult?.items || [];
+          for (const item of items) {
+            if (seen.has(item.asin)) continue;
+            const parsed = normalizeAmazonItem(item, {
+              category: query.category,
+              locale: meta.locale,
+              currency: meta.currency,
+            });
+            if (parsed) {
+              seen.add(item.asin);
+              listings.push(parsed);
+            }
+          }
+        } catch (err) {
+          warnings.push(`${query.keywords}: ${err.message}`);
+        }
+      }
+
+      return { listings, warnings };
+    },
+  };
+}

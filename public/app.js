@@ -1,0 +1,1417 @@
+const STORAGE_DISK_GROUPS = [
+  {
+    group: 'Hard Drives',
+    items: [
+      { id: 'internal_hdd', label: 'Internal 3.5"' },
+      { id: 'internal_hdd25', label: 'Internal 2.5"' },
+      { id: 'internal_sas', label: 'Internal SAS' },
+      { id: 'internal_sshd', label: 'Internal SSHD' },
+      { id: 'external_hdd', label: 'External 3.5"' },
+      { id: 'external_hdd25', label: 'External 2.5"' },
+    ],
+  },
+  {
+    group: 'Solid State',
+    items: [
+      { id: 'm2_nvme', label: 'M.2 NVMe' },
+      { id: 'm2_ssd', label: 'M.2 SATA' },
+      { id: 'internal_ssd', label: 'Internal 2.5" SSD' },
+      { id: 'u2', label: 'U.2 / U.3 Enterprise' },
+      { id: 'external_ssd', label: 'External SSD' },
+    ],
+  },
+  {
+    group: 'Flash & Media',
+    items: [
+      { id: 'microsd', label: 'microSD' },
+      { id: 'sd_card', label: 'SD Card' },
+      { id: 'cfexpress', label: 'CFexpress' },
+      { id: 'cfast_card', label: 'CFast' },
+      { id: 'cf_card', label: 'CompactFlash' },
+      { id: 'usb_flash', label: 'USB Flash' },
+      { id: 'tape', label: 'LTO Tape' },
+      { id: 'optical', label: 'Optical' },
+    ],
+  },
+];
+
+const ALL_DISK_TYPE_IDS = STORAGE_DISK_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
+const CONDITION_OPTIONS = [
+  { id: 'new', label: 'New' },
+  { id: 'recertified', label: 'Recertified' },
+  { id: 'refurbished', label: 'Refurbished' },
+  { id: 'used', label: 'Used' },
+  { id: 'open_box', label: 'Open Box' },
+];
+
+const RAM_TYPE_OPTIONS = [
+  { id: 'ddr5', label: 'DDR5' },
+  { id: 'ddr4', label: 'DDR4' },
+  { id: 'ddr3', label: 'DDR3' },
+  { id: 'ddr2', label: 'DDR2' },
+];
+
+const RAM_FF_OPTIONS = [
+  { id: 'udimm', label: 'Desktop (UDIMM)' },
+  { id: 'sodimm', label: 'Laptop (SO-DIMM)' },
+  { id: 'ecc_udimm', label: 'ECC UDIMM' },
+  { id: 'rdimm', label: 'Server RDIMM' },
+  { id: 'lrdimm', label: 'Server LRDIMM' },
+];
+
+const RAM_FF_LABELS = Object.fromEntries(RAM_FF_OPTIONS.map((o) => [o.id, o.label]));
+const CONDITION_LABELS = Object.fromEntries(CONDITION_OPTIONS.map((o) => [o.id, o.label]));
+
+const STORAGE_COLUMNS = [
+  { key: 'price_per_tb', label: 'Price / TB', type: 'number', numeric: true, primary: true },
+  { key: 'price_per_gb', label: 'Price / GB', type: 'number', numeric: true },
+  { key: 'total_price', label: 'Price', type: 'number', numeric: true },
+  { key: 'capacity_gb', label: 'Capacity', type: 'number', numeric: true },
+  { key: 'warranty', label: 'Warranty', type: 'text' },
+  { key: 'form_factor', label: 'Form Factor', type: 'text' },
+  { key: 'technology', label: 'Tech', type: 'text' },
+  { key: 'condition', label: 'Condition', type: 'text' },
+  { key: 'retailer_name', label: 'Retailer', type: 'text' },
+  { key: 'title', label: 'Product', type: 'text' },
+];
+
+const RAM_COLUMNS = [
+  { key: 'price_per_gb', label: 'Price / GB', type: 'number', numeric: true, primary: true },
+  { key: 'total_price', label: 'Price', type: 'number', numeric: true },
+  { key: 'capacity_gb', label: 'Capacity', type: 'number', numeric: true },
+  { key: 'kit_label', label: 'Kit', type: 'text' },
+  { key: 'ram_type', label: 'Gen', type: 'text' },
+  { key: 'speed_mts', label: 'Speed', type: 'number', numeric: true },
+  { key: 'ram_form_factor', label: 'Form / ECC', type: 'text' },
+  { key: 'condition', label: 'Condition', type: 'text' },
+  { key: 'retailer_name', label: 'Retailer', type: 'text' },
+  { key: 'title', label: 'Product', type: 'text' },
+];
+
+const STORAGE_CAP_PRESETS = [
+  { label: '≥1 TB', min: 1 },
+  { label: '≥4 TB', min: 4 },
+  { label: '≥8 TB', min: 8 },
+  { label: '≥12 TB', min: 12 },
+  { label: '≥18 TB', min: 18 },
+];
+
+const RAM_CAP_PRESETS = [
+  { label: '≥16 GB', min: 16 },
+  { label: '≥32 GB', min: 32 },
+  { label: '≥64 GB', min: 64 },
+  { label: '≥128 GB', min: 128 },
+];
+
+const THEME_KEY = 'diskprices_theme_v1';
+const INITIAL_ROW_LIMIT = 250;
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const CURRENCY_SYMBOL = { USD: '$', GBP: '£', EUR: '€', CAD: 'CA$', AUD: 'A$', JPY: '¥', INR: '₹' };
+
+const state = {
+  category: 'storage',
+  locale: 'all',
+  q: '',
+  minCap: '',
+  maxCap: '',
+  minPrice: '',
+  maxPrice: '',
+  conditions: new Set(CONDITION_OPTIONS.map((c) => c.id)),
+  retailers: null,
+  diskTypes: new Set(ALL_DISK_TYPE_IDS),
+  ramTypes: new Set(RAM_TYPE_OPTIONS.map((r) => r.id)),
+  ramFormFactors: new Set(RAM_FF_OPTIONS.map((r) => r.id)),
+  ecc: 'all',
+  minSpeed: 0,
+  kit: 'all',
+  buyingOptions: new Set(['buy_now', 'best_offer', 'auction']),
+  sortKey: 'price_per_tb',
+  sortDir: 'ascending',
+  showAll: false,
+  itemsByCategory: { storage: [], ram: [] },
+  sources: [],
+  generatedAt: null,
+  liveApiAvailable: false,
+};
+
+const els = {
+  tabs: [...document.querySelectorAll('#category-tabs [role="tab"]')],
+  tabList: document.getElementById('category-tabs'),
+  tabStorageCount: document.getElementById('tab-storage-count'),
+  tabRamCount: document.getElementById('tab-ram-count'),
+  resultsPane: document.getElementById('results-pane'),
+  resultSummary: document.getElementById('result-summary'),
+  mobileCount: document.getElementById('mobile-count'),
+  mobileFiltersToggle: document.getElementById('mobile-filters-toggle'),
+  sidebarPanel: document.getElementById('sidebar-panel'),
+  postureLabel: document.getElementById('posture-label'),
+  postureBest: document.getElementById('posture-best'),
+  postureCount: document.getElementById('posture-count'),
+  postureSub: document.getElementById('posture-sub'),
+  localeSelect: document.getElementById('locale-select'),
+  searchInput: document.getElementById('search-input'),
+  resetFiltersBtn: document.getElementById('reset-filters-btn'),
+  capUnitLabel: document.getElementById('cap-unit-label'),
+  minCap: document.getElementById('min-cap'),
+  maxCap: document.getElementById('max-cap'),
+  clearCapBtn: document.getElementById('clear-cap-btn'),
+  capPresets: document.getElementById('cap-presets'),
+  minPrice: document.getElementById('min-price'),
+  maxPrice: document.getElementById('max-price'),
+  clearPriceBtn: document.getElementById('clear-price-btn'),
+  conditionList: document.getElementById('condition-list'),
+  retailerList: document.getElementById('retailer-list'),
+  unconfiguredRetailers: document.getElementById('unconfigured-retailers'),
+  storageOnlyFilters: document.getElementById('storage-only-filters'),
+  diskTypeGroups: document.getElementById('disk-type-groups'),
+  ramOnlyFilters: document.getElementById('ram-only-filters'),
+  ramTypeList: document.getElementById('ram-type-list'),
+  ramFfList: document.getElementById('ram-ff-list'),
+  eccSelect: document.getElementById('ecc-select'),
+  minSpeedSelect: document.getElementById('min-speed-select'),
+  kitSelect: document.getElementById('kit-select'),
+  buyingOptionGroup: document.getElementById('buying-option-group'),
+  buyingOptionList: document.getElementById('buying-option-list'),
+  bestDealBanner: document.getElementById('best-deal-banner'),
+  jumpEbay: document.getElementById('jump-ebay'),
+  jumpAmazon: document.getElementById('jump-amazon'),
+  jumpBestbuy: document.getElementById('jump-bestbuy'),
+  jumpNewegg: document.getElementById('jump-newegg'),
+  table: document.getElementById('listings-table'),
+  tableCaption: document.getElementById('table-caption'),
+  tableHead: document.getElementById('table-head'),
+  tableBody: document.getElementById('table-body'),
+  shownCount: document.getElementById('shown-count'),
+  showAllBtn: document.getElementById('show-all-btn'),
+  srStatus: document.getElementById('sr-status'),
+  sourcesBtn: document.getElementById('sources-btn'),
+  sourcesDialog: document.getElementById('sources-dialog'),
+  syncNowBtn: document.getElementById('sync-now-btn'),
+  syncStatus: document.getElementById('sync-status'),
+  sourcesTbody: document.getElementById('sources-tbody'),
+  legalBtn: document.getElementById('legal-btn'),
+  footerLegalBtn: document.getElementById('footer-legal-btn'),
+  legalDialog: document.getElementById('legal-dialog'),
+  themeButtons: [...document.querySelectorAll('.theme-btn[data-theme-value]')],
+};
+
+function safeUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return '#';
+}
+
+function fmtMoney(amount, currency = 'USD', digits = 2) {
+  const sym = CURRENCY_SYMBOL[currency] || '$';
+  if (!Number.isFinite(amount)) return '—';
+  return `${sym}${amount.toFixed(digits)}`;
+}
+
+function fmtStorageCap(gb) {
+  if (gb >= 1000) {
+    const tb = gb / 1000;
+    const formatted = Number.isInteger(tb) ? String(tb) : tb.toFixed(tb < 10 ? 2 : 1).replace(/\.?0+$/, '');
+    return `${formatted} TB`;
+  }
+  return `${Math.round(gb)} GB`;
+}
+
+function fmtRamCap(gb) {
+  if (gb >= 1024 && gb % 1024 === 0) return `${gb / 1024} TB`;
+  return `${Math.round(gb)} GB`;
+}
+
+function fmtRelativeTime(iso) {
+  if (!iso) return 'Never';
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 48) return `${hrs}h ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function makeExtIcon(size = 12) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'ext-icon');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const line = document.createElementNS(ns, 'line');
+  line.setAttribute('x1', '7'); line.setAttribute('y1', '17');
+  line.setAttribute('x2', '17'); line.setAttribute('y2', '7');
+  const poly = document.createElementNS(ns, 'polyline');
+  poly.setAttribute('points', '7 7 17 7 17 17');
+  svg.append(line, poly);
+  return svg;
+}
+
+/* ---------------- Theme Switcher (exact optout-guide 3-state Auto/Light/Dark) ---------------- */
+function initThemeSwitcher() {
+  function applyTheme(mode, persist) {
+    if (mode === 'light' || mode === 'dark') {
+      document.documentElement.dataset.theme = mode;
+    } else {
+      delete document.documentElement.dataset.theme;
+      mode = 'system';
+    }
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, mode); } catch {}
+    }
+    for (const btn of els.themeButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.themeValue === mode));
+    }
+  }
+
+  for (const btn of els.themeButtons) {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.themeValue, true));
+  }
+
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch {}
+  const initial = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'dark';
+  applyTheme(initial, false);
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === THEME_KEY) {
+      const next = e.newValue === 'light' || e.newValue === 'dark' || e.newValue === 'system' ? e.newValue : 'dark';
+      applyTheme(next, false);
+    }
+  });
+}
+
+/* ---------------- Safari Light-Dismiss Fallback for <dialog closedby="any"> ---------------- */
+function initDialogLightDismiss() {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const isOutside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = isOutside(e, dialog);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && isOutside(e, dialog)) dialog.close();
+    });
+  }
+}
+
+/* ---------------- URL State Sync ---------------- */
+function readStateFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const cat = params.get('category') === 'ram' ? 'ram' : 'storage';
+  state.category = cat;
+  state.locale = params.get('locale') || 'all';
+  state.q = params.get('q') || '';
+  state.minCap = params.get('min_cap') || '';
+  state.maxCap = params.get('max_cap') || '';
+  state.minPrice = params.get('min_price') || '';
+  state.maxPrice = params.get('max_price') || '';
+
+  if (params.has('condition')) {
+    state.conditions = new Set(params.get('condition').split(',').filter(Boolean));
+  }
+  if (params.has('retailers')) {
+    state.retailers = new Set(params.get('retailers').split(',').filter(Boolean));
+  }
+  if (params.has('disk_types')) {
+    state.diskTypes = new Set(params.get('disk_types').split(',').filter(Boolean));
+  }
+  if (params.has('ram_types')) {
+    state.ramTypes = new Set(params.get('ram_types').split(',').filter(Boolean));
+  }
+  if (params.has('ram_ff')) {
+    state.ramFormFactors = new Set(params.get('ram_ff').split(',').filter(Boolean));
+  }
+  state.ecc = params.get('ecc') || 'all';
+  state.minSpeed = Number(params.get('min_speed') || 0);
+  state.kit = params.get('kit') || 'all';
+
+  const defaultSort = cat === 'ram' ? 'price_per_gb' : 'price_per_tb';
+  state.sortKey = params.get('sort') || defaultSort;
+  state.sortDir = params.get('dir') === 'descending' ? 'descending' : 'ascending';
+}
+
+function writeStateToUrl() {
+  const params = new URLSearchParams();
+  if (state.category !== 'storage') params.set('category', state.category);
+  if (state.locale !== 'all') params.set('locale', state.locale);
+  if (state.q.trim()) params.set('q', state.q.trim());
+  if (state.minCap !== '') params.set('min_cap', state.minCap);
+  if (state.maxCap !== '') params.set('max_cap', state.maxCap);
+  if (state.minPrice !== '') params.set('min_price', state.minPrice);
+  if (state.maxPrice !== '') params.set('max_price', state.maxPrice);
+
+  if (state.conditions.size !== CONDITION_OPTIONS.length) {
+    params.set('condition', [...state.conditions].join(','));
+  }
+  if (state.retailers !== null) {
+    const activeSlugs = getActiveRetailerSlugs();
+    if (state.retailers.size !== activeSlugs.length) {
+      params.set('retailers', [...state.retailers].join(','));
+    }
+  }
+  if (state.category === 'storage' && state.diskTypes.size !== ALL_DISK_TYPE_IDS.length) {
+    params.set('disk_types', [...state.diskTypes].join(','));
+  }
+  if (state.category === 'ram') {
+    if (state.ramTypes.size !== RAM_TYPE_OPTIONS.length) {
+      params.set('ram_types', [...state.ramTypes].join(','));
+    }
+    if (state.ramFormFactors.size !== RAM_FF_OPTIONS.length) {
+      params.set('ram_ff', [...state.ramFormFactors].join(','));
+    }
+    if (state.ecc !== 'all') params.set('ecc', state.ecc);
+    if (state.minSpeed > 0) params.set('min_speed', String(state.minSpeed));
+    if (state.kit !== 'all') params.set('kit', state.kit);
+  }
+
+  const defaultSort = state.category === 'ram' ? 'price_per_gb' : 'price_per_tb';
+  if (state.sortKey !== defaultSort) params.set('sort', state.sortKey);
+  if (state.sortDir !== 'ascending') params.set('dir', state.sortDir);
+
+  const query = params.toString();
+  const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  window.history.replaceState(null, '', nextUrl);
+}
+
+/* ---------------- Data Fetching (API with seamless static JSON CDN fallback) ---------------- */
+async function fetchCatalogJson(category) {
+  const apiUrl = `/api/listings/${encodeURIComponent(category)}`;
+  try {
+    const res = await fetch(apiUrl);
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      const json = await res.json();
+      state.liveApiAvailable = Boolean(json.liveApi);
+      return json;
+    }
+  } catch {}
+  const staticRes = await fetch(`/data/${encodeURIComponent(category)}.json`);
+  if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
+  const json = await staticRes.json();
+  state.liveApiAvailable = Boolean(json.liveApi);
+  return json;
+}
+
+async function loadCategoryData(category) {
+  const data = await fetchCatalogJson(category);
+  state.itemsByCategory[category] = data.items || [];
+  if (Array.isArray(data.sources)) {
+    state.sources = data.sources;
+  }
+  if (data.generatedAt) {
+    state.generatedAt = data.generatedAt;
+  }
+  updateTabCountBadges();
+}
+
+function updateTabCountBadges() {
+  const sCount = state.itemsByCategory.storage.length;
+  const rCount = state.itemsByCategory.ram.length;
+  if (sCount > 0) els.tabStorageCount.textContent = sCount.toLocaleString();
+  if (rCount > 0) els.tabRamCount.textContent = rCount.toLocaleString();
+}
+
+function getCurrentItems() {
+  return state.itemsByCategory[state.category] || [];
+}
+
+function getActiveRetailerSlugs() {
+  const map = new Map();
+  for (const item of getCurrentItems()) {
+    map.set(item.retailer, item.retailer_name);
+  }
+  return [...map.keys()];
+}
+
+/* ---------------- Filtering & External Marketplace Links ---------------- */
+function getFilteredItems() {
+  const items = getCurrentItems();
+  const qTokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const minCapVal = state.minCap !== '' ? Number(state.minCap) : null;
+  const maxCapVal = state.maxCap !== '' ? Number(state.maxCap) : null;
+  const minCapGb = minCapVal != null && Number.isFinite(minCapVal)
+    ? (state.category === 'storage' ? minCapVal * 1000 : minCapVal)
+    : null;
+  const maxCapGb = maxCapVal != null && Number.isFinite(maxCapVal)
+    ? (state.category === 'storage' ? maxCapVal * 1000 : maxCapVal)
+    : null;
+
+  const minPriceVal = state.minPrice !== '' ? Number(state.minPrice) : null;
+  const maxPriceVal = state.maxPrice !== '' ? Number(state.maxPrice) : null;
+
+  return items.filter((item) => {
+    if (state.locale !== 'all' && item.locale !== state.locale) return false;
+    if (!state.conditions.has(item.condition)) return false;
+    if (state.retailers !== null && !state.retailers.has(item.retailer)) return false;
+    if (minCapGb != null && item.capacity_gb < minCapGb) return false;
+    if (maxCapGb != null && item.capacity_gb > maxCapGb) return false;
+    if (minPriceVal != null && Number.isFinite(minPriceVal) && item.total_price < minPriceVal) return false;
+    if (maxPriceVal != null && Number.isFinite(maxPriceVal) && item.total_price > maxPriceVal) return false;
+    if (!state.buyingOptions.has(item.buying_option || 'buy_now')) return false;
+
+    if (state.category === 'storage') {
+      if (!state.diskTypes.has(item.disk_type)) return false;
+    } else {
+      if (!state.ramTypes.has(item.ram_type)) return false;
+      if (!state.ramFormFactors.has(item.ram_form_factor)) return false;
+      if (state.ecc === 'yes' && !item.ecc) return false;
+      if (state.ecc === 'no' && item.ecc) return false;
+      if (state.minSpeed > 0 && (!item.speed_mts || item.speed_mts < state.minSpeed)) return false;
+      if (state.kit !== 'all') {
+        if (state.kit === '8+' && (!item.modules || item.modules < 8)) return false;
+        if (state.kit !== '8+' && item.modules !== Number(state.kit)) return false;
+      }
+    }
+
+    if (qTokens.length > 0) {
+      const hay = `${item.title} ${item.brand} ${item.sku} ${item.retailer_name} ${item.interface} ${item.ram_type} ${item.seller}`.toLowerCase();
+      for (const tok of qTokens) {
+        if (!hay.includes(tok)) return false;
+      }
+    }
+    return true;
+  });
+}
+
+function compareItems(a, b, key, dir) {
+  const factor = dir === 'ascending' ? 1 : -1;
+  const cols = state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS;
+  const col = cols.find((c) => c.key === key) || cols[0];
+  const av = a[key];
+  const bv = b[key];
+
+  if (col.type === 'number') {
+    const an = av == null || av === '' ? Number.POSITIVE_INFINITY : Number(av);
+    const bn = bv == null || bv === '' ? Number.POSITIVE_INFINITY : Number(bv);
+    if (an !== bn) return factor * (an - bn);
+  } else {
+    const cmp = collator.compare(String(av || ''), String(bv || ''));
+    if (cmp !== 0) return factor * cmp;
+  }
+  return a.price_per_gb - b.price_per_gb;
+}
+
+function updateExternalSearchLinks() {
+  const parts = [];
+  if (state.q.trim()) parts.push(state.q.trim());
+
+  if (state.category === 'storage') {
+    if (state.minCap !== '') parts.push(`${state.minCap}TB`);
+    if (state.diskTypes.size === 1) {
+      const only = [...state.diskTypes][0];
+      const map = {
+        internal_hdd: '3.5 internal hard drive',
+        internal_sas: 'SAS hard drive',
+        m2_nvme: 'M.2 NVMe SSD',
+        internal_ssd: '2.5 SATA SSD',
+        u2: 'U.2 NVMe SSD',
+        external_hdd: 'external hard drive',
+        external_ssd: 'external SSD',
+        microsd: 'microSDXC',
+        sd_card: 'SDXC card',
+      };
+      parts.push(map[only] || 'hard drive');
+    } else if (parts.length === 0) {
+      parts.push('internal hard drive');
+    }
+  } else {
+    if (state.ramTypes.size === 1) parts.push([...state.ramTypes][0].toUpperCase());
+    if (state.minCap !== '') parts.push(`${state.minCap}GB`);
+    if (state.ecc === 'yes') parts.push('ECC');
+    if (state.ramFormFactors.size === 1) {
+      const ff = [...state.ramFormFactors][0];
+      parts.push(ff === 'sodimm' ? 'SODIMM' : ff === 'rdimm' ? 'RDIMM' : ff === 'lrdimm' ? 'LRDIMM' : 'DDR RAM');
+    } else {
+      parts.push('RAM');
+    }
+  }
+
+  const query = parts.join(' ').trim();
+  const qEnc = encodeURIComponent(query);
+  const ebayCat = state.category === 'ram' ? '170083' : '56083';
+  const ebayCond = state.conditions.size === 1 && state.conditions.has('new') ? '&LH_ItemCondition=1000' : '';
+
+  els.jumpEbay.href = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
+  els.jumpAmazon.href = `https://www.amazon.com/s?k=${qEnc}&s=price-asc-rank`;
+  els.jumpBestbuy.href = `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`;
+  els.jumpNewegg.href = `https://www.newegg.com/p/pl?d=${qEnc}&Order=1`;
+}
+
+/* ---------------- Sidebar Rendering ---------------- */
+function makeCheckboxRow({ id, name, value, label, count, checked, onChange }) {
+  const row = document.createElement('label');
+  row.className = 'filter-check-row';
+  row.setAttribute('for', id);
+
+  const left = document.createElement('span');
+  left.className = 'check-row-left';
+
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.className = 'chk';
+  input.id = id;
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener('change', () => onChange(input.checked));
+
+  const span = document.createElement('span');
+  span.className = 'check-row-label';
+  span.textContent = label;
+
+  left.append(input, span);
+
+  const countEl = document.createElement('span');
+  countEl.className = 'check-row-count tabular';
+  countEl.textContent = String(count);
+
+  row.append(left, countEl);
+  return row;
+}
+
+function renderFilterControls() {
+  const items = getCurrentItems();
+
+  els.searchInput.value = state.q;
+  els.localeSelect.value = state.locale;
+  els.minCap.value = state.minCap;
+  els.maxCap.value = state.maxCap;
+  els.minPrice.value = state.minPrice;
+  els.maxPrice.value = state.maxPrice;
+  els.capUnitLabel.textContent = state.category === 'storage' ? 'TB' : 'GB';
+
+  const presets = state.category === 'storage' ? STORAGE_CAP_PRESETS : RAM_CAP_PRESETS;
+  els.capPresets.replaceChildren(
+    ...presets.map((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-chip' + (String(state.minCap) === String(p.min) ? ' active' : '');
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        state.minCap = String(state.minCap) === String(p.min) ? '' : String(p.min);
+        els.minCap.value = state.minCap;
+        state.showAll = false;
+        applyAndRender();
+      });
+      return btn;
+    })
+  );
+
+  const condCounts = new Map();
+  for (const item of items) {
+    condCounts.set(item.condition, (condCounts.get(item.condition) || 0) + 1);
+  }
+  els.conditionList.replaceChildren(
+    ...CONDITION_OPTIONS.filter((c) => (condCounts.get(c.id) || 0) > 0 || state.conditions.has(c.id)).map((c) =>
+      makeCheckboxRow({
+        id: `cond-${c.id}`,
+        name: 'condition',
+        value: c.id,
+        label: c.label,
+        count: condCounts.get(c.id) || 0,
+        checked: state.conditions.has(c.id),
+        onChange: (checked) => {
+          if (checked) state.conditions.add(c.id);
+          else state.conditions.delete(c.id);
+          state.showAll = false;
+          applyAndRender();
+        },
+      })
+    )
+  );
+
+  const retCounts = new Map();
+  const retNames = new Map();
+  for (const item of items) {
+    retCounts.set(item.retailer, (retCounts.get(item.retailer) || 0) + 1);
+    retNames.set(item.retailer, item.retailer_name);
+  }
+  const activeRetailers = [...retCounts.entries()].sort((a, b) => b[1] - a[1]);
+  els.retailerList.replaceChildren(
+    ...activeRetailers.map(([slug, count]) =>
+      makeCheckboxRow({
+        id: `ret-${slug}`,
+        name: 'retailer',
+        value: slug,
+        label: retNames.get(slug) || slug,
+        count,
+        checked: state.retailers === null || state.retailers.has(slug),
+        onChange: (checked) => {
+          if (state.retailers === null) {
+            state.retailers = new Set(activeRetailers.map(([s]) => s));
+          }
+          if (checked) state.retailers.add(slug);
+          else state.retailers.delete(slug);
+          state.showAll = false;
+          applyAndRender();
+        },
+      })
+    )
+  );
+
+  const needsKeySources = state.sources.filter((s) => !s.configured && s.categories.includes(state.category));
+  els.unconfiguredRetailers.replaceChildren(
+    ...needsKeySources.map((s) => {
+      const row = document.createElement('div');
+      row.className = 'api-hint-row';
+      const label = document.createElement('span');
+      label.textContent = s.name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'api-key-pill';
+      btn.textContent = 'API key';
+      btn.addEventListener('click', () => openSourcesDialog());
+      row.append(label, btn);
+      return row;
+    })
+  );
+
+  els.storageOnlyFilters.hidden = state.category !== 'storage';
+  els.ramOnlyFilters.hidden = state.category !== 'ram';
+
+  if (state.category === 'storage') {
+    const dtCounts = new Map();
+    for (const item of items) {
+      dtCounts.set(item.disk_type, (dtCounts.get(item.disk_type) || 0) + 1);
+    }
+    const frag = document.createDocumentFragment();
+    for (const grp of STORAGE_DISK_GROUPS) {
+      const visibleItems = grp.items.filter((i) => (dtCounts.get(i.id) || 0) > 0);
+      if (visibleItems.length === 0) continue;
+
+      const hdr = document.createElement('div');
+      hdr.className = 'check-subgroup-header';
+      const title = document.createElement('span');
+      title.textContent = grp.group;
+      const grpBtn = document.createElement('button');
+      grpBtn.type = 'button';
+      grpBtn.className = 'link-btn';
+      grpBtn.textContent = 'Only';
+      grpBtn.addEventListener('click', () => {
+        state.diskTypes = new Set(visibleItems.map((i) => i.id));
+        state.showAll = false;
+        applyAndRender();
+      });
+      hdr.append(title, grpBtn);
+      frag.append(hdr);
+
+      const list = document.createElement('div');
+      list.className = 'check-list';
+      for (const dt of visibleItems) {
+        list.append(
+          makeCheckboxRow({
+            id: `dt-${dt.id}`,
+            name: 'disk_type',
+            value: dt.id,
+            label: dt.label,
+            count: dtCounts.get(dt.id) || 0,
+            checked: state.diskTypes.has(dt.id),
+            onChange: (checked) => {
+              if (checked) state.diskTypes.add(dt.id);
+              else state.diskTypes.delete(dt.id);
+              state.showAll = false;
+              applyAndRender();
+            },
+          })
+        );
+      }
+      frag.append(list);
+    }
+    els.diskTypeGroups.replaceChildren(frag);
+  } else {
+    const rtCounts = new Map();
+    const ffCounts = new Map();
+    for (const item of items) {
+      rtCounts.set(item.ram_type, (rtCounts.get(item.ram_type) || 0) + 1);
+      ffCounts.set(item.ram_form_factor, (ffCounts.get(item.ram_form_factor) || 0) + 1);
+    }
+    els.ramTypeList.replaceChildren(
+      ...RAM_TYPE_OPTIONS.filter((r) => (rtCounts.get(r.id) || 0) > 0).map((r) =>
+        makeCheckboxRow({
+          id: `rt-${r.id}`,
+          name: 'ram_type',
+          value: r.id,
+          label: r.label,
+          count: rtCounts.get(r.id) || 0,
+          checked: state.ramTypes.has(r.id),
+          onChange: (checked) => {
+            if (checked) state.ramTypes.add(r.id);
+            else state.ramTypes.delete(r.id);
+            state.showAll = false;
+            applyAndRender();
+          },
+        })
+      )
+    );
+    els.ramFfList.replaceChildren(
+      ...RAM_FF_OPTIONS.filter((f) => (ffCounts.get(f.id) || 0) > 0).map((f) =>
+        makeCheckboxRow({
+          id: `rff-${f.id}`,
+          name: 'ram_ff',
+          value: f.id,
+          label: f.label,
+          count: ffCounts.get(f.id) || 0,
+          checked: state.ramFormFactors.has(f.id),
+          onChange: (checked) => {
+            if (checked) state.ramFormFactors.add(f.id);
+            else state.ramFormFactors.delete(f.id);
+            state.showAll = false;
+            applyAndRender();
+          },
+        })
+      )
+    );
+    els.eccSelect.value = state.ecc;
+    els.minSpeedSelect.value = String(state.minSpeed);
+    els.kitSelect.value = state.kit;
+  }
+
+  const hasAuctions = items.some((i) => i.buying_option === 'auction' || i.buying_option === 'best_offer');
+  els.buyingOptionGroup.hidden = !hasAuctions;
+  if (hasAuctions) {
+    const boCounts = new Map();
+    for (const item of items) {
+      const k = item.buying_option || 'buy_now';
+      boCounts.set(k, (boCounts.get(k) || 0) + 1);
+    }
+    els.buyingOptionList.replaceChildren(
+      ...[
+        { id: 'buy_now', label: 'Buy It Now' },
+        { id: 'best_offer', label: 'Best Offer' },
+        { id: 'auction', label: 'Auction' },
+      ].map((b) =>
+        makeCheckboxRow({
+          id: `bo-${b.id}`,
+          name: 'buying_option',
+          value: b.id,
+          label: b.label,
+          count: boCounts.get(b.id) || 0,
+          checked: state.buyingOptions.has(b.id),
+          onChange: (checked) => {
+            if (checked) state.buyingOptions.add(b.id);
+            else state.buyingOptions.delete(b.id);
+            state.showAll = false;
+            applyAndRender();
+          },
+        })
+      )
+    );
+  }
+}
+
+/* ---------------- Table Rendering & In-Place Sorting ---------------- */
+function renderTableHeader() {
+  const cols = state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS;
+  els.tableCaption.textContent = state.category === 'ram'
+    ? 'RAM modules and kits sorted by price per GB'
+    : 'Storage drives sorted by price per TB';
+
+  const tr = document.createElement('tr');
+  for (const col of cols) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.dataset.key = col.key;
+    th.dataset.type = col.type;
+    if (col.numeric) th.className = 'num';
+    if (state.sortKey === col.key) {
+      th.setAttribute('aria-sort', state.sortDir);
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('commandfor', 'listings-table');
+    btn.setAttribute('command', '--sort');
+    btn.setAttribute('aria-description', 'Sortable');
+
+    const label = document.createElement('span');
+    label.textContent = col.label;
+    const icon = document.createElement('span');
+    icon.className = 'sort-icon';
+    icon.setAttribute('aria-hidden', 'true');
+
+    btn.append(label, icon);
+    th.append(btn);
+    tr.append(th);
+  }
+  els.tableHead.replaceChildren(tr);
+
+  if (!('commandForElement' in HTMLButtonElement.prototype)) {
+    for (const button of els.tableHead.querySelectorAll('button[command="--sort"]')) {
+      button.addEventListener('click', () => handleSortButton(button));
+    }
+  }
+}
+
+function buildRowElement(item) {
+  const tr = document.createElement('tr');
+  tr.dataset.id = item.id;
+
+  const addCell = ({ text, label, numeric = false, primary = false, rawValue = null, className = '', build = null }) => {
+    const td = document.createElement('td');
+    td.dataset.label = label;
+    if (rawValue !== null && rawValue !== undefined) td.dataset.value = String(rawValue);
+    const classes = [];
+    if (numeric) classes.push('num');
+    if (primary) classes.push('cell-primary');
+    if (className) classes.push(className);
+    if (classes.length) td.className = classes.join(' ');
+    if (build) build(td);
+    else td.textContent = text;
+    tr.append(td);
+  };
+
+  if (state.category === 'storage') {
+    addCell({ text: fmtMoney(item.price_per_tb, item.currency, 2), label: 'Price / TB', numeric: true, primary: true, rawValue: item.price_per_tb });
+    addCell({ text: fmtMoney(item.price_per_gb, item.currency, 3), label: 'Price / GB', numeric: true, rawValue: item.price_per_gb });
+    addCell({
+      label: 'Price',
+      numeric: true,
+      rawValue: item.total_price,
+      build: (td) => {
+        td.textContent = fmtMoney(item.total_price, item.currency, 2);
+        if (item.shipping > 0) {
+          const ship = document.createElement('span');
+          ship.className = 'ship-note';
+          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
+          td.append(ship);
+        }
+      },
+    });
+    addCell({ text: fmtStorageCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
+    addCell({ text: item.warranty || '—', label: 'Warranty', rawValue: item.warranty || '' });
+    addCell({ text: item.form_factor || '—', label: 'Form Factor', rawValue: item.form_factor || '' });
+    addCell({
+      text: item.interface ? `${item.technology} · ${item.interface}` : item.technology || '—',
+      label: 'Tech',
+      rawValue: item.technology || '',
+    });
+  } else {
+    addCell({ text: fmtMoney(item.price_per_gb, item.currency, 2), label: 'Price / GB', numeric: true, primary: true, rawValue: item.price_per_gb });
+    addCell({
+      label: 'Price',
+      numeric: true,
+      rawValue: item.total_price,
+      build: (td) => {
+        td.textContent = fmtMoney(item.total_price, item.currency, 2);
+        if (item.shipping > 0) {
+          const ship = document.createElement('span');
+          ship.className = 'ship-note';
+          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
+          td.append(ship);
+        }
+      },
+    });
+    addCell({ text: fmtRamCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
+    addCell({ text: item.kit_label || '—', label: 'Kit', rawValue: item.kit_label || '' });
+    addCell({ text: (item.ram_type || '').toUpperCase() || '—', label: 'Gen', rawValue: item.ram_type || '' });
+    addCell({
+      text: item.speed_mts ? `${item.speed_mts}${item.cas_latency ? ` CL${item.cas_latency}` : ''}` : '—',
+      label: 'Speed',
+      numeric: true,
+      rawValue: item.speed_mts ?? Number.POSITIVE_INFINITY,
+    });
+    addCell({
+      text: `${RAM_FF_LABELS[item.ram_form_factor] || item.ram_form_factor}${item.ecc ? ' · ECC' : ''}`,
+      label: 'Form / ECC',
+      rawValue: item.ram_form_factor || '',
+    });
+  }
+
+  addCell({
+    label: 'Condition',
+    rawValue: item.condition,
+    build: (td) => {
+      const span = document.createElement('span');
+      span.className = `cond-tag cond-${item.condition}`;
+      span.textContent = CONDITION_LABELS[item.condition] || item.condition;
+      td.append(span);
+    },
+  });
+
+  addCell({
+    label: 'Retailer',
+    rawValue: item.retailer_name,
+    build: (td) => {
+      const span = document.createElement('span');
+      span.className = 'retailer-badge';
+      span.textContent = item.retailer_name;
+      td.append(span);
+      if (item.seller) {
+        const s = document.createElement('span');
+        s.className = 'ship-note';
+        s.textContent = item.seller_rating ? `${item.seller} (${item.seller_rating}%)` : item.seller;
+        td.append(s);
+      }
+    },
+  });
+
+  addCell({
+    label: 'Product',
+    rawValue: item.title,
+    className: 'cell-name',
+    build: (td) => {
+      const a = document.createElement('a');
+      a.className = 'item-link';
+      a.href = safeUrl(item.url);
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      const txt = document.createElement('span');
+      txt.textContent = item.title;
+      a.append(txt, makeExtIcon(13));
+      td.append(a);
+
+      const extras = [];
+      if (item.recording_tech) extras.push(item.recording_tech);
+      if (item.rpm) extras.push(`${item.rpm} RPM`);
+      if (item.buying_option === 'auction') extras.push('Auction');
+      if (item.buying_option === 'best_offer') extras.push('Best Offer');
+      if (extras.length > 0) {
+        const meta = document.createElement('span');
+        meta.className = 'sub-meta';
+        meta.textContent = extras.join(' · ');
+        td.append(meta);
+      }
+    },
+  });
+
+  return tr;
+}
+
+function reorderRowsInPlace(container, orderedRows) {
+  const canMoveBefore = typeof container.moveBefore === 'function';
+  for (const row of orderedRows) {
+    if (canMoveBefore) container.moveBefore(row, null);
+    else container.appendChild(row);
+  }
+}
+
+function handleSortButton(button) {
+  const th = button.closest('th');
+  if (!th) return;
+  const key = th.dataset.key;
+  const type = th.dataset.type;
+  const nextDir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+
+  state.sortKey = key;
+  state.sortDir = nextDir;
+
+  for (const header of els.tableHead.rows[0].cells) {
+    header.removeAttribute('aria-sort');
+  }
+  th.setAttribute('aria-sort', nextDir);
+
+  const filtered = getFilteredItems();
+  if (filtered.length <= INITIAL_ROW_LIMIT || state.showAll) {
+    const colIndex = th.cellIndex;
+    const rows = [...els.tableBody.rows];
+    const decorated = rows.map((row) => ({
+      row,
+      val: row.cells[colIndex]?.dataset.value ?? row.cells[colIndex]?.textContent.trim() ?? '',
+    }));
+    const factor = nextDir === 'ascending' ? 1 : -1;
+    decorated.sort((a, b) => {
+      if (type === 'number') {
+        const an = Number(a.val);
+        const bn = Number(b.val);
+        return factor * ((Number.isFinite(an) ? an : Number.POSITIVE_INFINITY) - (Number.isFinite(bn) ? bn : Number.POSITIVE_INFINITY));
+      }
+      return factor * collator.compare(a.val, b.val);
+    });
+    reorderRowsInPlace(els.tableBody, decorated.map((d) => d.row));
+  } else {
+    renderTableBody(filtered);
+  }
+
+  writeStateToUrl();
+  els.srStatus.textContent = `Sorted by ${button.textContent.trim()}, ${nextDir}, ${filtered.length} rows`;
+}
+
+function renderTableBody(filtered) {
+  const sorted = [...filtered].sort((a, b) => compareItems(a, b, state.sortKey, state.sortDir));
+  const limit = state.showAll ? sorted.length : Math.min(sorted.length, INITIAL_ROW_LIMIT);
+  const visible = sorted.slice(0, limit);
+
+  if (visible.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = (state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS).length;
+    td.className = 'empty-cell';
+    td.textContent = 'No matching listings. Broaden filters or cross-check on eBay, Amazon, Best Buy, or Newegg above.';
+    tr.append(td);
+    els.tableBody.replaceChildren(tr);
+  } else {
+    const frag = document.createDocumentFragment();
+    for (const item of visible) {
+      frag.append(buildRowElement(item));
+    }
+    els.tableBody.replaceChildren(frag);
+  }
+
+  const noun = state.category === 'ram' ? 'kits' : 'drives';
+  const totalInCat = getCurrentItems().length;
+  const countStr = `${sorted.length.toLocaleString()} / ${totalInCat.toLocaleString()}`;
+  els.resultSummary.textContent = `${countStr} ${noun}`;
+  els.mobileCount.textContent = `${countStr} ${noun}`;
+  els.postureCount.textContent = countStr;
+  els.postureLabel.textContent = state.category === 'storage' ? 'Lowest price / TB' : 'Lowest price / GB';
+
+  els.shownCount.textContent = sorted.length === 0
+    ? `0 ${noun} matching`
+    : `Showing ${visible.length.toLocaleString()} of ${sorted.length.toLocaleString()} ${noun}`;
+
+  if (sorted.length > visible.length) {
+    els.showAllBtn.hidden = false;
+    els.showAllBtn.textContent = `Show all ${sorted.length.toLocaleString()} rows`;
+  } else {
+    els.showAllBtn.hidden = true;
+  }
+
+  if (sorted.length > 0) {
+    const best = [...sorted].sort((a, b) => a.price_per_gb - b.price_per_gb)[0];
+    const bestPrice = state.category === 'storage'
+      ? fmtMoney(best.price_per_tb, best.currency, 2)
+      : fmtMoney(best.price_per_gb, best.currency, 2);
+    const unit = state.category === 'storage' ? '/TB' : '/GB';
+    const cap = state.category === 'storage' ? fmtStorageCap(best.capacity_gb) : fmtRamCap(best.capacity_gb);
+
+    els.postureBest.textContent = bestPrice;
+    els.postureSub.textContent = `${cap} · ${best.retailer_name}`;
+
+    els.bestDealBanner.replaceChildren();
+    els.bestDealBanner.append(
+      document.createTextNode('Best match: '),
+      Object.assign(document.createElement('strong'), { textContent: `${bestPrice}${unit}` }),
+      document.createTextNode(` · ${cap} · ${best.retailer_name}`)
+    );
+  } else {
+    els.postureBest.textContent = '—';
+    els.postureSub.textContent = 'No matches';
+    els.bestDealBanner.textContent = 'No matches in current filter';
+  }
+}
+
+function applyAndRender() {
+  renderFilterControls();
+  renderTableHeader();
+  const filtered = getFilteredItems();
+  renderTableBody(filtered);
+  updateExternalSearchLinks();
+  writeStateToUrl();
+}
+
+/* ---------------- Tabs ---------------- */
+async function selectCategory(nextCat, { focusTab = false } = {}) {
+  if (nextCat !== 'storage' && nextCat !== 'ram') return;
+  const changed = state.category !== nextCat;
+  state.category = nextCat;
+  state.retailers = null;
+  state.minCap = '';
+  state.maxCap = '';
+  state.showAll = false;
+  state.sortKey = nextCat === 'ram' ? 'price_per_gb' : 'price_per_tb';
+  state.sortDir = 'ascending';
+
+  for (const tab of els.tabs) {
+    const selected = tab.dataset.category === nextCat;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.toggleAttribute('focusgroupstart', selected);
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focusTab) tab.focus();
+  }
+  els.resultsPane.setAttribute('aria-labelledby', nextCat === 'ram' ? 'tab-ram' : 'tab-storage');
+
+  if (changed && state.itemsByCategory[nextCat].length === 0) {
+    els.resultSummary.textContent = 'Loading…';
+    await loadCategoryData(nextCat);
+  }
+  applyAndRender();
+}
+
+function initTabs() {
+  for (const tab of els.tabs) {
+    tab.addEventListener('click', () => selectCategory(tab.dataset.category));
+  }
+  els.tabList.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    const idx = els.tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    let next = idx;
+    if (e.key === 'ArrowRight') next = (idx + 1) % els.tabs.length;
+    if (e.key === 'ArrowLeft') next = (idx - 1 + els.tabs.length) % els.tabs.length;
+    if (e.key === 'Home') next = 0;
+    if (e.key === 'End') next = els.tabs.length - 1;
+    els.tabs[next].focus();
+  });
+}
+
+/* ---------------- Sources & Legal Dialogs ---------------- */
+function renderSourcesTable() {
+  const rows = state.sources.map((s) => {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    const a = document.createElement('a');
+    a.href = safeUrl(s.website);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = s.name;
+    tdName.append(a);
+
+    const tdKind = document.createElement('td');
+    tdKind.textContent = s.kind === 'official_api' ? 'Official API' : 'Public Catalog';
+
+    const tdStatus = document.createElement('td');
+    if (s.status === 'ok') {
+      tdStatus.className = 'status-ok';
+      tdStatus.textContent = 'Live';
+    } else if (s.status === 'needs_key') {
+      tdStatus.className = 'status-key';
+      tdStatus.textContent = 'Needs API key';
+    } else if (s.status === 'error') {
+      tdStatus.className = 'status-err';
+      tdStatus.textContent = 'Error';
+      tdStatus.title = s.last_error || '';
+    } else {
+      tdStatus.textContent = s.status;
+    }
+
+    const tdStorage = document.createElement('td');
+    tdStorage.textContent = String(s.storage_count || 0);
+    const tdRam = document.createElement('td');
+    tdRam.textContent = String(s.ram_count || 0);
+    const tdSync = document.createElement('td');
+    tdSync.textContent = fmtRelativeTime(s.last_sync_at);
+
+    tr.append(tdName, tdKind, tdStatus, tdStorage, tdRam, tdSync);
+    return tr;
+  });
+  els.sourcesTbody.replaceChildren(...rows);
+}
+
+async function openSourcesDialog() {
+  try {
+    const url = state.liveApiAvailable ? '/api/sources' : '/data/sources.json';
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.sources)) state.sources = data.sources;
+    }
+  } catch {}
+  renderSourcesTable();
+  els.syncNowBtn.hidden = !state.liveApiAvailable;
+  els.syncStatus.textContent = state.liveApiAvailable
+    ? (state.generatedAt ? `Last refreshed ${fmtRelativeTime(state.generatedAt)}` : '')
+    : (state.generatedAt ? `Snapshot updated ${fmtRelativeTime(state.generatedAt)} · Refreshes on schedule` : '');
+  if (typeof els.sourcesDialog.showModal === 'function') {
+    els.sourcesDialog.showModal();
+  }
+}
+
+function openLegalDialog() {
+  if (typeof els.legalDialog.showModal === 'function') {
+    els.legalDialog.showModal();
+  }
+}
+
+/* ---------------- Wire Events ---------------- */
+function wireEvents() {
+  els.table.addEventListener('command', (event) => {
+    if (event.command === '--sort') {
+      handleSortButton(event.source);
+    }
+  });
+
+  let searchTimer;
+  els.searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.q = els.searchInput.value;
+      state.showAll = false;
+      applyAndRender();
+    }, 90);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+    if (els.sourcesDialog.open || els.legalDialog.open) return;
+    e.preventDefault();
+    els.searchInput.focus();
+    els.searchInput.select();
+  });
+
+  for (const [el, key] of [
+    [els.minCap, 'minCap'],
+    [els.maxCap, 'maxCap'],
+    [els.minPrice, 'minPrice'],
+    [els.maxPrice, 'maxPrice'],
+  ]) {
+    el.addEventListener('input', () => {
+      state[key] = el.value;
+      state.showAll = false;
+      applyAndRender();
+    });
+  }
+
+  els.clearCapBtn.addEventListener('click', () => {
+    state.minCap = '';
+    state.maxCap = '';
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.clearPriceBtn.addEventListener('click', () => {
+    state.minPrice = '';
+    state.maxPrice = '';
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.localeSelect.addEventListener('change', () => {
+    state.locale = els.localeSelect.value;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.eccSelect.addEventListener('change', () => {
+    state.ecc = els.eccSelect.value;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.minSpeedSelect.addEventListener('change', () => {
+    state.minSpeed = Number(els.minSpeedSelect.value || 0);
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.kitSelect.addEventListener('change', () => {
+    state.kit = els.kitSelect.value;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.resetFiltersBtn.addEventListener('click', () => {
+    state.q = '';
+    state.locale = 'all';
+    state.minCap = '';
+    state.maxCap = '';
+    state.minPrice = '';
+    state.maxPrice = '';
+    state.conditions = new Set(CONDITION_OPTIONS.map((c) => c.id));
+    state.retailers = null;
+    state.diskTypes = new Set(ALL_DISK_TYPE_IDS);
+    state.ramTypes = new Set(RAM_TYPE_OPTIONS.map((r) => r.id));
+    state.ramFormFactors = new Set(RAM_FF_OPTIONS.map((r) => r.id));
+    state.ecc = 'all';
+    state.minSpeed = 0;
+    state.kit = 'all';
+    state.buyingOptions = new Set(['buy_now', 'best_offer', 'auction']);
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-toggle-group]');
+    if (!btn) return;
+    const grp = btn.dataset.toggleGroup;
+    const mode = btn.dataset.mode;
+    if (grp === 'condition') {
+      state.conditions = mode === 'new' ? new Set(['new']) : new Set(CONDITION_OPTIONS.map((c) => c.id));
+    } else if (grp === 'retailer') {
+      state.retailers = mode === 'all' ? null : new Set();
+    } else if (grp === 'disk_type') {
+      state.diskTypes = mode === 'all' ? new Set(ALL_DISK_TYPE_IDS) : new Set();
+    } else if (grp === 'ram_type') {
+      state.ramTypes = mode === 'all' ? new Set(RAM_TYPE_OPTIONS.map((r) => r.id)) : new Set();
+    } else if (grp === 'ram_ff') {
+      state.ramFormFactors = mode === 'all' ? new Set(RAM_FF_OPTIONS.map((r) => r.id)) : new Set();
+    }
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.showAllBtn.addEventListener('click', () => {
+    state.showAll = true;
+    renderTableBody(getFilteredItems());
+  });
+
+  els.mobileFiltersToggle.addEventListener('click', () => {
+    const open = els.sidebarPanel.classList.toggle('is-open');
+    els.mobileFiltersToggle.setAttribute('aria-expanded', String(open));
+  });
+
+  els.sourcesBtn.addEventListener('click', () => openSourcesDialog());
+  els.legalBtn.addEventListener('click', () => openLegalDialog());
+  els.footerLegalBtn.addEventListener('click', () => openLegalDialog());
+
+  els.syncNowBtn.addEventListener('click', async () => {
+    els.syncNowBtn.disabled = true;
+    els.syncStatus.textContent = 'Syncing retailers…';
+    try {
+      const res = await fetch('/api/sync', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.sources = data.sources || [];
+      renderSourcesTable();
+      await Promise.all([loadCategoryData('storage'), loadCategoryData('ram')]);
+      applyAndRender();
+      els.syncStatus.textContent = `Updated ${data.summary?.totalListings ?? 0} listings.`;
+    } catch (err) {
+      els.syncStatus.textContent = `Sync failed: ${err.message}`;
+    } finally {
+      els.syncNowBtn.disabled = false;
+    }
+  });
+}
+
+/* ---------------- Bootstrap ---------------- */
+async function boot() {
+  initThemeSwitcher();
+  initDialogLightDismiss();
+  initTabs();
+  wireEvents();
+  readStateFromUrl();
+
+  for (const tab of els.tabs) {
+    const selected = tab.dataset.category === state.category;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.toggleAttribute('focusgroupstart', selected);
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  els.resultsPane.setAttribute('aria-labelledby', state.category === 'ram' ? 'tab-ram' : 'tab-storage');
+
+  try {
+    await loadCategoryData(state.category);
+    applyAndRender();
+    const other = state.category === 'storage' ? 'ram' : 'storage';
+    loadCategoryData(other).catch(() => {});
+  } catch (err) {
+    els.tableBody.replaceChildren();
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 10;
+    td.className = 'empty-cell';
+    td.textContent = `Failed to load listings: ${err.message}`;
+    tr.append(td);
+    els.tableBody.append(tr);
+  }
+}
+
+boot();

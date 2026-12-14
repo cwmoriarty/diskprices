@@ -1,0 +1,245 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const DEFAULT_DB_PATH = path.resolve(process.cwd(), 'data', 'diskprices.sqlite');
+
+export function openDb(dbPath = DEFAULT_DB_PATH) {
+  if (dbPath !== ':memory:') {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA synchronous = NORMAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  initSchema(db);
+  return db;
+}
+
+export function initSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sources (
+      slug TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      categories TEXT NOT NULL DEFAULT 'storage,ram',
+      locale TEXT NOT NULL DEFAULT 'us',
+      website TEXT NOT NULL DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      configured INTEGER NOT NULL DEFAULT 1,
+      requires_keys TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      item_count INTEGER NOT NULL DEFAULT 0,
+      storage_count INTEGER NOT NULL DEFAULT 0,
+      ram_count INTEGER NOT NULL DEFAULT 0,
+      last_sync_at TEXT,
+      last_error TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS listings (
+      id TEXT PRIMARY KEY,
+      category TEXT NOT NULL CHECK(category IN ('storage', 'ram')),
+      retailer TEXT NOT NULL,
+      retailer_name TEXT NOT NULL,
+      locale TEXT NOT NULL DEFAULT 'us',
+      currency TEXT NOT NULL DEFAULT 'USD',
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      brand TEXT NOT NULL DEFAULT '',
+      sku TEXT NOT NULL DEFAULT '',
+      price REAL NOT NULL,
+      shipping REAL NOT NULL DEFAULT 0,
+      total_price REAL NOT NULL,
+      capacity_gb REAL NOT NULL,
+      price_per_gb REAL NOT NULL,
+      price_per_tb REAL NOT NULL,
+      condition TEXT NOT NULL DEFAULT 'new',
+      warranty TEXT NOT NULL DEFAULT '',
+      in_stock INTEGER NOT NULL DEFAULT 1,
+      buying_option TEXT NOT NULL DEFAULT 'buy_now',
+      seller TEXT NOT NULL DEFAULT '',
+      seller_rating REAL,
+
+      -- Storage-specific metadata
+      disk_type TEXT NOT NULL DEFAULT '',
+      form_factor TEXT NOT NULL DEFAULT '',
+      technology TEXT NOT NULL DEFAULT '',
+      interface TEXT NOT NULL DEFAULT '',
+      rpm INTEGER,
+      recording_tech TEXT NOT NULL DEFAULT '',
+
+      -- RAM-specific metadata
+      ram_type TEXT NOT NULL DEFAULT '',
+      ram_form_factor TEXT NOT NULL DEFAULT '',
+      ecc INTEGER NOT NULL DEFAULT 0,
+      buffered TEXT NOT NULL DEFAULT '',
+      speed_mts INTEGER,
+      cas_latency INTEGER,
+      modules INTEGER,
+      module_gb REAL,
+      kit_label TEXT NOT NULL DEFAULT '',
+
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_listings_cat_ppgb
+      ON listings(category, in_stock, price_per_gb ASC);
+    CREATE INDEX IF NOT EXISTS idx_listings_retailer
+      ON listings(retailer, category);
+    CREATE INDEX IF NOT EXISTS idx_listings_locale
+      ON listings(locale, category);
+  `);
+}
+
+export function upsertSource(db, source) {
+  const stmt = db.prepare(`
+    INSERT INTO sources (
+      slug, name, kind, categories, locale, website,
+      enabled, configured, requires_keys, status,
+      item_count, storage_count, ram_count, last_sync_at, last_error
+    ) VALUES (
+      @slug, @name, @kind, @categories, @locale, @website,
+      @enabled, @configured, @requires_keys, @status,
+      @item_count, @storage_count, @ram_count, @last_sync_at, @last_error
+    )
+    ON CONFLICT(slug) DO UPDATE SET
+      name = excluded.name,
+      kind = excluded.kind,
+      categories = excluded.categories,
+      locale = excluded.locale,
+      website = excluded.website,
+      enabled = excluded.enabled,
+      configured = excluded.configured,
+      requires_keys = excluded.requires_keys,
+      status = excluded.status,
+      item_count = excluded.item_count,
+      storage_count = excluded.storage_count,
+      ram_count = excluded.ram_count,
+      last_sync_at = excluded.last_sync_at,
+      last_error = excluded.last_error
+  `);
+
+  stmt.run({
+    slug: source.slug,
+    name: source.name,
+    kind: source.kind,
+    categories: source.categories ?? 'storage,ram',
+    locale: source.locale ?? 'us',
+    website: source.website ?? '',
+    enabled: source.enabled ? 1 : 0,
+    configured: source.configured ? 1 : 0,
+    requires_keys: source.requires_keys ?? '',
+    status: source.status ?? 'pending',
+    item_count: source.item_count ?? 0,
+    storage_count: source.storage_count ?? 0,
+    ram_count: source.ram_count ?? 0,
+    last_sync_at: source.last_sync_at ?? null,
+    last_error: source.last_error ?? null,
+  });
+}
+
+export function replaceRetailerListings(db, retailerSlug, rows) {
+  const deleteStmt = db.prepare('DELETE FROM listings WHERE retailer = ?');
+  const insertStmt = db.prepare(`
+    INSERT OR REPLACE INTO listings (
+      id, category, retailer, retailer_name, locale, currency,
+      title, url, brand, sku,
+      price, shipping, total_price, capacity_gb, price_per_gb, price_per_tb,
+      condition, warranty, in_stock, buying_option, seller, seller_rating,
+      disk_type, form_factor, technology, interface, rpm, recording_tech,
+      ram_type, ram_form_factor, ecc, buffered, speed_mts, cas_latency, modules, module_gb, kit_label,
+      updated_at
+    ) VALUES (
+      @id, @category, @retailer, @retailer_name, @locale, @currency,
+      @title, @url, @brand, @sku,
+      @price, @shipping, @total_price, @capacity_gb, @price_per_gb, @price_per_tb,
+      @condition, @warranty, @in_stock, @buying_option, @seller, @seller_rating,
+      @disk_type, @form_factor, @technology, @interface, @rpm, @recording_tech,
+      @ram_type, @ram_form_factor, @ecc, @buffered, @speed_mts, @cas_latency, @modules, @module_gb, @kit_label,
+      @updated_at
+    )
+  `);
+
+  db.exec('BEGIN');
+  try {
+    deleteStmt.run(retailerSlug);
+    for (const row of rows) {
+      insertStmt.run({
+        id: row.id,
+        category: row.category,
+        retailer: row.retailer,
+        retailer_name: row.retailer_name,
+        locale: row.locale ?? 'us',
+        currency: row.currency ?? 'USD',
+        title: row.title,
+        url: row.url,
+        brand: row.brand ?? '',
+        sku: row.sku ?? '',
+        price: row.price,
+        shipping: row.shipping ?? 0,
+        total_price: row.total_price,
+        capacity_gb: row.capacity_gb,
+        price_per_gb: row.price_per_gb,
+        price_per_tb: row.price_per_tb,
+        condition: row.condition ?? 'new',
+        warranty: row.warranty ?? '',
+        in_stock: row.in_stock ? 1 : 0,
+        buying_option: row.buying_option ?? 'buy_now',
+        seller: row.seller ?? '',
+        seller_rating: row.seller_rating ?? null,
+        disk_type: row.disk_type ?? '',
+        form_factor: row.form_factor ?? '',
+        technology: row.technology ?? '',
+        interface: row.interface ?? '',
+        rpm: row.rpm ?? null,
+        recording_tech: row.recording_tech ?? '',
+        ram_type: row.ram_type ?? '',
+        ram_form_factor: row.ram_form_factor ?? '',
+        ecc: row.ecc ? 1 : 0,
+        buffered: row.buffered ?? '',
+        speed_mts: row.speed_mts ?? null,
+        cas_latency: row.cas_latency ?? null,
+        modules: row.modules ?? null,
+        module_gb: row.module_gb ?? null,
+        kit_label: row.kit_label ?? '',
+        updated_at: row.updated_at ?? new Date().toISOString(),
+      });
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export function queryListings(db, { category = 'storage', locale = '', includeOutOfStock = false } = {}) {
+  const where = ['category = ?'];
+  const params = [category];
+  if (!includeOutOfStock) {
+    where.push('in_stock = 1');
+  }
+  if (locale && locale !== 'all') {
+    where.push('locale = ?');
+    params.push(locale);
+  }
+  const sql = `
+    SELECT * FROM listings
+    WHERE ${where.join(' AND ')}
+    ORDER BY price_per_gb ASC, total_price ASC
+  `;
+  return db.prepare(sql).all(...params);
+}
+
+export function listSources(db) {
+  return db.prepare('SELECT * FROM sources ORDER BY configured DESC, item_count DESC, name ASC').all();
+}
+
+export function getSummaryStats(db) {
+  const counts = db.prepare(`
+    SELECT category, COUNT(*) as count, MIN(price_per_gb) as min_ppgb, MAX(updated_at) as last_updated
+    FROM listings
+    WHERE in_stock = 1
+    GROUP BY category
+  `).all();
+  return counts;
+}

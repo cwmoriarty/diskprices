@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://diskprices.app/sitemap.xml

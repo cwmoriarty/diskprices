@@ -1,0 +1,213 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extractStorageCapacityGb, parseStorageListing } from '../src/parsers/storage.mjs';
+import { extractRamCapacity, parseRamListing } from '../src/parsers/ram.mjs';
+import { normalizeEbayItem } from '../src/adapters/ebay.mjs';
+import { normalizeAmazonItem } from '../src/adapters/amazon.mjs';
+import { normalizeBestBuyItem } from '../src/adapters/bestbuy.mjs';
+import { openDb, queryListings, replaceRetailerListings } from '../src/db.mjs';
+
+test('storage parser extracts enterprise HDD specs and normalizes $/TB', () => {
+  const item = parseStorageListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: '1',
+    title: 'Seagate Exos ST28000NM000C 28TB 7.2K RPM SATA 6Gb/s 512e CMR 3.5in Recertified Hard Drive',
+    price: 420,
+    url: 'https://serverpartdeals.com/products/exos-28tb',
+  });
+  assert.ok(item);
+  assert.equal(item.capacity_gb, 28000);
+  assert.equal(item.price_per_tb, 15);
+  assert.equal(item.price_per_gb, 0.015);
+  assert.equal(item.disk_type, 'internal_hdd');
+  assert.equal(item.condition, 'recertified');
+  assert.equal(item.brand, 'Seagate');
+  assert.equal(item.rpm, 7200);
+  assert.equal(item.recording_tech, 'CMR');
+  assert.equal(item.warranty, '2 yrs');
+});
+
+test('storage parser rejects enclosures, docks, trays, and RAM', () => {
+  const junkTitles = [
+    'Helix Mag10 USB-C Portable Magnetic Enclosure for M.2 2242/2230 SSD Supports up to 8TB',
+    'Dell 3.5" Hard Drive Tray Caddy Only for PowerEdge',
+    'Sabrent USB-C Dual Bay Docking Station for 2.5/3.5 SATA Drives up to 20TB',
+    'Corsair Vengeance 64GB (2x32GB) DDR5 6000MT/s CL30 Desktop Memory',
+    'Fortis 12V, 13A 156W Power Adapter',
+  ];
+  for (const title of junkTitles) {
+    const parsed = parseStorageListing({
+      retailer: 'test',
+      retailerName: 'Test',
+      externalId: title,
+      title,
+      price: 49,
+      url: 'https://example.com/x',
+    });
+    assert.equal(parsed, null, `Expected rejection for: ${title}`);
+  }
+});
+
+test('storage parser handles multi-pack capacities and U.2 / M.2 NVMe / microSD', () => {
+  assert.equal(extractStorageCapacityGb('WD Red Plus 16TB (2x8TB) NAS Hard Drive'), 16000);
+  assert.equal(extractStorageCapacityGb('2x 4TB IronWolf NAS Hard Drive Bundle'), 8000);
+  assert.equal(extractStorageCapacityGb('SanDisk 256GB 2-Pack microSDXC Card'), 512);
+
+  const u2 = parseStorageListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'u2-1',
+    title: 'WD Ultrastar DC SN200 3.2TB PCIe Gen 3.0 x4 U.2 NVMe 2.5in SSD',
+    price: 320,
+    url: 'https://example.com/u2',
+  });
+  assert.equal(u2.disk_type, 'u2');
+  assert.equal(u2.capacity_gb, 3200);
+  assert.equal(u2.price_per_tb, 100);
+
+  const nvme = parseStorageListing({
+    retailer: 'sabrent',
+    retailerName: 'Sabrent',
+    externalId: 'nvme-1',
+    title: 'Sabrent Rocket 4 Plus 4TB M.2 2280 PCIe 4.0 NVMe Internal SSD 5-Year Warranty',
+    price: 280,
+    url: 'https://example.com/nvme',
+  });
+  assert.equal(nvme.disk_type, 'm2_nvme');
+  assert.equal(nvme.interface, 'PCIe 4.0');
+  assert.equal(nvme.warranty, '5 yrs');
+});
+
+test('RAM parser extracts kit configs, DDR generation, speed, CL, and ECC', () => {
+  assert.deepEqual(extractRamCapacity('64GB (2x32GB) DDR5 6000MT/s CL30'), { totalGb: 64, modules: 2, moduleGb: 32 });
+  assert.deepEqual(extractRamCapacity('1024GB (16x 64GB) DDR4 2666MHz ECC RDIMM'), { totalGb: 1024, modules: 16, moduleGb: 64 });
+  assert.deepEqual(extractRamCapacity('128GB [64GBx2] ECC LR-DIMM'), { totalGb: 128, modules: 2, moduleGb: 64 });
+  assert.deepEqual(extractRamCapacity('2x16GB DDR4-3200 SODIMM'), { totalGb: 32, modules: 2, moduleGb: 16 });
+
+  const ddr5 = parseRamListing({
+    retailer: 'siliconpower',
+    retailerName: 'Silicon Power',
+    externalId: 'r1',
+    title: 'Silicon Power Zenith DDR5 6000MT/s CL30 64GB(2x32GB) Desktop Unbuffered DIMM',
+    price: 160,
+    url: 'https://example.com/ddr5',
+  });
+  assert.ok(ddr5);
+  assert.equal(ddr5.ram_type, 'ddr5');
+  assert.equal(ddr5.ram_form_factor, 'udimm');
+  assert.equal(ddr5.ecc, 0);
+  assert.equal(ddr5.capacity_gb, 64);
+  assert.equal(ddr5.price_per_gb, 2.5);
+  assert.equal(ddr5.speed_mts, 6000);
+  assert.equal(ddr5.cas_latency, 30);
+  assert.equal(ddr5.kit_label, '2×32 GB');
+
+  const rdimm = parseRamListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'r2',
+    title: 'Samsung M393A8G40AB2 64GB DDR4 2933MHz PC4-23400R RDIMM ECC Server RAM Refurbished',
+    price: 96,
+    url: 'https://example.com/rdimm',
+  });
+  assert.ok(rdimm);
+  assert.equal(rdimm.ram_type, 'ddr4');
+  assert.equal(rdimm.ram_form_factor, 'rdimm');
+  assert.equal(rdimm.ecc, 1);
+  assert.equal(rdimm.speed_mts, 2933);
+  assert.equal(rdimm.price_per_gb, 1.5);
+  assert.equal(rdimm.condition, 'refurbished');
+});
+
+test('eBay, Amazon Creators, and Best Buy adapters normalize payloads cleanly', () => {
+  const ebayDrive = normalizeEbayItem(
+    {
+      itemId: 'v1|12345|0',
+      title: 'HGST Ultrastar He12 12TB 3.5" SATA 7200RPM Enterprise Hard Drive',
+      price: { value: '105.00', currency: 'USD' },
+      shippingOptions: [{ shippingCost: { value: '15.00', currency: 'USD' } }],
+      condition: 'Seller refurbished',
+      buyingOptions: ['FIXED_PRICE', 'BEST_OFFER'],
+      seller: { username: 'goharddrive', feedbackPercentage: '99.8' },
+      itemWebUrl: 'https://www.ebay.com/itm/12345',
+    },
+    { category: 'storage', locale: 'us', currency: 'USD' }
+  );
+  assert.ok(ebayDrive);
+  assert.equal(ebayDrive.retailer, 'ebay');
+  assert.equal(ebayDrive.price, 105);
+  assert.equal(ebayDrive.shipping, 15);
+  assert.equal(ebayDrive.total_price, 120);
+  assert.equal(ebayDrive.price_per_tb, 10);
+  assert.equal(ebayDrive.buying_option, 'best_offer');
+  assert.equal(ebayDrive.seller, 'goharddrive');
+
+  const amazonRam = normalizeAmazonItem(
+    {
+      asin: 'B0TESTRAM1',
+      detailPageURL: 'https://www.amazon.com/dp/B0TESTRAM1?tag=test-20',
+      itemInfo: {
+        title: { displayValue: 'Crucial 32GB (2x16GB) DDR5 5600MHz Laptop SODIMM Memory Kit' },
+        byLineInfo: { brand: { displayValue: 'Crucial' } },
+      },
+      offersV2: {
+        listings: [
+          {
+            price: { money: { amount: 80, currency: 'USD' } },
+            condition: { value: 'New' },
+            availability: { type: 'IN_STOCK' },
+          },
+        ],
+      },
+    },
+    { category: 'ram', locale: 'us', currency: 'USD' }
+  );
+  assert.ok(amazonRam);
+  assert.equal(amazonRam.retailer, 'amazon');
+  assert.equal(amazonRam.ram_form_factor, 'sodimm');
+  assert.equal(amazonRam.price_per_gb, 2.5);
+
+  const bestBuySsd = normalizeBestBuyItem(
+    {
+      sku: 6512131,
+      name: 'WD - BLACK SN850X 2TB Internal SSD PCIe Gen 4 x4 NVMe M.2',
+      salePrice: 139.99,
+      onlineAvailability: true,
+      url: 'https://www.bestbuy.com/site/wd-sn850x/6512131.p',
+      manufacturer: 'WD',
+      modelNumber: 'WDS200T2X0E',
+    },
+    { category: 'storage' }
+  );
+  assert.ok(bestBuySsd);
+  assert.equal(bestBuySsd.retailer, 'bestbuy');
+  assert.equal(bestBuySsd.disk_type, 'm2_nvme');
+  assert.equal(bestBuySsd.capacity_gb, 2000);
+});
+
+test('SQLite db stores and sorts listings by price_per_gb ascending', () => {
+  const db = openDb(':memory:');
+  const a = parseStorageListing({
+    retailer: 'r1',
+    retailerName: 'R1',
+    externalId: 'expensive',
+    title: 'WD Red Plus 4TB 3.5" SATA Hard Drive',
+    price: 120,
+    url: 'https://example.com/a',
+  });
+  const b = parseStorageListing({
+    retailer: 'r1',
+    retailerName: 'R1',
+    externalId: 'cheap',
+    title: 'Seagate Exos 16TB 3.5" SATA Hard Drive',
+    price: 200,
+    url: 'https://example.com/b',
+  });
+  replaceRetailerListings(db, 'r1', [a, b]);
+  const rows = queryListings(db, { category: 'storage' });
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].id, 'r1:cheap');
+  assert.equal(rows[1].id, 'r1:expensive');
+  db.close();
+});

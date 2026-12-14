@@ -1,0 +1,269 @@
+import { parseStorageListing } from '../parsers/storage.mjs';
+import { parseRamListing } from '../parsers/ram.mjs';
+
+const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: cwm@cwmoriarty.com)';
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchJson(url, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} for ${url}`);
+    }
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchCollectionProducts(host, handle, maxPages = 4) {
+  const products = [];
+  for (let page = 1; page <= maxPages; page++) {
+    if (page > 1) await sleep(150);
+    const url = `https://${host}/collections/${handle}/products.json?limit=250&page=${page}`;
+    const data = await fetchJson(url);
+    const batch = Array.isArray(data.products) ? data.products : [];
+    products.push(...batch);
+    if (batch.length < 250) break;
+  }
+  return products;
+}
+
+export function createShopifyAdapter(config) {
+  return {
+    slug: config.slug,
+    name: config.name,
+    kind: 'storefront_json',
+    categories: config.categories.join(','),
+    locale: config.locale || 'us',
+    website: `https://${config.host}`,
+    requiresKeys: '',
+    isConfigured() {
+      return true;
+    },
+    async sync() {
+      const seenIds = new Set();
+      const seenSpecs = new Set();
+      const listings = [];
+      const errors = [];
+
+      for (const col of config.collections) {
+        let products = [];
+        try {
+          products = await fetchCollectionProducts(config.host, col.handle, col.maxPages ?? 3);
+        } catch (err) {
+          errors.push(`${col.handle}: ${err.message}`);
+          continue;
+        }
+
+        for (const product of products) {
+          const variants = Array.isArray(product.variants) ? product.variants : [];
+          for (const variant of variants) {
+            if (variant.available === false) continue;
+            const extId = `${product.id}-${variant.id}`;
+            if (seenIds.has(extId)) continue;
+
+            const variantTitle = variant.title && variant.title !== 'Default Title' ? variant.title : '';
+            const fullTitle = variantTitle && !String(product.title || '').toLowerCase().includes(variantTitle.toLowerCase())
+              ? `${product.title} — ${variantTitle}`
+              : product.title;
+
+            const raw = {
+              retailer: config.slug,
+              retailerName: config.name,
+              externalId: extId,
+              locale: config.locale || 'us',
+              currency: config.currency || 'USD',
+              title: fullTitle,
+              variantTitle,
+              productType: product.product_type || '',
+              tags: product.tags || [],
+              body: product.body_html || '',
+              vendor: product.vendor || config.defaultVendor || '',
+              sku: variant.sku || '',
+              price: Number(variant.price),
+              shipping: 0,
+              inStock: variant.available !== false,
+              url: `https://${config.host}/products/${product.handle}${variant.id ? `?variant=${variant.id}` : ''}`,
+              defaultCondition: col.defaultCondition || config.defaultCondition || 'new',
+              defaultWarranty: col.defaultWarranty || config.defaultWarranty || '',
+              diskTypeHint: col.diskTypeHint || '',
+            };
+
+            const parsed = col.category === 'ram'
+              ? parseRamListing(raw)
+              : parseStorageListing(raw);
+
+            if (parsed) {
+              if (config.dedupeBySpec) {
+                const specKey = parsed.category === 'ram'
+                  ? `${parsed.ram_type}|${parsed.ram_form_factor}|${parsed.capacity_gb}|${parsed.modules}|${parsed.speed_mts}|${parsed.total_price}`
+                  : `${parsed.disk_type}|${parsed.capacity_gb}|${parsed.interface}|${parsed.condition}|${parsed.total_price}`;
+                if (seenSpecs.has(specKey)) continue;
+                seenSpecs.add(specKey);
+              }
+              seenIds.add(extId);
+              listings.push(parsed);
+            }
+          }
+        }
+      }
+
+      if (listings.length === 0 && errors.length > 0) {
+        throw new Error(errors.slice(0, 3).join('; '));
+      }
+
+      return { listings, warnings: errors };
+    },
+  };
+}
+
+export const SHOPIFY_RETAILERS = [
+  {
+    slug: 'serverpartdeals',
+    name: 'ServerPartDeals',
+    host: 'serverpartdeals.com',
+    categories: ['storage', 'ram'],
+    collections: [
+      { handle: 'all-hard-drives', category: 'storage', maxPages: 3 },
+      { handle: 'solid-state-drives', category: 'storage', maxPages: 3 },
+      { handle: 'new-drives', category: 'storage', defaultCondition: 'new', maxPages: 2 },
+      { handle: 'manufacturer-recertified-drives', category: 'storage', defaultCondition: 'recertified', defaultWarranty: '2 yrs', maxPages: 2 },
+      { handle: 'seller-refurbished-drives', category: 'storage', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 3 },
+      { handle: 'u-2-nvme-enterprise-data-center-ssds', category: 'storage', maxPages: 2 },
+      { handle: 'enterprise-ram', category: 'ram', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'siliconpower',
+    name: 'Silicon Power',
+    host: 'sp-siliconpower.com',
+    defaultVendor: 'Silicon Power',
+    categories: ['storage', 'ram'],
+    collections: [
+      { handle: 'm-2-pcie-solid-state-drives', category: 'storage', maxPages: 2 },
+      { handle: 'm-2-sata-iii-solid-state-drives', category: 'storage', maxPages: 1 },
+      { handle: '2-5-inch-sata-iii-solid-state-drives', category: 'storage', maxPages: 1 },
+      { handle: 'b2c-external-hard-drives', category: 'storage', maxPages: 2 },
+      { handle: 'b2c-external-solid-state-drives', category: 'storage', maxPages: 2 },
+      { handle: 'memory-cards', category: 'storage', maxPages: 2 },
+      { handle: 'pslc-memory-cards', category: 'storage', maxPages: 2 },
+      { handle: 'sd-card', category: 'storage', maxPages: 1 },
+      { handle: 'b2c-usb-flash-drives-all', category: 'storage', maxPages: 2 },
+      { handle: 'memory-modules-1', category: 'ram', defaultWarranty: 'Lifetime', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'timetec',
+    name: 'Timetec',
+    host: 'timetecinc.com',
+    defaultVendor: 'Timetec',
+    categories: ['storage', 'ram'],
+    collections: [
+      { handle: 'all-ssd', category: 'storage', defaultWarranty: '5 yrs', maxPages: 2 },
+      { handle: 'memory', category: 'ram', defaultWarranty: 'Lifetime', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'savemyserver',
+    name: 'SaveMyServer',
+    host: 'savemyserver.com',
+    defaultCondition: 'refurbished',
+    defaultWarranty: '1 yr',
+    categories: ['storage', 'ram'],
+    collections: [
+      { handle: 'solid-state-drives', category: 'storage', maxPages: 2 },
+      { handle: 'dell-2-5-sas-drives-1731424933', category: 'storage', maxPages: 1 },
+      { handle: 'dell-sas-ssd-1731424935', category: 'storage', maxPages: 1 },
+      { handle: 'dell-sata-ssd', category: 'storage', maxPages: 1 },
+      { handle: 'memory-upgrades', category: 'ram', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'sabrent',
+    name: 'Sabrent',
+    host: 'sabrent.com',
+    defaultVendor: 'Sabrent',
+    categories: ['storage'],
+    collections: [
+      { handle: 'internal-memory', category: 'storage', maxPages: 2 },
+      { handle: 'external-memory', category: 'storage', maxPages: 2 },
+      { handle: 'active', category: 'storage', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'oyendigital',
+    name: 'Oyen Digital',
+    host: 'oyendigital.com',
+    defaultVendor: 'Oyen Digital',
+    defaultWarranty: '3 yrs',
+    categories: ['storage'],
+    collections: [
+      { handle: 'desktop-storage', category: 'storage', maxPages: 1 },
+      { handle: 'portable-storage', category: 'storage', maxPages: 1 },
+      { handle: 'multibay-raid', category: 'storage', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'waterpanther',
+    name: 'Water Panther',
+    host: 'waterpanther.com',
+    defaultVendor: 'Water Panther',
+    categories: ['storage'],
+    collections: [
+      { handle: 'arsenal-das-drives', category: 'storage', maxPages: 1 },
+      { handle: 'compatible-dell-poweredge-server-hard-drives', category: 'storage', maxPages: 2 },
+      { handle: 'compatible-dell-poweredge-server-ssds', category: 'storage', maxPages: 2 },
+      { handle: 'compatible-hpe-proliant-server-hard-drives', category: 'storage', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'vcolor',
+    name: 'v-color',
+    host: 'v-color.net',
+    defaultVendor: 'v-color',
+    defaultWarranty: 'Lifetime',
+    categories: ['ram'],
+    collections: [
+      { handle: 'all-products', category: 'ram', maxPages: 2 },
+    ],
+  },
+  {
+    slug: 'cloudninjas',
+    name: 'Cloud Ninjas',
+    host: 'cloudninjas.com',
+    categories: ['storage'],
+    collections: [
+      { handle: '2-5-nvme-u-2-solid-state-drives', category: 'storage', maxPages: 1 },
+      { handle: '2-5-nvme-u-3-solid-state-drives', category: 'storage', maxPages: 1 },
+      { handle: '2-5-enterprise-sas-solid-state-drives', category: 'storage', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'nemixram',
+    name: 'NEMIX RAM',
+    host: 'nemixram.com',
+    defaultVendor: 'NEMIX RAM',
+    defaultWarranty: 'Lifetime',
+    dedupeBySpec: true,
+    categories: ['ram'],
+    collections: [
+      { handle: '64gb-4800mhz-pc5-38400-ecc-rdimm', category: 'ram', maxPages: 1 },
+      { handle: 'ddr5-ecc-sodimm', category: 'ram', maxPages: 1 },
+      { handle: 'a620-motherboard-memory', category: 'ram', maxPages: 1 },
+      { handle: 'asus-rog-laptop-memory', category: 'ram', maxPages: 1 },
+      { handle: 'ddr3-ecc-udimm', category: 'ram', maxPages: 1 },
+    ],
+  },
+];

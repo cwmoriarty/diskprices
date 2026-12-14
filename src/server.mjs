@@ -1,0 +1,186 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { loadEnv } from './env.mjs';
+import { getSummaryStats, listSources, openDb, queryListings } from './db.mjs';
+import { runSync } from './sync.mjs';
+
+loadEnv();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function sendBuffer(req, res, statusCode, contentType, buf, extraHeaders = {}) {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const shouldGzip = buf.length > 1024 && /\bgzip\b/i.test(acceptEncoding);
+  const headers = {
+    'Content-Type': contentType,
+    'X-Content-Type-Options': 'nosniff',
+    ...extraHeaders,
+  };
+  if (shouldGzip) {
+    const gz = zlib.gzipSync(buf, { level: 6 });
+    headers['Content-Encoding'] = 'gzip';
+    headers['Vary'] = 'Accept-Encoding';
+    headers['Content-Length'] = gz.length;
+    res.writeHead(statusCode, headers);
+    res.end(gz);
+  } else {
+    headers['Content-Length'] = buf.length;
+    res.writeHead(statusCode, headers);
+    res.end(buf);
+  }
+}
+
+function sendJson(req, res, statusCode, payload, cacheControl = 'no-cache') {
+  const buf = Buffer.from(JSON.stringify(payload), 'utf8');
+  sendBuffer(req, res, statusCode, 'application/json; charset=utf-8', buf, {
+    'Cache-Control': cacheControl,
+  });
+}
+
+export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = runSync } = {}) {
+  let syncInFlight = null;
+  let lastSyncSummary = null;
+
+  async function triggerSync(only = null) {
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = (async () => {
+      try {
+        lastSyncSummary = await syncFn(db, { only });
+        return lastSyncSummary;
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = decodeURIComponent(url.pathname);
+
+      if (pathname === '/api/health' && req.method === 'GET') {
+        return sendJson(req, res, 200, {
+          ok: true,
+          syncing: Boolean(syncInFlight),
+          stats: getSummaryStats(db),
+        });
+      }
+
+      if (pathname === '/api/sources' && req.method === 'GET') {
+        return sendJson(req, res, 200, {
+          syncing: Boolean(syncInFlight),
+          lastSyncSummary,
+          sources: listSources(db),
+        });
+      }
+
+      if ((pathname === '/api/listings' || pathname === '/api/listings/storage' || pathname === '/api/listings/ram') && req.method === 'GET') {
+        const category = pathname === '/api/listings/ram' || url.searchParams.get('category') === 'ram' ? 'ram' : 'storage';
+        const locale = (url.searchParams.get('locale') || '').toLowerCase();
+        const includeOos = url.searchParams.get('oos') === '1';
+        const items = queryListings(db, { category, locale, includeOutOfStock: includeOos });
+        const sources = listSources(db);
+        return sendJson(
+          req,
+          res,
+          200,
+          {
+            category,
+            locale: locale || 'all',
+            generatedAt: new Date().toISOString(),
+            liveApi: true,
+            count: items.length,
+            items,
+            sources,
+          },
+          'public, max-age=60'
+        );
+      }
+
+      if (pathname === '/api/sync' && req.method === 'POST') {
+        const onlyParam = url.searchParams.get('only');
+        const only = onlyParam ? onlyParam.split(',').filter(Boolean) : null;
+        const summary = await triggerSync(only);
+        return sendJson(req, res, 200, {
+          ok: true,
+          summary,
+          sources: listSources(db),
+        });
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Method Not Allowed');
+      }
+
+      // Static file serving
+      const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+      const fullPath = path.resolve(publicDir, relPath);
+      if (!fullPath.startsWith(publicDir + path.sep) && fullPath !== path.join(publicDir, 'index.html')) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Forbidden');
+      }
+
+      if (!fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Not Found');
+      }
+
+      const ext = path.extname(fullPath).toLowerCase();
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const content = fs.readFileSync(fullPath);
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': mime, 'Content-Length': content.length });
+        return res.end();
+      }
+      return sendBuffer(req, res, 200, mime, content, {
+        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
+      });
+    } catch (err) {
+      console.error('[server] Error:', err);
+      sendJson(req, res, 500, { error: err.message });
+    }
+  });
+
+  return { server, triggerSync };
+}
+
+const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'));
+if (isMain) {
+  const port = Number(process.env.PORT || 3456);
+  const host = process.env.HOST || '127.0.0.1';
+  const intervalMinutes = Number(process.env.SYNC_INTERVAL_MINUTES ?? 240);
+  const db = openDb();
+  const { server, triggerSync } = createAppServer({ db });
+
+  server.listen(port, host, async () => {
+    console.log(`diskprices-multi running at http://${host}:${port}`);
+    const stats = getSummaryStats(db);
+    const total = stats.reduce((sum, r) => sum + r.count, 0);
+    if (total === 0) {
+      console.log('Database is empty — running initial sync in background...');
+      triggerSync().catch((err) => console.error('[auto-sync] failed:', err));
+    }
+    if (intervalMinutes > 0) {
+      setInterval(() => {
+        triggerSync().catch((err) => console.error('[periodic-sync] failed:', err));
+      }, intervalMinutes * 60 * 1000).unref();
+    }
+  });
+}

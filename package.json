@@ -1,0 +1,18 @@
+{
+  "name": "diskprices-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent price-per-TB and price-per-GB comparison table for storage drives and RAM across multiple retailers.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "sync": "node src/sync.mjs && node scripts/export-static.mjs",
+    "export": "node scripts/export-static.mjs",
+    "stamp": "node scripts/stamp-build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
