@@ -199,17 +199,17 @@ export function buildPeerStats(items, category, metricKey = 'passmark') {
     }
   }
 
-  const finalize = (map) => {
+  const finalize = (map, trimOutliers = false) => {
     const out = new Map();
     for (const [key, g] of map.entries()) {
       const allSorted = [...g.vals].sort((a, b) => a - b);
       const sellerVals = [...g.bySeller.values()].sort((a, b) => a - b);
       const rawRef = sellerVals.length >= 3 ? sellerVals : allSorted;
       const rawMedian = computeMedian(rawRef);
-      const outlierFloor = rawMedian && rawRef.length >= 5 ? rawMedian * 0.45 : 0;
-      const cleanRef = rawRef.filter((v) => v >= outlierFloor);
+      const outlierFloor = trimOutliers && rawMedian && rawRef.length >= 5 ? rawMedian * 0.45 : 0;
+      const cleanRef = outlierFloor > 0 ? rawRef.filter((v) => v >= outlierFloor) : rawRef;
       const ref = cleanRef.length >= 3 ? cleanRef : rawRef;
-      const sorted = allSorted.filter((v) => v >= outlierFloor);
+      const sorted = outlierFloor > 0 ? allSorted.filter((v) => v >= outlierFloor) : allSorted;
       const rankSorted = sorted.length >= 3 ? sorted : allSorted;
       const pct = (p) => ref[Math.min(ref.length - 1, Math.max(0, Math.floor((ref.length - 1) * p)))];
       out.set(key, {
@@ -226,9 +226,9 @@ export function buildPeerStats(items, category, metricKey = 'passmark') {
   };
 
   return {
-    exact: finalize(exactMap),
-    broad: finalize(broadMap),
-    usedStorage: finalize(usedStorageMap),
+    exact: finalize(exactMap, true),
+    broad: finalize(broadMap, false),
+    usedStorage: finalize(usedStorageMap, true),
   };
 }
 
@@ -256,7 +256,8 @@ export function evaluateListingMarket(item, category, peerStats, metricKey = 'pa
 
   const exactGrp = exactKey ? peerStats.exact.get(exactKey) : null;
   const broadGrp = broadKey ? peerStats.broad.get(broadKey) : null;
-  const grp = (exactGrp && exactGrp.count >= 4 && exactGrp.sellerCount >= 2)
+  const usingExact = Boolean(exactGrp && exactGrp.count >= 4 && exactGrp.sellerCount >= 2);
+  const grp = usingExact
     ? exactGrp
     : (broadGrp && broadGrp.count >= 4 ? broadGrp : null);
 
@@ -274,8 +275,9 @@ export function evaluateListingMarket(item, category, peerStats, metricKey = 'pa
   }
 
   const discountPct = Math.round(((grp.median - val) / grp.median) * 100);
-  // Outlier guard: prices under 45% of peer median often indicate mislabeled capacity, accessories, or damaged units
-  if (val < grp.median * 0.45 && grp.count >= 5) {
+  // Outlier guard: only flag prices under 45% of median within an exact model/capacity peer group,
+  // avoiding false warnings when comparing budget and flagship models in a broad tier.
+  if (usingExact && val < grp.median * 0.45 && grp.count >= 5) {
     return { grade: 'check', rank: null, groupSize: grp.count, discountPct, pricedLikeUsed };
   }
 

@@ -77,7 +77,8 @@
       { "source": "/server-ram", "destination": "/index.html" },
       { "source": "/am5-cpus", "destination": "/index.html" },
       { "source": "/gaming-gpus", "destination": "/index.html" },
-      { "source": "/ai-gpus", "destination": "/index.html" }
+      { "source": "/ai-gpus", "destination": "/index.html" },
+      { "source": "/low-power-gpus", "destination": "/index.html" }
     ]
   }
 }

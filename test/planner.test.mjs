@@ -104,10 +104,22 @@ test('buildPeerStats and evaluateListingMarket compute deal grades, ranks, outli
   assert.equal(m1.rank, 1);
   assert.equal(m1.groupSize, 6);
 
-  // Suspiciously low (<45% median) gets 'check'
+  // Suspiciously low (<45% median) gets 'check' in exact peer group
   const mOutlier = evaluateListingMarket(drives[5], 'storage', stats);
   assert.equal(mOutlier.grade, 'check');
   assert.equal(mOutlier.rank, null);
+
+  // Broad fallback group (mixed GPU models) should NOT false-flag a cheap used card as 'check'
+  const mixedGpus = [
+    { id: 'g1', retailer: 'r1', gpu_model: 'NVIDIA Quadro P620', gpu_tier: 'workstation', condition: 'used', price_per_g3d_1k: 6.04, buying_option: 'buy_now' },
+    { id: 'g2', retailer: 'r2', gpu_model: 'NVIDIA RTX A5000', gpu_tier: 'workstation', condition: 'used', price_per_g3d_1k: 85, buying_option: 'buy_now' },
+    { id: 'g3', retailer: 'r3', gpu_model: 'NVIDIA RTX A6000', gpu_tier: 'workstation', condition: 'used', price_per_g3d_1k: 140, buying_option: 'buy_now' },
+    { id: 'g4', retailer: 'r4', gpu_model: 'NVIDIA RTX 6000 Ada', gpu_tier: 'workstation', condition: 'used', price_per_g3d_1k: 210, buying_option: 'buy_now' },
+    { id: 'g5', retailer: 'r5', gpu_model: 'NVIDIA Quadro RTX 8000', gpu_tier: 'workstation', condition: 'used', price_per_g3d_1k: 120, buying_option: 'buy_now' },
+  ];
+  const gpuStats = buildPeerStats(mixedGpus, 'gpu', 'g3d');
+  const mP620 = evaluateListingMarket(mixedGpus[0], 'gpu', gpuStats, 'g3d');
+  assert.equal(mP620.grade, 'great');
 
   // Auctions don't receive Great/Good grades
   const mAuction = evaluateListingMarket(drives[6], 'storage', stats);
