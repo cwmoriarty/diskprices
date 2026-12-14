@@ -232,6 +232,7 @@ export function buildScatterModel(items, {
   logX = false,
   clipOutliers = true,
   hiddenSeries = new Set(),
+  maxPoints = 25,
 } = {}) {
   const allPoints = [];
   const seriesCounts = new Map();
@@ -308,6 +309,71 @@ export function buildScatterModel(items, {
     }
   }
 
+  // Median value ray (y / x) — points above-left beat market median
+  const slopes = points.map((p) => p.y / p.x);
+  const medianSlope = computeMedian(slopes);
+
+  let frontier = computeParetoFrontier(points);
+  let frontierIds = new Set(frontier.map((p) => p.id));
+
+  // Cap plotted points at maxPoints (default 25), keeping frontier leaders + evenly spaced value spread
+  if (Number.isFinite(maxPoints) && maxPoints > 0 && points.length > maxPoints) {
+    const picked = [];
+    const pickedIds = new Set();
+    const frontierCap = Math.min(frontier.length, Math.max(1, Math.min(12, maxPoints)));
+    if (frontier.length <= frontierCap) {
+      for (const p of frontier) {
+        picked.push(p);
+        pickedIds.add(p.id);
+      }
+    } else {
+      for (let i = 0; i < frontierCap; i++) {
+        const idx = Math.round((i * (frontier.length - 1)) / Math.max(1, frontierCap - 1));
+        const p = frontier[idx];
+        if (p && !pickedIds.has(p.id)) {
+          picked.push(p);
+          pickedIds.add(p.id);
+        }
+      }
+    }
+
+    const remaining = points
+      .filter((p) => !pickedIds.has(p.id))
+      .sort((a, b) => a.ratio - b.ratio);
+    const slots = maxPoints - picked.length;
+    if (slots > 0 && remaining.length > 0) {
+      if (remaining.length <= slots) {
+        for (const p of remaining) {
+          picked.push(p);
+          pickedIds.add(p.id);
+        }
+      } else {
+        for (let i = 0; i < slots; i++) {
+          const idx = Math.round((i * (remaining.length - 1)) / Math.max(1, slots - 1));
+          const p = remaining[idx];
+          if (p && !pickedIds.has(p.id)) {
+            picked.push(p);
+            pickedIds.add(p.id);
+          }
+        }
+      }
+    }
+    points = picked;
+    frontier = computeParetoFrontier(points);
+    frontierIds = new Set(frontier.map((p) => p.id));
+  }
+
+  for (const pt of points) {
+    const slope = pt.y / pt.x;
+    if (frontierIds.has(pt.id) || (medianSlope && slope >= medianSlope * 1.15)) {
+      pt.valueTier = 'great';
+    } else if (medianSlope && slope <= medianSlope * 0.75) {
+      pt.valueTier = 'bad';
+    } else {
+      pt.valueTier = 'neutral';
+    }
+  }
+
   const visXs = points.map((p) => p.x);
   const visYs = points.map((p) => p.y);
   const minXRaw = Math.min(...visXs);
@@ -319,13 +385,6 @@ export function buildScatterModel(items, {
   const xMax = logX ? maxXRaw * 1.15 : maxXRaw + Math.max(10, (maxXRaw - minXRaw) * 0.06);
   const yMin = 0;
   const yMax = maxYRaw * 1.08;
-
-  const frontier = computeParetoFrontier(points);
-  const frontierIds = new Set(frontier.map((p) => p.id));
-
-  // Median value ray (y / x) — points above-left beat market median
-  const slopes = points.map((p) => p.y / p.x);
-  const medianSlope = computeMedian(slopes);
 
   return {
     points,
@@ -554,6 +613,8 @@ export function renderScatterSvg({
     const r = isSelected ? 6.5 : isFrontier ? 5.2 : 4.2;
     const classes = ['xy-dot', seriesCls];
     if (isFrontier) classes.push('is-frontier');
+    if (pt.valueTier === 'great') classes.push('is-great-value');
+    else if (pt.valueTier === 'bad') classes.push('is-bad-value');
     if (isSelected) classes.push('is-selected');
     if (isPinned || isSaved) classes.push('is-marked');
 
