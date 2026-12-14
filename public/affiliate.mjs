@@ -569,3 +569,36 @@ export function buildRetailerCheckLinks(
   }
   return links;
 }
+
+// Curated Amazon ASINs for live click-through without static Amazon prices.
+export const AMAZON_SPOTLIGHT_SKUS = Object.freeze({
+  storage: Object.freeze([
+    Object.freeze({ asin: 'B01AIRP8WY', kind: 'HDD', title: 'Dell 3 TB Enterprise SAS', spec: '3 TB · SAS · Used' }),
+    Object.freeze({ asin: 'B07FF6KRG5', kind: 'HDD', title: 'Dell 4 TB 7.2K NL-SAS', spec: '4 TB · SAS · Used' }),
+    Object.freeze({ asin: 'B00D7IMI4I', kind: 'HDD', title: 'Seagate Constellation ES 3 TB', spec: '3 TB · SAS · Used' }),
+    Object.freeze({ asin: 'B0CQD48RJS', kind: 'SSD', title: 'Seagate Game Drive 2 TB', spec: '2 TB · External · New' }),
+    Object.freeze({ asin: 'B0HLWW25LS', kind: 'SSD', title: 'X5 Data Pro 1 TB SATA', spec: '1 TB · 2.5" SATA · New' }),
+    Object.freeze({ asin: 'B0CXHP217P', kind: 'SSD', title: 'Fikwot FX815 4 TB SATA', spec: '4 TB · 2.5" SATA · New' }),
+  ]),
+  ram: Object.freeze([
+    Object.freeze({ asin: 'B0HJ4ZMCZF', kind: 'RAM', title: '16 GB DDR4-2133 SO-DIMM', spec: '16 GB · DDR4 · New' }),
+    Object.freeze({ asin: 'B088PYSHWS', kind: 'RAM', title: 'SK Hynix 8 GB DDR4 SO-DIMM', spec: '8 GB · DDR4 · Used' }),
+    Object.freeze({ asin: 'B0H9NWV11D', kind: 'RAM', title: 'PUSKILL 16 GB DDR4-3200 SO-DIMM', spec: '16 GB · DDR4 · New' }),
+  ]),
+});
+
+export function buildAmazonSpotlightLinks(category, rawCfg = DEFAULT_AFFILIATE_CONFIG) {
+  const entries = AMAZON_SPOTLIGHT_SKUS[category];
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  return entries.map((sku) => {
+    const res = buildAmazonAffiliateUrl(`https://www.amazon.com/dp/${sku.asin}`, rawCfg);
+    return {
+      asin: sku.asin,
+      kind: sku.kind,
+      title: sku.title,
+      spec: sku.spec,
+      url: res.url,
+      sponsored: res.sponsored,
+    };
+  });
+}

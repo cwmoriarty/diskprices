@@ -20,6 +20,7 @@ import {
 } from './planner.mjs';
 import {
   DEFAULT_AFFILIATE_CONFIG,
+  buildAmazonSpotlightLinks,
   buildRetailerCheckLinks,
   decorateOutboundListingUrl,
   normalizeAffiliateConfig,
@@ -404,6 +405,9 @@ const els = {
   xySvg: document.getElementById('xy-svg'),
   xyTooltip: document.getElementById('xy-tooltip'),
   xySelectedCard: document.getElementById('xy-selected-card'),
+  amazonPicksDetails: document.getElementById('amazon-picks-details'),
+  amazonPicksPill: document.getElementById('amazon-picks-pill'),
+  amazonPicksGrid: document.getElementById('amazon-picks-grid'),
   extrasStrip: document.querySelector('.extras-strip'),
   buyingOptionGroup: document.getElementById('buying-option-group'),
   buyingOptionList: document.getElementById('buying-option-list'),
@@ -3114,6 +3118,68 @@ function renderXyScatter(filtered) {
   });
 }
 
+let lastAmazonSpotlightKey = '';
+
+function renderAmazonSpotlight() {
+  if (!els.amazonPicksDetails || !els.amazonPicksGrid) return;
+  const picks = buildAmazonSpotlightLinks(state.category, state.affiliate);
+  if (picks.length === 0) {
+    els.amazonPicksDetails.hidden = true;
+    lastAmazonSpotlightKey = '';
+    return;
+  }
+  els.amazonPicksDetails.hidden = false;
+  const key = `${state.category}|${state.affiliate.amazonTag}`;
+  if (key === lastAmazonSpotlightKey) return;
+  lastAmazonSpotlightKey = key;
+
+  if (els.amazonPicksPill) {
+    els.amazonPicksPill.textContent = state.category === 'storage' ? '3 HDD · 3 SSD' : `${picks.length} RAM`;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const pick of picks) {
+    const li = document.createElement('li');
+    li.className = 'amazon-pick-item';
+
+    const link = document.createElement('a');
+    link.className = 'amazon-pick-link';
+    link.href = safeUrl(pick.url);
+    link.target = '_blank';
+    link.rel = pick.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+
+    const card = document.createElement('article');
+    card.className = 'amazon-pick-card';
+
+    const meta = document.createElement('header');
+    meta.className = 'amazon-pick-meta';
+
+    const kind = document.createElement('span');
+    kind.className = `amazon-pick-kind kind-${pick.kind.toLowerCase()}`;
+    kind.textContent = pick.kind;
+
+    const spec = document.createElement('span');
+    spec.className = 'amazon-pick-spec';
+    spec.textContent = pick.spec;
+
+    meta.append(kind, spec);
+
+    const title = document.createElement('h2');
+    title.className = 'amazon-pick-title';
+    title.textContent = pick.title;
+
+    const cta = document.createElement('span');
+    cta.className = 'amazon-pick-cta';
+    cta.append(document.createTextNode('Check Amazon'), makeExtIcon(12));
+
+    card.append(meta, title, cta);
+    link.append(card);
+    li.append(link);
+    frag.append(li);
+  }
+  els.amazonPicksGrid.replaceChildren(frag);
+}
+
 function applyAndRender() {
   const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
   const current = getCurrentItems();
@@ -3122,6 +3188,7 @@ function applyAndRender() {
   renderFilterControls();
   renderPlannerControls();
   renderPriceBreakdown();
+  renderAmazonSpotlight();
   renderTableHeader();
   const filtered = getFilteredItems();
   renderXyScatter(filtered);

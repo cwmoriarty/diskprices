@@ -2933,6 +2933,126 @@ dialog.modal::backdrop {
   color: var(--text-secondary);
 }
 
+/* Amazon Quick-Check Picks (compliant ASIN links, no static Amazon prices) */
+.amazon-picks-disclosure {
+  margin-block-end: 12px;
+}
+
+.amazon-picks-body {
+  padding-block: 10px 12px;
+  container: amazon-picks / inline-size;
+}
+
+.amazon-picks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container amazon-picks (inline-size >= 480px) {
+  .amazon-picks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container amazon-picks (inline-size >= 720px) {
+  .amazon-picks-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.amazon-pick-item,
+.amazon-pick-link,
+.amazon-pick-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: auto 1fr auto;
+  grid-template-rows: subgrid;
+  row-gap: 5px;
+  min-inline-size: 0;
+}
+
+.amazon-pick-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 9px;
+}
+
+.amazon-pick-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.amazon-pick-card {
+  padding-block: 9px;
+  padding-inline: 11px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.amazon-pick-link:hover .amazon-pick-card {
+  border-color: var(--accent);
+  background-color: var(--row-hover);
+}
+
+.amazon-pick-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.amazon-pick-kind {
+  flex-shrink: 0;
+  padding-block: 1px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.amazon-pick-spec {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: clip;
+  text-overflow: ellipsis;
+}
+
+.amazon-pick-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
+}
+
+.amazon-pick-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.amazon-pick-link:hover .amazon-pick-cta {
+  color: var(--accent-hover);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
   .extras-strip,

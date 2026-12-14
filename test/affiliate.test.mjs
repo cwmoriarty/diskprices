@@ -4,6 +4,7 @@ import {
   DEFAULT_AFFILIATE_CONFIG,
   buildAdoramaAffiliateUrl,
   buildAmazonAffiliateUrl,
+  buildAmazonSpotlightLinks,
   buildBestBuyAffiliateUrl,
   buildBhAffiliateUrl,
   buildEbayAffiliateUrl,
@@ -319,4 +320,29 @@ test('Newegg, Walmart, Adorama, and B&H affiliate builders enforce exact origin 
   assert.equal(pub.bhKbid, '88888');
   assert.equal('RAKUTEN_CLIENT_SECRET' in pub, false);
   assert.equal('IMPACT_AUTH_TOKEN' in pub, false);
+});
+
+test('buildAmazonSpotlightLinks emits compliant tagged ASIN links without static prices', () => {
+  const storagePicks = buildAmazonSpotlightLinks('storage');
+  assert.equal(storagePicks.length, 6);
+  assert.equal(storagePicks.filter((p) => p.kind === 'HDD').length, 3);
+  assert.equal(storagePicks.filter((p) => p.kind === 'SSD').length, 3);
+
+  const ramPicks = buildAmazonSpotlightLinks('ram');
+  assert.equal(ramPicks.length, 3);
+  assert.equal(ramPicks.filter((p) => p.kind === 'RAM').length, 3);
+
+  assert.deepEqual(buildAmazonSpotlightLinks('cpu'), []);
+  assert.deepEqual(buildAmazonSpotlightLinks('gpu'), []);
+
+  for (const pick of [...storagePicks, ...ramPicks]) {
+    const parsed = new URL(pick.url);
+    assert.equal(parsed.origin, 'https://www.amazon.com');
+    assert.equal(parsed.pathname, `/dp/${pick.asin}`);
+    assert.equal(parsed.searchParams.get('tag'), 'diskprices0e6-20');
+    assert.equal(pick.sponsored, true);
+    assert.equal('price' in pick, false);
+    assert.equal('total_price' in pick, false);
+    assert.equal(pick.url.includes('synack'), false);
+  }
 });
