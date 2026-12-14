@@ -65,7 +65,7 @@
           <circle cx="12" cy="10" r="0.8"></circle>
           <line x1="8" y1="18" x2="16" y2="18"></line>
         </svg>
-        <span>diskprices.app</span>
+        <span id="mobile-brand-name">diskprices.app</span>
       </a>
       <div class="mobile-bar-meta">
         <span class="tabular mobile-count" id="mobile-count">Loading…</span>
@@ -84,7 +84,7 @@
             <circle cx="12" cy="10" r="0.8"></circle>
             <line x1="8" y1="18" x2="16" y2="18"></line>
           </svg>
-          <span class="brand-name">diskprices.app</span>
+          <span class="brand-name" id="brand-name">diskprices.app</span>
         </a>
 
         <div class="posture-card">
@@ -411,8 +411,8 @@
       <header class="page-header">
         <div class="header-top-row">
           <div class="title-block">
-            <h1 id="main-title" tabindex="-1">CPU, GPU, RAM, SSD/HDD Prices</h1>
-            <p class="lead" id="page-lead">Storage sorted by $/TB.</p>
+            <h1 id="main-title" tabindex="-1">diskprices.app</h1>
+            <p class="lead" id="page-lead">Disks sorted by $/TB.</p>
           </div>
 
           <div class="header-controls">
@@ -449,7 +449,7 @@
         <div class="tabs-bar">
           <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
             <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
-              <span>Storage</span>
+              <span>Disk</span>
               <span class="meta-pill tabular" id="tab-storage-count">—</span>
             </button>
             <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
@@ -647,7 +647,7 @@
         <div class="table-card">
           <div tabindex="0" role="region" aria-labelledby="table-caption" class="table-wrapper" id="table-wrapper">
             <table class="price-table" id="listings-table">
-              <caption id="table-caption" class="visually-hidden">Storage drives sorted by price per TB</caption>
+              <caption id="table-caption" class="visually-hidden">Disks sorted by price per TB</caption>
               <thead id="table-head"></thead>
               <tbody id="table-body">
                 <tr><td colspan="7" class="empty-cell">Loading listings…</td></tr>
@@ -699,7 +699,7 @@
 
       <footer class="page-footer">
         <nav class="footer-links" aria-label="Hardware indexes and feeds">
-          <a href="/storage">Storage</a>
+          <a href="/storage">Disk</a>
           <a href="/nas-drives">NAS CMR Drives</a>
           <a href="/nvme-ssds">NVMe SSDs</a>
           <a href="/ram">RAM</a>
@@ -768,7 +768,7 @@
       <div class="feed-row">
         <div class="feed-row-info">
           <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="feed-name">All Hardware Deals</a>
-          <span class="feed-desc">Balanced top deals across Storage, RAM, CPUs, and GPUs</span>
+          <span class="feed-desc">Balanced top deals across Disks, RAM, CPUs, and GPUs</span>
         </div>
         <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/rss.xml">Copy URL</button>
       </div>
@@ -781,7 +781,7 @@
       </div>
       <div class="feed-row">
         <div class="feed-row-info">
-          <a href="/feeds/storage.xml" target="_blank" rel="noopener noreferrer" class="feed-name">Storage Deals ($/TB)</a>
+          <a href="/feeds/storage.xml" target="_blank" rel="noopener noreferrer" class="feed-name">Disk Deals ($/TB)</a>
           <span class="feed-desc">CMR NAS HDDs, M.2 NVMe SSDs, and U.2 enterprise drives</span>
         </div>
         <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/storage.xml">Copy URL</button>
@@ -841,7 +841,7 @@
       </section>
       <section>
         <h3>Shortcuts</h3>
-        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">4</kbd> GPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
+        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Disk · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">4</kbd> GPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
       </section>
       <section>
         <h3>Retailers</h3>

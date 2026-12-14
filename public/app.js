@@ -100,7 +100,7 @@ const CONDITION_LABELS = Object.fromEntries(CONDITION_OPTIONS.map((o) => [o.id, 
 const STORAGE_COLUMNS = [
   { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
-  { key: 'capacity_gb', label: 'Capacity', hint: 'Storage capacity — higher is better', type: 'number', numeric: true },
+  { key: 'capacity_gb', label: 'Capacity', hint: 'Disk capacity — higher is better', type: 'number', numeric: true },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
   { key: 'title', label: 'Product', type: 'text' },
@@ -329,7 +329,37 @@ const state = {
   affiliate: normalizeAffiliateConfig(DEFAULT_AFFILIATE_CONFIG),
 };
 
+const CATEGORY_BRANDING = {
+  storage: {
+    brand: 'diskprices.app',
+    lead: 'Disks sorted by $/TB.',
+    title: 'diskprices.app — Disk Prices per TB',
+    caption: 'Disks sorted by price per TB',
+  },
+  ram: {
+    brand: 'ramprices.app',
+    lead: 'RAM sorted by $/GB.',
+    title: 'ramprices.app — RAM Prices per GB',
+    caption: 'RAM kits sorted by price per GB',
+  },
+  cpu: {
+    brand: 'cpuprices.app',
+    lead: 'CPUs sorted by $/PM and $/GB.',
+    title: 'cpuprices.app — CPU Prices per PassMark & GB',
+    caption: 'CPUs sorted by price per benchmark score',
+  },
+  gpu: {
+    brand: 'diskprices.app / GPUs',
+    lead: 'GPUs sorted by $/G3D, $/VRAM, and $/TFLOP.',
+    title: 'diskprices.app / GPUs — GPU Prices per G3D & VRAM',
+    caption: 'GPUs sorted by price per benchmark score',
+  },
+};
+
 const els = {
+  brandName: document.getElementById('brand-name'),
+  mobileBrandName: document.getElementById('mobile-brand-name'),
+  mainTitle: document.getElementById('main-title'),
   tabs: [...document.querySelectorAll('#category-tabs [role="tab"]')],
   tabList: document.getElementById('category-tabs'),
   tabStorageCount: document.getElementById('tab-storage-count'),
@@ -1789,13 +1819,7 @@ function renderPriceBreakdown() {
 /* ---------------- Table Rendering & In-Place Sorting ---------------- */
 function renderTableHeader() {
   const cols = getActiveColumns();
-  els.tableCaption.textContent = state.category === 'ram'
-    ? 'RAM kits sorted by price per GB'
-    : state.category === 'cpu'
-      ? 'CPUs sorted by price per benchmark score'
-      : state.category === 'gpu'
-        ? 'GPUs sorted by price per benchmark score'
-        : 'Storage drives sorted by price per TB';
+  els.tableCaption.textContent = (CATEGORY_BRANDING[state.category] || CATEGORY_BRANDING.storage).caption;
 
   const tr = document.createElement('tr');
   // Non-sortable expand chevron column (plain <th>, no button, per sortable-table guidance)
@@ -3213,6 +3237,16 @@ function applyAndRender() {
   writeStateToUrl();
 }
 
+function syncCategoryBranding(cat) {
+  const meta = CATEGORY_BRANDING[cat] || CATEGORY_BRANDING.storage;
+  if (els.brandName) els.brandName.textContent = meta.brand;
+  if (els.mobileBrandName) els.mobileBrandName.textContent = meta.brand;
+  if (els.mainTitle) els.mainTitle.textContent = meta.brand;
+  if (els.pageLead) els.pageLead.textContent = meta.lead;
+  if (els.tableCaption) els.tableCaption.textContent = meta.caption;
+  document.title = meta.title;
+}
+
 /* ---------------- Tabs ---------------- */
 async function selectCategory(nextCat, { focusTab = false } = {}) {
   if (nextCat !== 'storage' && nextCat !== 'ram' && nextCat !== 'cpu' && nextCat !== 'gpu') return;
@@ -3256,22 +3290,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
         : 'price_per_tb';
   state.sortDir = 'ascending';
 
-  if (els.pageLead) {
-    els.pageLead.textContent = nextCat === 'ram'
-      ? 'RAM sorted by $/GB.'
-      : nextCat === 'cpu'
-        ? 'CPUs sorted by $/PM and $/GB.'
-        : nextCat === 'gpu'
-          ? 'GPUs sorted by $/G3D, $/VRAM, and $/TFLOP.'
-          : 'Storage sorted by $/TB.';
-  }
-  document.title = nextCat === 'ram'
-    ? 'RAM Prices per GB (DDR5, DDR4 & ECC) — diskprices.app'
-    : nextCat === 'cpu'
-      ? 'CPU Prices per PassMark & Geekbench 6 Score — diskprices.app'
-      : nextCat === 'gpu'
-        ? 'GPU Prices per PassMark G3D, Geekbench 6 & GB VRAM — diskprices.app'
-        : 'diskprices.app — CPU, GPU, RAM, SSD/HDD Prices';
+  syncCategoryBranding(nextCat);
 
   for (const tab of els.tabs) {
     const selected = tab.dataset.category === nextCat;
@@ -4037,15 +4056,7 @@ async function boot() {
     tab.tabIndex = selected ? 0 : -1;
   }
   els.resultsPane.setAttribute('aria-labelledby', `tab-${state.category}`);
-  if (els.pageLead) {
-    els.pageLead.textContent = state.category === 'ram'
-      ? 'RAM sorted by $/GB.'
-      : state.category === 'cpu'
-        ? 'CPUs sorted by $/PM and $/GB.'
-        : state.category === 'gpu'
-          ? 'GPUs sorted by $/G3D, $/VRAM, and $/TFLOP.'
-          : 'Storage sorted by $/TB.';
-  }
+  syncCategoryBranding(state.category);
 
   try {
     await Promise.all([loadCategoryData(state.category), loadAffiliateConfig()]);
