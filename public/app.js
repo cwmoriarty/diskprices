@@ -2312,6 +2312,19 @@ function buildDetailRowElement(item) {
   openBtn.append(document.createTextNode(`Open on ${item.retailer_name}`), makeExtIcon(13));
   actions.append(openBtn);
 
+  const rowCheckLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'row' });
+  const amazonCheck = rowCheckLinks.find((l) => l.id === 'amazon') || null;
+  if (amazonCheck) {
+    const amzBtn = document.createElement('a');
+    amzBtn.className = 'btn btn-secondary btn-sm';
+    amzBtn.href = safeUrl(amazonCheck.url);
+    amzBtn.target = '_blank';
+    amzBtn.rel = amazonCheck.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+    amzBtn.setAttribute('aria-label', amazonCheck.ariaLabel);
+    amzBtn.append(document.createTextNode('Check Amazon'), makeExtIcon(13));
+    actions.append(amzBtn);
+  }
+
   const compareBtn = document.createElement('button');
   compareBtn.type = 'button';
   compareBtn.className = 'btn btn-secondary btn-sm';
