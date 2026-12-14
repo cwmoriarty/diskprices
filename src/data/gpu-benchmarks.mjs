@@ -50,6 +50,7 @@ const RAW_GPU_BENCHMARKS = [
   ['NVIDIA GeForce RTX 2070 Super', 'NVIDIA', 'desktop', 8, 'GDDR6', 215, 18170, 96000, 100000, 18.1, 448, 2],
   ['NVIDIA GeForce RTX 2070', 'NVIDIA', 'desktop', 8, 'GDDR6', 175, 16120, 86000, 89000, 14.9, 448, 2],
   ['NVIDIA GeForce RTX 2060 Super', 'NVIDIA', 'desktop', 8, 'GDDR6', 175, 16560, 85000, 88000, 14.4, 448, 2],
+  ['NVIDIA GeForce RTX 2060 12GB', 'NVIDIA', 'desktop', 12, 'GDDR6', 185, 14650, 77000, 80000, 13.7, 336, 2],
   ['NVIDIA GeForce RTX 2060', 'NVIDIA', 'desktop', 6, 'GDDR6', 160, 14120, 74000, 77000, 12.9, 336, 2],
   ['NVIDIA GeForce GTX 1660 Ti', 'NVIDIA', 'desktop', 6, 'GDDR6', 120, 12010, 61000, 63000, 10.9, 288, 0],
   ['NVIDIA GeForce GTX 1660 Super', 'NVIDIA', 'desktop', 6, 'GDDR6', 125, 12690, 59000, 61000, 10.1, 336, 0],
@@ -90,12 +91,15 @@ const RAW_GPU_BENCHMARKS = [
   ['AMD Radeon RX 6800', 'AMD', 'desktop', 16, 'GDDR6', 250, 20670, 114000, 124000, 32.3, 512, 0],
   ['AMD Radeon RX 6750 XT', 'AMD', 'desktop', 12, 'GDDR6', 250, 18740, 94000, 102000, 26.6, 432, 0],
   ['AMD Radeon RX 6700 XT', 'AMD', 'desktop', 12, 'GDDR6', 230, 16850, 88000, 96000, 26.4, 384, 0],
+  ['AMD Radeon RX 6700', 'AMD', 'desktop', 10, 'GDDR6', 175, 15950, 81000, 88000, 22.6, 320, 0],
   ['AMD Radeon RX 6650 XT', 'AMD', 'desktop', 8, 'GDDR6', 180, 15450, 74000, 82000, 21.6, 280, 0],
   ['AMD Radeon RX 6600 XT', 'AMD', 'desktop', 8, 'GDDR6', 160, 15020, 71000, 78000, 21.2, 256, 0],
   ['AMD Radeon RX 6600', 'AMD', 'desktop', 8, 'GDDR6', 132, 13410, 62000, 68000, 17.9, 224, 0],
   ['AMD Radeon RX 6500 XT', 'AMD', 'desktop', 4, 'GDDR6', 107, 9460, 38000, 42000, 11.5, 144, 0],
   ['AMD Radeon RX 6400', 'AMD', 'desktop', 4, 'GDDR6', 53, 6670, 31000, 35000, 7.1, 128, 0],
   ['AMD Radeon RX 5700 XT', 'AMD', 'desktop', 8, 'GDDR6', 225, 16850, 72000, 76000, 19.5, 448, 0],
+  ['AMD Radeon RX 5700', 'AMD', 'desktop', 8, 'GDDR6', 180, 14850, 64000, 68000, 15.9, 448, 0],
+  ['AMD Radeon RX 5600 XT', 'AMD', 'desktop', 6, 'GDDR6', 150, 12950, 56000, 60000, 14.4, 336, 0],
   ['AMD Radeon RX 580', 'AMD', 'desktop', 8, 'GDDR5', 185, 8890, 42000, 40000, 6.2, 256, 0],
   ['AMD Radeon RX 570', 'AMD', 'desktop', 4, 'GDDR5', 150, 7150, 36000, 34000, 5.1, 224, 0],
   ['AMD Radeon RX 550', 'AMD', 'desktop', 4, 'GDDR5', 50, 2410, 14000, 13000, 1.2, 112, 0],
@@ -211,8 +215,74 @@ const RAW_GPU_BENCHMARKS = [
   ['AMD Instinct MI250', 'AMD', 'datacenter', 128, 'HBM2e', 500, null, 245000, 230000, 362.1, 3277, 3],
   ['AMD Instinct MI210', 'AMD', 'datacenter', 64, 'HBM2e', 300, null, 185000, 175000, 181.0, 1638, 3],
   ['AMD Instinct MI100', 'AMD', 'datacenter', 32, 'HBM2', 300, null, 138000, 130000, 184.6, 1229, 3],
+  ['AMD Instinct MI50 32GB', 'AMD', 'datacenter', 32, 'HBM2', 300, 11900, 90000, 86000, 26.5, 1024, 0],
   ['AMD Instinct MI50', 'AMD', 'datacenter', 16, 'HBM2', 300, 11900, 88000, 84000, 26.5, 1024, 0],
 ];
+
+const LOW_PROFILE_MODELS = new Set([
+  'NVIDIA RTX 4000 SFF Ada',
+  'NVIDIA RTX 2000 Ada',
+  'NVIDIA RTX A2000 12GB',
+  'NVIDIA RTX A2000 6GB',
+  'NVIDIA RTX A1000',
+  'NVIDIA RTX A400',
+  'NVIDIA T1000',
+  'NVIDIA T600',
+  'NVIDIA T400',
+  'NVIDIA Quadro P1000',
+  'NVIDIA Quadro P620',
+  'NVIDIA Quadro P600',
+  'NVIDIA Quadro P400',
+  'NVIDIA Quadro K620',
+  'NVIDIA NVS 510',
+  'NVIDIA NVS 315',
+  'NVIDIA NVS 310',
+  'NVIDIA L4',
+  'NVIDIA A2',
+  'NVIDIA Tesla T4',
+  'NVIDIA Tesla P4',
+  'AMD Radeon RX 6400',
+  'AMD Radeon PRO W6400',
+  'AMD Radeon PRO WX 4100',
+  'AMD Radeon PRO WX 3200',
+  'AMD Radeon PRO WX 3100',
+  'AMD Radeon PRO WX 2100',
+  'Intel Arc A310',
+  'Intel Arc Pro A40',
+  'NVIDIA GeForce GT 1030',
+  'NVIDIA GeForce GT 730',
+  'NVIDIA GeForce GT 710',
+]);
+
+// Estimate single-stream Q4_K_M 8B LLM decode throughput (tokens/sec) from memory bandwidth & architecture.
+// Memory-bandwidth-bound decode formula: (bandwidth_GB_s * arch_efficiency) / 4.9 GB weights.
+export function estimateLlmTokPerSec({ vendor, model, vramGb, bandwidthGbs, tensorGen }) {
+  if (!Number.isFinite(vramGb) || vramGb < 6 || !Number.isFinite(bandwidthGbs) || bandwidthGbs < 120) {
+    return null;
+  }
+  const m = String(model || '');
+  // Exclude pre-Pascal legacy cards (Kepler / Maxwell) lacking modern llama.cpp kernel efficiency
+  if (/\b(k20|k40|k80|k2\b|k6000|k5200|m10|m40|m60|m6000|m5000|m4000|980\s*ti)\b/i.test(m)) {
+    return null;
+  }
+  let eff = 0.62;
+  if (vendor === 'NVIDIA') {
+    if (tensorGen >= 3) eff = 0.78;
+    else if (tensorGen >= 1) eff = 0.72;
+    else eff = 0.64; // Pascal (GTX 10 / Quadro P / Tesla P40/P100)
+  } else if (vendor === 'AMD') {
+    eff = /\b(rx\s*(?:90|7[6-9]|6[6-9])|w7\d{3}|w6\d{3}|mi[23]\d0)\b/i.test(m) ? 0.64 : 0.56;
+  } else if (vendor === 'Intel') {
+    eff = 0.58;
+  }
+  return Number(((bandwidthGbs * eff) / 4.9).toFixed(1));
+}
+
+function defaultCoolingFor(tier) {
+  if (tier === 'datacenter') return 'passive';
+  if (tier === 'workstation') return 'blower';
+  return 'active';
+}
 
 function normKey(s) {
   return String(s || '')
@@ -239,6 +309,9 @@ for (const [model, vendor, tier, vramGb, memType, tdp, g3d, gb6OpenCL, gb6Vulkan
     fp16Tflops: fp16Tflops ?? null,
     bandwidthGbs: bandwidthGbs ?? null,
     tensorGen: tensorGen ?? 0,
+    cooling: defaultCoolingFor(tier),
+    lowProfile: LOW_PROFILE_MODELS.has(model),
+    estTokS: estimateLlmTokPerSec({ vendor, model, vramGb, bandwidthGbs, tensorGen: tensorGen ?? 0 }),
   };
   const key = normKey(model);
   GPU_BENCHMARKS.set(key, entry);

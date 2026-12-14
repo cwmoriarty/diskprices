@@ -1807,6 +1807,85 @@ th[aria-sort="descending"] .sort-icon::after {
   color: var(--text-muted);
 }
 
+.grade-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.grade-tag.grade-great {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.grade-tag.grade-good {
+  background-color: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+}
+
+.grade-tag.grade-check {
+  background-color: var(--impact-soft);
+  color: var(--impact);
+  border: 1px solid var(--impact-border);
+}
+
+.rank-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.detail-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.detail-note.tone-warn {
+  background-color: var(--impact-soft);
+  border-color: var(--impact-border);
+}
+
+.detail-note-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.detail-note.tone-warn .detail-note-label {
+  color: var(--impact);
+}
+
+.detail-note-text {
+  color: var(--text-secondary);
+}
+
 .detail-specs {
   margin: 0;
   display: grid;

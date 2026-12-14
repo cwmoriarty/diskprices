@@ -1,4 +1,5 @@
 import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
+import { detectArrayPull, detectDriveKind, detectWhiteLabel, lookupDriveCatalog } from '../data/drive-catalog.mjs';
 
 const REJECT_TITLE_RE = new RegExp([
   '\\b(enclosure|caddy|sled|bracket|mounting\\s+kit|rail\\s+kit|bezel|backplane)\\b',
@@ -41,13 +42,45 @@ export const DISK_TYPES = [
 
 const DISK_TYPE_MAP = new Map(DISK_TYPES.map((d) => [d.id, d]));
 
-export function extractStorageCapacityGb(title) {
-  // Strip "supports up to X TB", "up to X TB", "max X TB", read/write speeds like "7000MB/s", "12Gb/s", "6Gbps", "512MB cache"
-  const scrubbed = String(title || '')
+function scrubCapacityNoise(title) {
+  return String(title || '')
     .replace(/\b(?:supports?\s+)?(?:up\s+to|max(?:imum)?|fits?)\s+\d+(?:\.\d+)?\s*(?:tb|gb)\b/gi, ' ')
     .replace(/\b\d+(?:\.\d+)?\s*(?:gb|mb|kb)\s*\/\s*s(?:ec)?\b/gi, ' ')
     .replace(/\b\d+(?:\.\d+)?\s*(?:gbps|mbps|gbit)\b/gi, ' ')
     .replace(/\b\d+\s*mb\s*(?:cache|buffer|dram)\b/gi, ' ');
+}
+
+export function extractStorageDriveCount(title) {
+  const scrubbed = scrubCapacityNoise(title);
+
+  // 1. Explicit total + kit like "16TB (2x8TB)" or "8TB (2 x 4TB)"
+  const totalWithKit = scrubbed.match(/\b\d+(?:\.\d+)?\s*(?:tb|gb)\s*[\(\[]\s*(\d{1,2})\s*[x×]\s*\d+(?:\.\d+)?\s*(?:tb|gb)\s*[\)\]]/i);
+  if (totalWithKit) {
+    const qty = Number(totalWithKit[1]);
+    if (qty >= 2 && qty <= 24) return qty;
+  }
+
+  // 2. Multiplier kit without explicit total: "2x 4TB", "4x8TB"
+  const multKit = scrubbed.match(/\b(\d{1,2})\s*[x×]\s*(\d+(?:\.\d+)?)\s*(tb|gb)\b/i);
+  if (multKit) {
+    const qty = Number(multKit[1]);
+    const unitGb = toDecimalGb(Number(multKit[2]), multKit[3]);
+    if (qty >= 2 && qty <= 24 && unitGb >= 16) return qty;
+  }
+
+  // 3. Explicit pack or lot multiplier: "(10 Pack)", "2-Pack", "Pack of 4", "Lot of 8", "Qty 4"
+  const packMatch = scrubbed.match(/\b(\d{1,2})\s*[-]?\s*pack\b|\b(?:pack|lot)\s+of\s+(\d{1,2})\b|\bqty\.?\s*(\d{1,2})\b/i);
+  if (packMatch) {
+    const n = Number(packMatch[1] || packMatch[2] || packMatch[3]);
+    if (n >= 2 && n <= 24) return n;
+  }
+
+  return 1;
+}
+
+export function extractStorageCapacityGb(title) {
+  // Strip "supports up to X TB", "up to X TB", "max X TB", read/write speeds like "7000MB/s", "12Gb/s", "6Gbps", "512MB cache"
+  const scrubbed = scrubCapacityNoise(title);
 
   // 1. Explicit total + kit like "16TB (2x8TB)" or "8TB (2 x 4TB)"
   const totalWithKit = scrubbed.match(/\b(\d+(?:\.\d+)?)\s*(tb|gb)\s*[\(\[]\s*\d+\s*[x×]\s*\d+(?:\.\d+)?\s*(?:tb|gb)\s*[\)\]]/i);
@@ -65,12 +98,12 @@ export function extractStorageCapacityGb(title) {
     }
   }
 
-  // 3. Explicit pack multiplier: "(2-Pack) ... 4TB" or "128GB (5 Pack)"
+  // 3. Explicit pack or lot multiplier: "(2-Pack) ... 4TB", "Lot of 4 8TB", "128GB (5 Pack)"
   let packMultiplier = 1;
-  const packMatch = scrubbed.match(/\b(\d{1,2})\s*[-]?\s*pack\b|\bpack\s+of\s+(\d{1,2})\b/i);
+  const packMatch = scrubbed.match(/\b(\d{1,2})\s*[-]?\s*pack\b|\b(?:pack|lot)\s+of\s+(\d{1,2})\b/i);
   if (packMatch) {
     const n = Number(packMatch[1] || packMatch[2]);
-    if (n >= 2 && n <= 20) packMultiplier = n;
+    if (n >= 2 && n <= 24) packMultiplier = n;
   }
 
   // 4. Find standard TB or GB token (prefer TB over GB if both appear, e.g. "4TB ... 256MB cache" or "1.92TB")
@@ -176,6 +209,14 @@ const VERIFIED_CMR_FAMILY_RE = /\b(exos|ultrastar|(?:wd|western\s+digital)\s+(?:
 export function detectRecordingTech(title) {
   const s = String(title || '').toLowerCase();
   if (/\b(smr|hm-?smr|host[\s-]managed|hc6\d0)\b/.test(s)) return 'SMR';
+  const entry = lookupDriveCatalog(title);
+  if (entry) {
+    if (entry.recording === 'SMR') return 'SMR';
+    if (entry.recording === 'CMR') return 'CMR';
+    if (entry.recording === 'mixed') {
+      return /\bcmr\b/.test(s) ? 'CMR' : 'possible_smr';
+    }
+  }
   if (/\bcmr\b/.test(s)) return 'CMR';
   if (VERIFIED_CMR_FAMILY_RE.test(s)) return 'CMR';
   return '';
@@ -208,8 +249,11 @@ export function parseStorageListing(raw) {
   const totalPrice = roundPrice(price + shipping, 2);
   if (totalPrice < 3 || totalPrice > 25000) return null;
 
-  const capacityGb = extractStorageCapacityGb(`${title} ${raw.variantTitle || ''}`);
+  const capSource = `${title} ${raw.variantTitle || ''}`;
+  const capacityGb = extractStorageCapacityGb(capSource);
   if (!capacityGb || capacityGb < 16 || capacityGb > 200000) return null;
+  const driveCount = extractStorageDriveCount(capSource);
+  const pricePerDrive = roundPrice(totalPrice / driveCount, 2);
 
   const diskType = raw.diskTypeHint || classifyDiskType(title, productType, tags);
   if (!diskType || !DISK_TYPE_MAP.has(diskType)) return null;
@@ -235,6 +279,15 @@ export function parseStorageListing(raw) {
     else if (condition === 'refurbished') warranty = '90 days';
   }
 
+  const iface = detectInterface(title, diskType);
+  const catalogEntry = meta.technology === 'HDD' ? lookupDriveCatalog(title) : null;
+  const driveKind = detectDriveKind(title, diskType, catalogEntry);
+  const whiteLabel = detectWhiteLabel(title) ? 1 : 0;
+  const arrayPull = detectArrayPull(title, raw.sku) ? 1 : 0;
+  const helium = meta.technology === 'HDD' && (catalogEntry?.helium || /\b(helium|he(?:6|8|10|12))\b/i.test(title)) ? 1 : 0;
+  const pwdis = meta.technology === 'HDD' && iface === 'SATA' && (catalogEntry?.pwdis || whiteLabel === 1 || /\bpwdis\b|\bpower\s+disable\b/i.test(title)) ? 1 : 0;
+  const workloadTbyr = catalogEntry?.workloadTbyr ?? null;
+
   return {
     id: `${raw.retailer}:${raw.externalId}`,
     category: 'storage',
@@ -253,6 +306,8 @@ export function parseStorageListing(raw) {
     capacity_gb: roundPrice(capacityGb, 3),
     price_per_gb: roundPrice(pricePerGb, 4),
     price_per_tb: roundPrice(pricePerTb, 2),
+    drive_count: driveCount,
+    price_per_drive: pricePerDrive,
     condition,
     warranty,
     in_stock: raw.inStock !== false,
@@ -262,9 +317,15 @@ export function parseStorageListing(raw) {
     disk_type: diskType,
     form_factor: meta.formFactor,
     technology: meta.technology,
-    interface: detectInterface(title, diskType),
+    interface: iface,
     rpm: meta.technology === 'HDD' ? detectRpm(title) : null,
     recording_tech: meta.technology === 'HDD' ? detectRecordingTech(title) : '',
+    drive_kind: driveKind,
+    helium,
+    pwdis,
+    array_pull: arrayPull,
+    white_label: whiteLabel,
+    workload_tbyr: workloadTbyr,
     ram_type: '',
     ram_form_factor: '',
     ecc: 0,

@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPeerMedians,
+  buildPeerStats,
+  calcGpuAiBuild,
   calcRaidBuild,
   calcRamBuild,
   computeMarketBreakdown,
   computeMedian,
+  evaluateListingMarket,
+  getGpuBuyerNotes,
   getPeerDiscountPct,
+  getStorageBuyerNotes,
 } from '../public/planner.mjs';
 import { detectRecordingTech } from '../src/parsers/storage.mjs';
 
@@ -80,4 +85,71 @@ test('detectRecordingTech identifies verified CMR enterprise families and explic
   assert.equal(detectRecordingTech('WD Ultrastar DC HC650 20TB HM-SMR HDD'), 'SMR');
   assert.equal(detectRecordingTech('Seagate BarraCuda 8TB SMR 5400 RPM HDD'), 'SMR');
   assert.equal(detectRecordingTech('Generic 2TB Desktop Hard Drive'), '');
+});
+
+test('buildPeerStats and evaluateListingMarket compute deal grades, ranks, outlier checks, and priced-like-used', () => {
+  const drives = [
+    { id: 'd1', retailer: 'r1', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 11, buying_option: 'buy_now' },
+    { id: 'd2', retailer: 'r2', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 14, buying_option: 'buy_now' },
+    { id: 'd3', retailer: 'r3', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 15, buying_option: 'buy_now' },
+    { id: 'd4', retailer: 'r4', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 16, buying_option: 'buy_now' },
+    { id: 'd5', retailer: 'r5', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 18, buying_option: 'buy_now' },
+    { id: 'd6', retailer: 'r6', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 4, buying_option: 'buy_now' },
+    { id: 'd7', retailer: 'r7', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'recertified', price_per_tb: 11, buying_option: 'auction' },
+    { id: 'dNew', retailer: 'r8', disk_type: 'internal_hdd', interface: 'SATA', capacity_gb: 14000, condition: 'new', price_per_tb: 13.5, buying_option: 'buy_now' },
+  ];
+  const stats = buildPeerStats(drives, 'storage');
+  const m1 = evaluateListingMarket(drives[0], 'storage', stats);
+  assert.equal(m1.grade, 'great');
+  assert.equal(m1.rank, 1);
+  assert.equal(m1.groupSize, 6);
+
+  // Suspiciously low (<45% median) gets 'check'
+  const mOutlier = evaluateListingMarket(drives[5], 'storage', stats);
+  assert.equal(mOutlier.grade, 'check');
+  assert.equal(mOutlier.rank, null);
+
+  // Auctions don't receive Great/Good grades
+  const mAuction = evaluateListingMarket(drives[6], 'storage', stats);
+  assert.equal(mAuction.grade, null);
+
+  // New drive priced below typical used median gets flagged
+  const mNew = evaluateListingMarket(drives[7], 'storage', stats);
+  assert.equal(mNew.pricedLikeUsed, true);
+
+  const notes = getStorageBuyerNotes(
+    { interface: 'SAS', array_pull: 1, recording_tech: 'possible_smr', pwdis: 0, white_label: 0, drive_count: 4, price_per_drive: 110 },
+    mNew
+  );
+  const noteIds = notes.map((n) => n.id);
+  assert.ok(noteIds.includes('priced_like_used'));
+  assert.ok(noteIds.includes('sas'));
+  assert.ok(noteIds.includes('array_pull'));
+  assert.ok(noteIds.includes('possible_smr'));
+  assert.ok(noteIds.includes('lot'));
+});
+
+test('calcGpuAiBuild and getGpuBuyerNotes calculate multi-GPU VRAM builds and hardware warnings', () => {
+  const rtx3090 = { vram_gb: 24, total_price: 750, gpu_tdp: 350, vram_bw_gbs: 936, gpu_form: 'pcie', gpu_cooling: 'active' };
+  const build70b = calcGpuAiBuild(rtx3090, { targetVramGb: 48, maxCards: 2, pcieOnly: true });
+  assert.deepEqual(build70b, {
+    cards: 2,
+    totalVramGb: 48,
+    totalCost: 1500,
+    effectivePricePerVramGb: 31.25,
+    totalTdp: 700,
+    totalBwGbs: 1872,
+  });
+
+  // Fails 1-card cap
+  assert.equal(calcGpuAiBuild(rtx3090, { targetVramGb: 48, maxCards: 1, pcieOnly: true }), null);
+
+  // SXM excluded when pcieOnly=true
+  const sxm = { vram_gb: 80, total_price: 7000, gpu_tdp: 400, vram_bw_gbs: 2039, gpu_form: 'sxm', gpu_cooling: 'passive' };
+  assert.equal(calcGpuAiBuild(sxm, { targetVramGb: 80, maxCards: 1, pcieOnly: true }), null);
+  assert.ok(calcGpuAiBuild(sxm, { targetVramGb: 80, maxCards: 1, pcieOnly: false }));
+
+  const gpuNotes = getGpuBuyerNotes(sxm).map((n) => n.id);
+  assert.ok(gpuNotes.includes('sxm'));
+  assert.ok(gpuNotes.includes('passive'));
 });

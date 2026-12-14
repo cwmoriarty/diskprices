@@ -247,12 +247,15 @@
 
         <details class="filter-section" data-cat-filter="storage">
           <summary class="filter-head">
-            <span class="nav-group-label">Interface &amp; CMR</span>
+            <span class="nav-group-label">Interface &amp; checks</span>
           </summary>
           <div class="filter-body">
             <div class="select-stack">
               <select id="interface-select" aria-label="Filter by interface">
                 <option value="all">Interface: Any</option>
+              </select>
+              <select id="drive-kind-select" aria-label="Filter by drive kind">
+                <option value="all">Kind: Any</option>
               </select>
               <label class="filter-check-row" for="cmr-only">
                 <span class="check-row-left">
@@ -260,6 +263,20 @@
                   <span class="check-row-label">CMR only</span>
                 </span>
                 <span class="check-row-count tabular" id="cmr-count">0</span>
+              </label>
+              <label class="filter-check-row" for="hide-array-pulls">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="hide-array-pulls">
+                  <span class="check-row-label">Hide array pulls</span>
+                </span>
+                <span class="check-row-count tabular" id="array-pull-count">0</span>
+              </label>
+              <label class="filter-check-row" for="single-drives-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="single-drives-only">
+                  <span class="check-row-label">Single drives only</span>
+                </span>
+                <span class="check-row-count tabular" id="lot-count">0</span>
               </label>
             </div>
           </div>
@@ -315,9 +332,17 @@
 
         <details class="filter-section" data-cat-filter="gpu" open hidden>
           <summary class="filter-head">
-            <span class="nav-group-label">Benchmarks &amp; ML</span>
+            <span class="nav-group-label">ML, cooling &amp; form</span>
           </summary>
           <div class="filter-body">
+            <div class="select-stack">
+              <select id="gpu-cooling-select" aria-label="Filter by GPU cooling">
+                <option value="all">Cooling: Any</option>
+                <option value="active">Active fans</option>
+                <option value="blower">Blower exhaust</option>
+                <option value="passive">Passive (server)</option>
+              </select>
+            </div>
             <div class="check-list">
               <label class="filter-check-row" for="gpu-tensor3-only">
                 <span class="check-row-left">
@@ -325,6 +350,20 @@
                   <span class="check-row-label">Tensor cores (Gen 3+)</span>
                 </span>
                 <span class="check-row-count tabular" id="gpu-tensor3-count">0</span>
+              </label>
+              <label class="filter-check-row" for="gpu-low-power-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-low-power-only">
+                  <span class="check-row-label">Low power (≤75W)</span>
+                </span>
+                <span class="check-row-count tabular" id="gpu-low-power-count">0</span>
+              </label>
+              <label class="filter-check-row" for="gpu-pcie-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-pcie-only">
+                  <span class="check-row-label">Standard PCIe only</span>
+                </span>
+                <span class="check-row-count tabular" id="gpu-pcie-count">0</span>
               </label>
               <label class="filter-check-row" for="gpu-bench-only">
                 <span class="check-row-left">
@@ -528,6 +567,35 @@
                   </div>
                 </div>
               </div>
+
+              <div class="planner-controls" id="gpu-planner-controls" hidden>
+                <label class="planner-field">
+                  <span>Target VRAM (GB)</span>
+                  <input type="number" id="gpu-target-vram" min="0" step="any" placeholder="48">
+                </label>
+                <label class="planner-field">
+                  <span>Max cards</span>
+                  <select id="gpu-max-cards">
+                    <option value="0">Any</option>
+                    <option value="1">1 card</option>
+                    <option value="2">≤2 cards</option>
+                    <option value="4">≤4 cards</option>
+                    <option value="8">≤8 cards</option>
+                  </select>
+                </label>
+                <div class="planner-actions">
+                  <div class="preset-row" id="gpu-target-chips"></div>
+                  <div class="planner-action-row">
+                    <label class="filter-check-row planner-sort-toggle" for="gpu-planner-sort-cost">
+                      <span class="check-row-left">
+                        <input type="checkbox" class="chk" id="gpu-planner-sort-cost" checked>
+                        <span>Sort by build cost</span>
+                      </span>
+                    </label>
+                    <button type="button" class="link-btn" id="clear-gpu-planner-btn">Clear</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </details>
 
@@ -615,7 +683,11 @@
               </article>
               <article class="guide-card">
                 <h3>Local LLM VRAM &amp; $/TFLOP</h3>
-                <p>In 4-bit quantization (Q4_K_M), 70B models need ~40 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Filter by Tensor cores (Gen 3+) for native BF16/FP16 inference speed, and compare $/VRAM and $/TFLOP.</p>
+                <p>In 4-bit quantization (Q4_K_M), 70B models need ~46 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Use the AI VRAM Planner to price multi-GPU rigs, and watch for passive server GPUs or SXM modules that do not fit desktop cases.</p>
+              </article>
+              <article class="guide-card">
+                <h3>Used Drive Checks</h3>
+                <p>SAS drives need a SAS HBA, not SATA motherboard ports. Storage array pulls may ship with 520-byte sectors, and some enterprise SATA drives need a Molex adapter or 3.3V pin tape (PWDIS) on older power supplies.</p>
               </article>
             </div>
           </div>
@@ -635,6 +707,7 @@
           <a href="/gpus">GPUs</a>
           <a href="/gaming-gpus">Gaming GPUs</a>
           <a href="/ai-gpus">AI GPUs</a>
+          <a href="/low-power-gpus">Low-Power GPUs</a>
           <a href="/rss.xml">Deals RSS</a>
         </nav>
         <p>

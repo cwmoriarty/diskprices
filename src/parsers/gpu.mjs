@@ -1,5 +1,5 @@
 import { cleanTitle, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
-import { lookupGpuBenchmark } from '../data/gpu-benchmarks.mjs';
+import { estimateLlmTokPerSec, lookupGpuBenchmark } from '../data/gpu-benchmarks.mjs';
 
 const EXCLUDE_GPU_RE =
   /\b(water\s*block|waterblock|gpu\s*block|backplate|riser\s*card|pcie\s*riser|gpu\s*riser|gpu\s*bracket|support\s*bracket|anti[-\s]?sag|vertical\s*mount|power\s*cable|12vhpwr|16[-\s]?pin\s*cable|adapter\s*cable|mezzanine\s+gpu\s+adapter|gpu\s+adapter|nvlink\s*bridge|sli\s*bridge|replacement\s*fan|cooling\s*fan|shroud|heatsink\s*only|thermal\s*pad|egpu\s*enclosure|thunderbolt\s*enclosure|docking\s*station|gpu\s*rack|compute\s*nodes?|baseboard|gpu\s*server|server\s*chassis|barebone|workstation\s*pc|gaming\s*pc|desktop\s*pc|laptop|notebook|motherboard|power\s*supply|\d+x\s*(a100|h100|h200|l40|rtx|v100))\b/i;
@@ -166,6 +166,28 @@ function inferGpuTier(model, title) {
   return 'desktop';
 }
 
+export function detectGpuCooling(title, bench, gpuTier) {
+  const s = String(title || '').toLowerCase();
+  if (/\b(passive|fanless|no\s+fan|heatsink\s+cooled)\b/.test(s)) return 'passive';
+  if (/\b(blower|turbo\s+edition)\b/.test(s)) return 'blower';
+  if (/\b(active\s+cool|active\s+fan|dual[\s-]?fan|triple[\s-]?fan|twin\s+edge|windforce|ventus|suprim|tuf\s+gaming|rog\s+strix|liquid\s+cool|aio)\b/.test(s)) {
+    return 'active';
+  }
+  if (bench?.cooling) return bench.cooling;
+  if (gpuTier === 'datacenter') return 'passive';
+  if (gpuTier === 'workstation') return 'blower';
+  return 'active';
+}
+
+export function detectGpuForm(title, iface, bench) {
+  const s = String(title || '').toLowerCase();
+  if (/^sxm|^oam/i.test(iface || '') || /\b(sxm[245]?|oam)\b/.test(s)) return 'sxm';
+  if (bench?.lowProfile || /\b(low[\s-]?profile|half[\s-]?height|\blp\b|\bhhhl\b|\bsff\b)\b/.test(s)) {
+    return 'low_profile';
+  }
+  return 'pcie';
+}
+
 export function parseGpuListing(raw) {
   const title = cleanTitle(raw.title);
   if (!title) return null;
@@ -201,12 +223,23 @@ export function parseGpuListing(raw) {
   const fp16Tflops = bench?.fp16Tflops ?? null;
   const vramBwGbs = bench?.bandwidthGbs ?? null;
   const tensorGen = bench ? (bench.tensorGen ?? 0) : null;
+  const gpuCooling = detectGpuCooling(fullText, bench, gpuTier);
+  const gpuForm = detectGpuForm(fullText, iface, bench);
+  const estTokS = bench?.estTokS ?? estimateLlmTokPerSec({
+    vendor: gpuVendor,
+    model: canonicalModel,
+    vramGb,
+    bandwidthGbs: vramBwGbs,
+    tensorGen: tensorGen ?? 0,
+  });
+  const cardsFor70b = vramGb && vramGb >= 6 ? Math.ceil(46 / vramGb) : null;
 
   const pricePerG3d1k = g3d ? Number(((totalPrice / g3d) * 1000).toFixed(2)) : null;
   const pricePerGb6OpenCL1k = gb6OpenCL ? Number(((totalPrice / gb6OpenCL) * 1000).toFixed(2)) : null;
   const pricePerGb6Vulkan1k = gb6Vulkan ? Number(((totalPrice / gb6Vulkan) * 1000).toFixed(2)) : null;
   const pricePerVramGb = vramGb && vramGb >= 1 ? Number((totalPrice / vramGb).toFixed(2)) : null;
   const pricePerTflop = fp16Tflops && fp16Tflops > 0 ? Number((totalPrice / fp16Tflops).toFixed(2)) : null;
+  const pricePerTokS = estTokS && estTokS > 0 ? Number((totalPrice / estTokS).toFixed(2)) : null;
 
   // Primary unit metric stored in price_per_gb for consistent backend sorting
   const primarySortMetric = pricePerG3d1k ?? pricePerGb6Vulkan1k ?? pricePerVramGb ?? totalPrice;
@@ -287,5 +320,10 @@ export function parseGpuListing(raw) {
     vram_bw_gbs: vramBwGbs,
     tensor_gen: tensorGen,
     price_per_tflop: pricePerTflop,
+    gpu_cooling: gpuCooling,
+    gpu_form: gpuForm,
+    est_tok_s: estTokS,
+    cards_for_70b: cardsFor70b,
+    price_per_tok_s: pricePerTokS,
   };
 }

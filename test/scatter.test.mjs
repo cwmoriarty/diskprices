@@ -66,6 +66,7 @@ test('niceTicks, fmtCompactAxisVal, and getScatterYOptions cover all 4 categorie
   assert.ok(gpuOpts.some((o) => o.id === 'g3d'));
   assert.ok(gpuOpts.some((o) => o.id === 'fp16'));
   assert.ok(gpuOpts.some((o) => o.id === 'bw'));
+  assert.ok(gpuOpts.some((o) => o.id === 'tok_s'));
   assert.ok(getScatterYOptions('cpu').some((o) => o.id === 'passmark'));
   assert.ok(getScatterYOptions('ram').some((o) => o.id === 'capacity'));
   assert.ok(getScatterYOptions('storage').some((o) => o.id === 'capacity'));
@@ -79,5 +80,6 @@ test('niceTicks, fmtCompactAxisVal, and getScatterYOptions cover all 4 categorie
   assert.equal(fmtCompactAxisVal(14, 'tb'), '14 TB');
   assert.equal(fmtCompactAxisVal(82.6, 'tflop'), '82.6 TF');
   assert.equal(fmtCompactAxisVal(936, 'bw'), '936 GB/s');
+  assert.equal(fmtCompactAxisVal(85, 'tok_s'), '85 tok/s');
   assert.equal(fmtCompactAxisVal(32000, 'number'), '32k');
 });

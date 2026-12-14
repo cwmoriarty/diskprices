@@ -26,6 +26,7 @@ export function getScatterYOptions(category) {
       { id: 'vram', label: 'VRAM (GB)' },
       { id: 'fp16', label: 'FP16 TFLOPS' },
       { id: 'bw', label: 'Memory BW (GB/s)' },
+      { id: 'tok_s', label: 'Est. LLM Speed (tok/s)' },
       { id: 'gb6_vulkan', label: 'Geekbench 6 Vulkan' },
       { id: 'gb6_opencl', label: 'Geekbench 6 OpenCL' },
     ];
@@ -92,6 +93,9 @@ function extractYMetric(item, category, yMode) {
     if (yMode === 'bw') {
       const ratio = item.vram_bw_gbs > 0 ? (item.total_price / item.vram_bw_gbs) * 100 : null;
       return { y: item.vram_bw_gbs, yLabel: 'Memory BW (GB/s)', unitFmt: (p) => `$${p.toFixed(2)}/100 GB/s`, ratio };
+    }
+    if (yMode === 'tok_s') {
+      return { y: item.est_tok_s, yLabel: 'Est. LLM Speed (tok/s)', unitFmt: (p) => `$${p.toFixed(2)}/(tok/s)`, ratio: item.price_per_tok_s };
     }
     return { y: item.g3d_score, yLabel: 'PassMark G3D Mark', unitFmt: (p) => `$${p.toFixed(2)}/G3D`, ratio: item.price_per_g3d_1k };
   }
@@ -212,6 +216,9 @@ export function fmtCompactAxisVal(v, kind = 'number') {
   }
   if (kind === 'bw') {
     return `${Math.round(v)} GB/s`;
+  }
+  if (kind === 'tok_s') {
+    return `${Math.round(v)} tok/s`;
   }
   if (v >= 100000) return `${Math.round(v / 1000)}k`;
   if (v >= 10000) return `${(v / 1000).toFixed(0)}k`;
@@ -407,7 +414,9 @@ export function renderScatterSvg({
         ? 'tflop'
         : category === 'gpu' && yMode === 'bw'
           ? 'bw'
-          : 'number';
+          : category === 'gpu' && yMode === 'tok_s'
+            ? 'tok_s'
+            : 'number';
 
   // Grid & axes
   const gridGroup = svgEl('g', { class: 'xy-grid' });
@@ -488,7 +497,13 @@ export function renderScatterSvg({
       ? `${Number(pt.y.toFixed(2))} TB`
       : yKind === 'gb'
         ? `${Math.round(pt.y)} GB`
-        : Math.round(pt.y).toLocaleString();
+        : yKind === 'tflop'
+          ? `${Number(pt.y.toFixed(1))} TF`
+          : yKind === 'bw'
+            ? `${Math.round(pt.y)} GB/s`
+            : yKind === 'tok_s'
+              ? `~${Number(pt.y.toFixed(1))} tok/s`
+              : Math.round(pt.y).toLocaleString();
     metrics.textContent = `$${pt.x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${yStr} · ${pt.valueText}`;
 
     const sub = document.createElement('div');
@@ -496,7 +511,9 @@ export function renderScatterSvg({
     const bits = [pt.item.retailer_name, pt.item.condition];
     if (category === 'gpu' && pt.item.vram_gb) bits.push(`${pt.item.vram_gb}GB ${pt.item.vram_type || ''}`.trim());
     if (category === 'cpu' && pt.item.cpu_socket) bits.push(pt.item.cpu_socket);
-    if (category === 'storage' && pt.item.recording_tech) bits.push(pt.item.recording_tech);
+    if (category === 'storage' && pt.item.recording_tech) {
+      bits.push(pt.item.recording_tech === 'possible_smr' ? 'Possible SMR' : pt.item.recording_tech);
+    }
     if (category === 'ram' && pt.item.kit_label) bits.push(pt.item.kit_label);
     bits.push('Click to inspect');
     sub.textContent = bits.filter(Boolean).join(' · ');

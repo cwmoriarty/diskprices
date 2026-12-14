@@ -124,6 +124,16 @@ export const SEO_ROUTES = [
     ogAlt: 'High-VRAM AI GPU prices sorted by $/GB VRAM on diskprices.app',
     presets: { minCap: '16' },
   },
+  {
+    path: '/low-power-gpus',
+    category: 'gpu',
+    priority: '0.8',
+    titleBase: 'Low-Power GPU Prices (≤75W Slot-Powered)',
+    descriptionBase: 'Compare live ≤75W and low-profile PCIe graphics cards for homelab servers, SFF workstations, and compact builds.',
+    ogImage: '/og-gpus.png',
+    ogAlt: 'Low-power ≤75W GPU prices sorted by value on diskprices.app',
+    presets: { gpuLowPowerOnly: true, gpuPcieOnly: true },
+  },
 ];
 
 const ROUTE_BY_PATH = new Map(SEO_ROUTES.map((r) => [r.path, r]));
@@ -169,6 +179,8 @@ function filterItemsForRoute(items, route) {
     if (p.cpuBenchOnly && !(item.passmark_score > 0)) return false;
     if (p.gpuTiers && !p.gpuTiers.includes(item.gpu_tier)) return false;
     if (p.gpuBenchOnly && !(item.g3d_score > 0)) return false;
+    if (p.gpuLowPowerOnly && !(item.gpu_tdp > 0 && item.gpu_tdp <= 75)) return false;
+    if (p.gpuPcieOnly && item.gpu_form === 'sxm') return false;
     if (p.minCap) {
       const min = Number(p.minCap);
       if (route.category === 'storage' && item.capacity_gb < min * 1000) return false;

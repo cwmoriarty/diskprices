@@ -50,6 +50,14 @@ const LISTINGS_DDL = `
     interface TEXT NOT NULL DEFAULT '',
     rpm INTEGER,
     recording_tech TEXT NOT NULL DEFAULT '',
+    drive_count INTEGER NOT NULL DEFAULT 1,
+    price_per_drive REAL,
+    drive_kind TEXT NOT NULL DEFAULT '',
+    helium INTEGER NOT NULL DEFAULT 0,
+    pwdis INTEGER NOT NULL DEFAULT 0,
+    array_pull INTEGER NOT NULL DEFAULT 0,
+    white_label INTEGER NOT NULL DEFAULT 0,
+    workload_tbyr INTEGER,
 
     -- RAM-specific metadata
     ram_type TEXT NOT NULL DEFAULT '',
@@ -97,6 +105,11 @@ const LISTINGS_DDL = `
     vram_bw_gbs INTEGER,
     tensor_gen INTEGER,
     price_per_tflop REAL,
+    gpu_cooling TEXT NOT NULL DEFAULT '',
+    gpu_form TEXT NOT NULL DEFAULT '',
+    est_tok_s REAL,
+    cards_for_70b INTEGER,
+    price_per_tok_s REAL,
 
     updated_at TEXT NOT NULL
   );
@@ -198,6 +211,19 @@ export function initSchema(db) {
     ['vram_bw_gbs', 'INTEGER'],
     ['tensor_gen', 'INTEGER'],
     ['price_per_tflop', 'REAL'],
+    ['drive_count', 'INTEGER NOT NULL DEFAULT 1'],
+    ['price_per_drive', 'REAL'],
+    ['drive_kind', "TEXT NOT NULL DEFAULT ''"],
+    ['helium', 'INTEGER NOT NULL DEFAULT 0'],
+    ['pwdis', 'INTEGER NOT NULL DEFAULT 0'],
+    ['array_pull', 'INTEGER NOT NULL DEFAULT 0'],
+    ['white_label', 'INTEGER NOT NULL DEFAULT 0'],
+    ['workload_tbyr', 'INTEGER'],
+    ['gpu_cooling', "TEXT NOT NULL DEFAULT ''"],
+    ['gpu_form', "TEXT NOT NULL DEFAULT ''"],
+    ['est_tok_s', 'REAL'],
+    ['cards_for_70b', 'INTEGER'],
+    ['price_per_tok_s', 'REAL'],
   ];
   for (const [name, typeDef] of migrations) {
     if (!cols.has(name)) {
@@ -272,6 +298,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       price, shipping, total_price, prev_price, capacity_gb, price_per_gb, price_per_tb,
       condition, warranty, in_stock, buying_option, seller, seller_rating,
       disk_type, form_factor, technology, interface, rpm, recording_tech,
+      drive_count, price_per_drive, drive_kind, helium, pwdis, array_pull, white_label, workload_tbyr,
       ram_type, ram_form_factor, ecc, buffered, speed_mts, cas_latency, modules, module_gb, kit_label,
       cpu_model, cpu_socket, cpu_cores, cpu_threads, cpu_base_ghz, cpu_tdp,
       passmark_score, passmark_single, gb6_multi, gb6_single,
@@ -280,6 +307,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       g3d_score, gb6_opencl, gb6_vulkan,
       price_per_g3d_1k, price_per_gb6_opencl_1k, price_per_gb6_vulkan_1k, price_per_vram_gb,
       fp16_tflops, vram_bw_gbs, tensor_gen, price_per_tflop,
+      gpu_cooling, gpu_form, est_tok_s, cards_for_70b, price_per_tok_s,
       updated_at
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
@@ -287,6 +315,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       @price, @shipping, @total_price, @prev_price, @capacity_gb, @price_per_gb, @price_per_tb,
       @condition, @warranty, @in_stock, @buying_option, @seller, @seller_rating,
       @disk_type, @form_factor, @technology, @interface, @rpm, @recording_tech,
+      @drive_count, @price_per_drive, @drive_kind, @helium, @pwdis, @array_pull, @white_label, @workload_tbyr,
       @ram_type, @ram_form_factor, @ecc, @buffered, @speed_mts, @cas_latency, @modules, @module_gb, @kit_label,
       @cpu_model, @cpu_socket, @cpu_cores, @cpu_threads, @cpu_base_ghz, @cpu_tdp,
       @passmark_score, @passmark_single, @gb6_multi, @gb6_single,
@@ -295,6 +324,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       @g3d_score, @gb6_opencl, @gb6_vulkan,
       @price_per_g3d_1k, @price_per_gb6_opencl_1k, @price_per_gb6_vulkan_1k, @price_per_vram_gb,
       @fp16_tflops, @vram_bw_gbs, @tensor_gen, @price_per_tflop,
+      @gpu_cooling, @gpu_form, @est_tok_s, @cards_for_70b, @price_per_tok_s,
       @updated_at
     )
   `);
@@ -344,6 +374,14 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         interface: row.interface ?? '',
         rpm: row.rpm ?? null,
         recording_tech: row.recording_tech ?? '',
+        drive_count: row.drive_count ?? 1,
+        price_per_drive: row.price_per_drive ?? null,
+        drive_kind: row.drive_kind ?? '',
+        helium: row.helium ? 1 : 0,
+        pwdis: row.pwdis ? 1 : 0,
+        array_pull: row.array_pull ? 1 : 0,
+        white_label: row.white_label ? 1 : 0,
+        workload_tbyr: row.workload_tbyr ?? null,
         ram_type: row.ram_type ?? '',
         ram_form_factor: row.ram_form_factor ?? '',
         ecc: row.ecc ? 1 : 0,
@@ -385,6 +423,11 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         vram_bw_gbs: row.vram_bw_gbs ?? null,
         tensor_gen: row.tensor_gen ?? null,
         price_per_tflop: row.price_per_tflop ?? null,
+        gpu_cooling: row.gpu_cooling ?? '',
+        gpu_form: row.gpu_form ?? '',
+        est_tok_s: row.est_tok_s ?? null,
+        cards_for_70b: row.cards_for_70b ?? null,
+        price_per_tok_s: row.price_per_tok_s ?? null,
         updated_at: row.updated_at ?? new Date().toISOString(),
       });
     }

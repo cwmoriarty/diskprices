@@ -171,3 +171,55 @@ test('GPU parser enriches FP16 TFLOPS, memory bandwidth, Tensor gen, $/TFLOP, an
   assert.equal(estimateLocalLlmFit(80), '70B Q8 / 120B+ Q4');
   assert.equal(estimateLocalLlmFit(48), '70B Q4');
 });
+
+test('GPU parser detects cooling, form factor, LLM decode speed, and 70B card counts', () => {
+  const p40 = parseGpuListing({
+    retailer: 'unixsurplus',
+    retailerName: 'Unix Surplus',
+    externalId: 'cool-p40',
+    title: 'NVIDIA Tesla P40 24GB GDDR5 PCIe 3.0 Accelerator',
+    price: 240,
+    url: 'https://example.com/p40',
+  });
+  assert.equal(p40.gpu_cooling, 'passive');
+  assert.equal(p40.gpu_form, 'pcie');
+  assert.equal(p40.cards_for_70b, 2);
+  assert.ok(p40.est_tok_s > 40 && p40.est_tok_s < 55);
+  assert.ok(p40.price_per_tok_s > 0);
+
+  const a100Sxm = parseGpuListing({
+    retailer: 'core4solutions',
+    retailerName: 'Core 4 Solutions',
+    externalId: 'cool-sxm',
+    title: 'NVIDIA A100 80GB HBM2e SXM4 GPU Accelerator',
+    price: 7500,
+    url: 'https://example.com/a100-sxm',
+  });
+  assert.equal(a100Sxm.gpu_form, 'sxm');
+  assert.equal(a100Sxm.gpu_cooling, 'passive');
+  assert.equal(a100Sxm.cards_for_70b, 1);
+
+  const t4 = parseGpuListing({
+    retailer: 'core4solutions',
+    retailerName: 'Core 4 Solutions',
+    externalId: 'cool-t4',
+    title: 'NVIDIA Tesla T4 16GB GDDR6 PCIe Low Profile GPU',
+    price: 550,
+    url: 'https://example.com/t4',
+  });
+  assert.equal(t4.gpu_form, 'low_profile');
+  assert.equal(t4.gpu_tdp, 70);
+  assert.equal(t4.cards_for_70b, 3);
+
+  const a5000 = parseGpuListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'cool-a5000',
+    title: 'PNY NVIDIA RTX A5000 24GB GDDR6 Workstation GPU',
+    price: 1800,
+    url: 'https://example.com/a5000',
+  });
+  assert.equal(a5000.gpu_cooling, 'blower');
+  assert.equal(a5000.gpu_form, 'pcie');
+  assert.ok(a5000.est_tok_s > 110);
+});

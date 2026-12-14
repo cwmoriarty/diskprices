@@ -15,10 +15,12 @@ const MARKETPLACE_TO_LOCALE = {
   EBAY_ES: { locale: 'es', currency: 'EUR' },
 };
 
-// Official eBay US leaf categories for drives, storage media, and RAM
+// Official eBay US leaf categories for drives, storage media, RAM, CPUs, and GPUs
 const EBAY_QUERIES = [
   { category: 'storage', categoryId: '56083', q: 'hard drive TB', limit: 100 },
   { category: 'storage', categoryId: '56083', q: 'enterprise NAS SAS SATA HDD', limit: 100 },
+  { category: 'storage', categoryId: '56083', q: 'Exos Ultrastar 14TB 16TB 18TB 20TB hard drive', limit: 100 },
+  { category: 'storage', categoryId: '56083', q: '10K 15K SAS 2.5 server hard drive', limit: 80 },
   { category: 'storage', categoryId: '175669', q: 'NVMe SSD TB', limit: 100 },
   { category: 'storage', categoryId: '175669', q: 'SATA U.2 enterprise SSD', limit: 100 },
   { category: 'storage', categoryId: '131553', q: 'external hard drive SSD TB', limit: 100 },
@@ -30,8 +32,12 @@ const EBAY_QUERIES = [
   { category: 'cpu', categoryId: '164', q: 'Intel Core processor', limit: 100 },
   { category: 'cpu', categoryId: '164', q: 'AMD EPYC Intel Xeon processor', limit: 100 },
   { category: 'gpu', categoryId: '27386', q: 'NVIDIA RTX graphics card GPU', limit: 100 },
-  { category: 'gpu', categoryId: '27386', q: 'AMD Radeon RX Intel Arc GPU', limit: 100 },
+  { category: 'gpu', categoryId: '27386', q: 'Tesla P40 T4 V100 A100 L4 NVIDIA GPU', limit: 100 },
+  { category: 'gpu', categoryId: '27386', q: 'RTX A4000 A5000 A6000 Quadro RTX GPU', limit: 100 },
+  { category: 'gpu', categoryId: '27386', q: 'AMD Radeon RX Intel Arc Instinct MI50 MI100 GPU', limit: 100 },
 ];
+
+const FOR_PARTS_RE = /\b(for\s+parts|not\s+working|parts\s+only|broken|defective|dead\s+(?:card|gpu|drive)|no\s+post|untested\s+as[\s-]?is|salvage|read\s+desc(?:ription)?.*broken|box\s+only|empty\s+box)\b/i;
 
 function extractShippingCost(item) {
   const opts = Array.isArray(item.shippingOptions) ? item.shippingOptions : [];
@@ -53,6 +59,16 @@ function mapBuyingOption(options) {
 
 export function normalizeEbayItem(item, { category, locale = 'us', currency = 'USD', campaignId = '' }) {
   if (!item || !item.itemId || !item.title) return null;
+  // Filter out "for parts / not working" and empty-box junk listings
+  const condStr = String(item.condition || '').toLowerCase();
+  if (
+    String(item.conditionId || '') === '7000' ||
+    condStr.includes('for parts') ||
+    condStr.includes('not working') ||
+    FOR_PARTS_RE.test(item.title)
+  ) {
+    return null;
+  }
   const priceObj = item.price || item.currentBidPrice;
   const price = Number(priceObj?.value);
   if (!Number.isFinite(price) || price <= 0) return null;

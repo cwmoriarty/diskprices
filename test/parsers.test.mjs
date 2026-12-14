@@ -291,3 +291,122 @@ test('sanitizeImageUrl normalizes Shopify/HTTPS URLs, rejects unsafe schemes, an
   assert.equal(saved[0].image_url, storage.image_url);
   db.close();
 });
+
+test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and eBay rejects for-parts listings', () => {
+  const hc530 = parseStorageListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'hc530',
+    title: 'Western Digital Ultrastar DC HC530 14TB 7200RPM SATA 6Gb/s 3.5" HDD',
+    price: 168,
+    url: 'https://serverpartdeals.com/products/hc530',
+  });
+  assert.ok(hc530);
+  assert.equal(hc530.drive_kind, 'enterprise');
+  assert.equal(hc530.recording_tech, 'CMR');
+  assert.equal(hc530.helium, 1);
+  assert.equal(hc530.pwdis, 1);
+  assert.equal(hc530.workload_tbyr, 550);
+  assert.equal(hc530.drive_count, 1);
+  assert.equal(hc530.price_per_drive, 168);
+
+  const barracuda = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'bc-4',
+    title: 'Seagate BarraCuda 4TB 3.5" SATA 5400 RPM Internal Hard Drive',
+    price: 80,
+    url: 'https://example.com/bc-4',
+  });
+  assert.ok(barracuda);
+  assert.equal(barracuda.recording_tech, 'possible_smr');
+  assert.equal(barracuda.drive_kind, 'desktop');
+
+  const lot = parseStorageListing({
+    retailer: 'timetec',
+    retailerName: 'Timetec',
+    externalId: 'lot-10',
+    title: 'Timetec Premium 2.5" SATA SSD — 2TB (10 Pack)',
+    price: 900,
+    url: 'https://example.com/lot-10',
+  });
+  assert.ok(lot);
+  assert.equal(lot.drive_count, 10);
+  assert.equal(lot.capacity_gb, 20000);
+  assert.equal(lot.price_per_drive, 90);
+  assert.equal(lot.price_per_tb, 45);
+
+  const onePack = parseStorageListing({
+    retailer: 'timetec',
+    retailerName: 'Timetec',
+    externalId: 'lot-1',
+    title: 'Timetec Premium 2.5" SATA SSD — 2TB (1 Pack)',
+    price: 95,
+    url: 'https://example.com/lot-1',
+  });
+  assert.equal(onePack.drive_count, 1);
+
+  const equalLogic = parseStorageListing({
+    retailer: 'unixsurplus',
+    retailerName: 'Unix Surplus',
+    externalId: 'eq-1',
+    title: 'Dell 4TB 7.2K 3.5" SAS 6Gbps EqualLogic HDD',
+    price: 60,
+    url: 'https://example.com/eq',
+  });
+  assert.equal(equalLogic.array_pull, 1);
+
+  // Dell EMC PowerEdge is a standard server, NOT a 520B storage array pull
+  const powerEdge = parseStorageListing({
+    retailer: 'techmikeny',
+    retailerName: 'TechMikeNY',
+    externalId: 'pe-1',
+    title: '14TB SAS 12Gb/s 7.2K RPM 3.5" HDD for Dell EMC PowerEdge Servers',
+    price: 199,
+    url: 'https://example.com/pe',
+  });
+  assert.equal(powerEdge.array_pull, 0);
+
+  const wl = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'wl-1',
+    title: 'White Label 12TB 7200RPM SATA 3.5" Hard Drive',
+    price: 120,
+    url: 'https://example.com/wl',
+  });
+  assert.equal(wl.white_label, 1);
+  assert.equal(wl.drive_kind, 'white_label');
+  assert.equal(wl.pwdis, 1);
+
+  // eBay for-parts listings must be rejected
+  assert.equal(
+    normalizeEbayItem(
+      {
+        itemId: 'v1|999|0',
+        title: 'NVIDIA GeForce RTX 3090 24GB Graphics Card',
+        price: { value: '250.00', currency: 'USD' },
+        condition: 'For parts or not working',
+        conditionId: '7000',
+        itemWebUrl: 'https://www.ebay.com/itm/999',
+      },
+      { category: 'gpu' }
+    ),
+    null
+  );
+
+  // SQLite persistence check for new storage columns
+  const db = openDb(':memory:');
+  replaceRetailerListings(db, 'serverpartdeals', [hc530, equalLogic, lot]);
+  const stored = queryListings(db, { category: 'storage' });
+  const storedHc = stored.find((r) => r.id === hc530.id);
+  const storedEq = stored.find((r) => r.id === equalLogic.id);
+  const storedLot = stored.find((r) => r.id === lot.id);
+  assert.equal(storedHc.helium, 1);
+  assert.equal(storedHc.pwdis, 1);
+  assert.equal(storedHc.drive_kind, 'enterprise');
+  assert.equal(storedEq.array_pull, 1);
+  assert.equal(storedLot.drive_count, 10);
+  assert.equal(storedLot.price_per_drive, 90);
+  db.close();
+});
