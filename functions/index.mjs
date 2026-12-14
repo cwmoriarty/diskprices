@@ -7,7 +7,7 @@ initializeApp();
 const firestore = getFirestore();
 
 const CACHE_COLLECTION = 'catalog_snapshots';
-const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: cwm@cwmoriarty.com)';
+const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: diskprices@cwmoriarty.com)';
 
 // Lightweight snapshot API backed by Firestore (populated by scheduled sync or deploy)
 export const api = onRequest(

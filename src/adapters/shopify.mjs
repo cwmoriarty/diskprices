@@ -1,7 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 
-const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: cwm@cwmoriarty.com)';
+const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: diskprices@cwmoriarty.com)';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
