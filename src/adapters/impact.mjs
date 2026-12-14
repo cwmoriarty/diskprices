@@ -115,6 +115,7 @@ export function normalizeImpactItem(
     defaultCondition: 'new',
     inStock: true,
     url,
+    imageUrl: String(item.ImageUrl || ''),
   };
 
   return category === 'ram'

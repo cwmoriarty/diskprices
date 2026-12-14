@@ -10,7 +10,6 @@ import {
 import {
   DEFAULT_AFFILIATE_CONFIG,
   buildRetailerCheckLinks,
-  buildToolbarJumpLinks,
   decorateOutboundListingUrl,
   normalizeAffiliateConfig,
 } from './affiliate.mjs';
@@ -88,12 +87,8 @@ const CONDITION_LABELS = Object.fromEntries(CONDITION_OPTIONS.map((o) => [o.id, 
 
 const STORAGE_COLUMNS = [
   { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
-  { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
   { key: 'capacity_gb', label: 'Capacity', hint: 'Storage capacity — higher is better', type: 'number', numeric: true },
-  { key: 'warranty', label: 'Warranty', type: 'text' },
-  { key: 'form_factor', label: 'Form Factor', type: 'text' },
-  { key: 'technology', label: 'Tech', type: 'text' },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
   { key: 'title', label: 'Product', type: 'text' },
@@ -103,10 +98,6 @@ const RAM_COLUMNS = [
   { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true, primary: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
   { key: 'capacity_gb', label: 'Capacity', hint: 'Memory capacity — higher is better', type: 'number', numeric: true },
-  { key: 'kit_label', label: 'Kit', type: 'text' },
-  { key: 'ram_type', label: 'Gen', type: 'text' },
-  { key: 'speed_mts', label: 'Speed', hint: 'Memory speed (MT/s) — higher is better', type: 'number', numeric: true },
-  { key: 'ram_form_factor', label: 'Form / ECC', type: 'text' },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
   { key: 'title', label: 'Product', type: 'text' },
@@ -151,10 +142,6 @@ function getCpuColumns(metric = state.cpuMetric) {
     primaryCol,
     secondaryCol,
     { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
-    { key: 'passmark_score', label: 'PassMark', hint: 'PassMark CPU score — higher is better', type: 'number', numeric: true },
-    { key: 'gb6_multi', label: 'GB', hint: 'Geekbench Multi score — higher is better', type: 'number', numeric: true },
-    { key: 'cpu_cores', label: 'Cores', hint: 'Core count — higher is better', type: 'number', numeric: true },
-    { key: 'cpu_socket', label: 'Socket', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
     { key: 'title', label: 'Product', type: 'text' },
@@ -183,10 +170,6 @@ function getGpuColumns(metric = state.gpuMetric) {
     primaryCol,
     secondaryCol,
     { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
-    { key: 'g3d_score', label: 'G3D', hint: 'PassMark G3D score — higher is better', type: 'number', numeric: true },
-    { key: 'gb6_vulkan', label: 'GB', hint: 'Geekbench Vulkan score — higher is better', type: 'number', numeric: true },
-    { key: 'vram_gb', label: 'VRAM', hint: 'Video memory — higher is better', type: 'number', numeric: true },
-    { key: 'gpu_tier', label: 'Class', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
     { key: 'title', label: 'Product', type: 'text' },
@@ -280,6 +263,7 @@ const state = {
   xySelectedId: null,
   buyingOptions: new Set(['buy_now', 'best_offer', 'auction']),
   pinned: new Set(),
+  expandedIds: new Set(),
   savedMap: {},
   peerMedians: new Map(),
   sortKey: 'price_per_tb',
@@ -385,14 +369,6 @@ const els = {
   feedsBtn: document.getElementById('feeds-btn'),
   footerFeedsBtn: document.getElementById('footer-feeds-btn'),
   feedsDialog: document.getElementById('feeds-dialog'),
-  jumpEbay: document.getElementById('jump-ebay'),
-  jumpAmazon: document.getElementById('jump-amazon'),
-  jumpBestbuy: document.getElementById('jump-bestbuy'),
-  jumpNewegg: document.getElementById('jump-newegg'),
-  jumpBh: document.getElementById('jump-bh'),
-  jumpAdorama: document.getElementById('jump-adorama'),
-  jumpWalmart: document.getElementById('jump-walmart'),
-  jumpMicrocenter: document.getElementById('jump-microcenter'),
   table: document.getElementById('listings-table'),
   tableCaption: document.getElementById('table-caption'),
   tableHead: document.getElementById('table-head'),
@@ -713,7 +689,9 @@ function readStateFromUrl() {
       : cat === 'gpu'
         ? getGpuPrimarySortKey(state.gpuMetric)
         : 'price_per_tb';
-  state.sortKey = params.get('sort') || defaultSort;
+  const requestedSort = params.get('sort') || defaultSort;
+  const validSortKeys = new Set(getActiveColumns().map((c) => c.key));
+  state.sortKey = validSortKeys.has(requestedSort) ? requestedSort : defaultSort;
   state.sortDir = params.get('dir') === 'descending' ? 'descending' : 'ascending';
 }
 
@@ -1012,73 +990,8 @@ function compareItems(a, b, key, dir) {
   return a.price_per_gb - b.price_per_gb || a.total_price - b.total_price;
 }
 
-function updateExternalSearchLinks() {
-  const parts = [];
-  if (state.q.trim()) parts.push(state.q.trim());
-
-  if (state.category === 'storage') {
-    if (state.minCap !== '') parts.push(`${state.minCap}TB`);
-    if (state.diskTypes.size === 1) {
-      const only = [...state.diskTypes][0];
-      const map = {
-        internal_hdd: '3.5 internal hard drive',
-        internal_sas: 'SAS hard drive',
-        m2_nvme: 'M.2 NVMe SSD',
-        internal_ssd: '2.5 SATA SSD',
-        u2: 'U.2 NVMe SSD',
-        external_hdd: 'external hard drive',
-        external_ssd: 'external SSD',
-        microsd: 'microSDXC',
-        sd_card: 'SDXC card',
-      };
-      parts.push(map[only] || 'hard drive');
-    } else if (parts.length === 0) {
-      parts.push('internal hard drive');
-    }
-  } else if (state.category === 'ram') {
-    if (state.ramTypes.size === 1) parts.push([...state.ramTypes][0].toUpperCase());
-    if (state.minCap !== '') parts.push(`${state.minCap}GB`);
-    if (state.ecc === 'yes') parts.push('ECC');
-    if (state.ramFormFactors.size === 1) {
-      const ff = [...state.ramFormFactors][0];
-      parts.push(ff === 'sodimm' ? 'SODIMM' : ff === 'rdimm' ? 'RDIMM' : ff === 'lrdimm' ? 'LRDIMM' : 'DDR RAM');
-    } else {
-      parts.push('RAM');
-    }
-  } else if (state.category === 'cpu') {
-    if (state.cpuBrands && state.cpuBrands.size === 1) parts.push([...state.cpuBrands][0]);
-    if (state.cpuSockets && state.cpuSockets.size === 1) parts.push([...state.cpuSockets][0]);
-    if (state.minCap !== '') parts.push(`${state.minCap} core`);
-    if (parts.length === 0) parts.push('desktop CPU processor');
-    else parts.push('CPU');
-  } else {
-    if (state.brand !== 'all') parts.push(state.brand);
-    if (state.minCap !== '') parts.push(`${state.minCap}GB`);
-    if (parts.length === 0) parts.push('graphics card GPU');
-    else parts.push('GPU');
-  }
-
-  const query = parts.join(' ').trim();
-  const conditionNewOnly = state.conditions.size === 1 && state.conditions.has('new');
-  const jumps = buildToolbarJumpLinks({ category: state.category, query, conditionNewOnly }, state.affiliate);
-
-  const applyJump = (el, info) => {
-    if (!el || !info) return;
-    el.href = safeUrl(info.url);
-    el.rel = info.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-  };
-  applyJump(els.jumpAmazon, jumps.amazon);
-  applyJump(els.jumpNewegg, jumps.newegg);
-  applyJump(els.jumpBestbuy, jumps.bestbuy);
-  applyJump(els.jumpBh, jumps.bh);
-  applyJump(els.jumpAdorama, jumps.adorama);
-  applyJump(els.jumpWalmart, jumps.walmart);
-  applyJump(els.jumpMicrocenter, jumps.microcenter);
-  applyJump(els.jumpEbay, jumps.ebay);
-}
-
 /* ---------------- Sidebar Rendering ---------------- */
-function makeCheckboxRow({ id, name, value, label, count, checked, onChange }) {
+function makeCheckboxRow({ id, name, value, label, count, checked, dotClass = '', onChange }) {
   const row = document.createElement('label');
   row.className = 'filter-check-row';
   row.setAttribute('for', id);
@@ -1099,7 +1012,14 @@ function makeCheckboxRow({ id, name, value, label, count, checked, onChange }) {
   span.className = 'check-row-label';
   span.textContent = label;
 
-  left.append(input, span);
+  if (dotClass) {
+    const dot = document.createElement('span');
+    dot.className = dotClass;
+    dot.setAttribute('aria-hidden', 'true');
+    left.append(input, dot, span);
+  } else {
+    left.append(input, span);
+  }
 
   const countEl = document.createElement('span');
   countEl.className = 'check-row-count tabular';
@@ -1162,6 +1082,7 @@ function renderFilterControls() {
         label: c.label,
         count: condCounts.get(c.id) || 0,
         checked: state.conditions.has(c.id),
+        dotClass: `cond-dot cond-${c.id}`,
         onChange: (checked) => {
           if (checked) state.conditions.add(c.id);
           else state.conditions.delete(c.id);
@@ -1673,15 +1594,15 @@ function renderTableHeader() {
         : 'Storage drives sorted by price per TB';
 
   const tr = document.createElement('tr');
-  // Non-sortable Save / Compare column (plain <th>, no button, per sortable-table guidance)
-  const thPin = document.createElement('th');
-  thPin.scope = 'col';
-  thPin.className = 'pin-cell';
-  const srPin = document.createElement('span');
-  srPin.className = 'visually-hidden';
-  srPin.textContent = 'Save and compare';
-  thPin.append(srPin);
-  tr.append(thPin);
+  // Non-sortable expand chevron column (plain <th>, no button, per sortable-table guidance)
+  const thExp = document.createElement('th');
+  thExp.scope = 'col';
+  thExp.className = 'expand-cell';
+  const srExp = document.createElement('span');
+  srExp.className = 'visually-hidden';
+  srExp.textContent = 'Details';
+  thExp.append(srExp);
+  tr.append(thExp);
 
   const tipNodes = [];
   const supportsPopover = 'popover' in HTMLElement.prototype;
@@ -1798,40 +1719,398 @@ function renderTableHeader() {
   }
 }
 
+function detailRowDomId(itemId) {
+  return `detail-${String(itemId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
+function makeChevronIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'expand-chevron');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const poly = document.createElementNS(ns, 'polyline');
+  poly.setAttribute('points', '9 18 15 12 9 6');
+  svg.append(poly);
+  return svg;
+}
+
+function makePlaceholderSvg(category) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '46');
+  svg.setAttribute('height', '46');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.4');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const el = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  if (category === 'ram') {
+    svg.append(
+      el('rect', { x: '2', y: '6', width: '20', height: '10', rx: '1.5' }),
+      el('rect', { x: '5', y: '9', width: '3', height: '4', rx: '0.5' }),
+      el('rect', { x: '10.5', y: '9', width: '3', height: '4', rx: '0.5' }),
+      el('rect', { x: '16', y: '9', width: '3', height: '4', rx: '0.5' }),
+      el('line', { x1: '5', y1: '16', x2: '5', y2: '19' }),
+      el('line', { x1: '9', y1: '16', x2: '9', y2: '19' }),
+      el('line', { x1: '15', y1: '16', x2: '15', y2: '19' }),
+      el('line', { x1: '19', y1: '16', x2: '19', y2: '19' })
+    );
+  } else if (category === 'cpu') {
+    svg.append(
+      el('rect', { x: '6', y: '6', width: '12', height: '12', rx: '2' }),
+      el('rect', { x: '9.5', y: '9.5', width: '5', height: '5', rx: '0.5' }),
+      el('line', { x1: '9', y1: '2', x2: '9', y2: '6' }),
+      el('line', { x1: '15', y1: '2', x2: '15', y2: '6' }),
+      el('line', { x1: '9', y1: '18', x2: '9', y2: '22' }),
+      el('line', { x1: '15', y1: '18', x2: '15', y2: '22' }),
+      el('line', { x1: '2', y1: '9', x2: '6', y2: '9' }),
+      el('line', { x1: '2', y1: '15', x2: '6', y2: '15' }),
+      el('line', { x1: '18', y1: '9', x2: '22', y2: '9' }),
+      el('line', { x1: '18', y1: '15', x2: '22', y2: '15' })
+    );
+  } else if (category === 'gpu') {
+    svg.append(
+      el('rect', { x: '2', y: '6', width: '20', height: '11', rx: '2' }),
+      el('circle', { cx: '8.5', cy: '11.5', r: '3' }),
+      el('circle', { cx: '16', cy: '11.5', r: '3' }),
+      el('line', { x1: '6', y1: '17', x2: '6', y2: '20' }),
+      el('line', { x1: '11', y1: '17', x2: '11', y2: '20' })
+    );
+  } else {
+    svg.append(
+      el('rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }),
+      el('line', { x1: '3', y1: '14', x2: '21', y2: '14' }),
+      el('circle', { cx: '7', cy: '17', r: '1' }),
+      el('circle', { cx: '10.5', cy: '17', r: '1' })
+    );
+  }
+  return svg;
+}
+
+function renderRowMarkers(container, itemId) {
+  container.replaceChildren();
+  const isSaved = Boolean(state.savedMap[itemId]);
+  const isPinned = state.pinned.has(itemId);
+  if (isSaved) {
+    const star = document.createElement('span');
+    star.className = 'row-marker-star';
+    star.title = 'Saved to watchlist';
+    star.setAttribute('aria-label', 'Saved');
+    star.textContent = '★';
+    container.append(star);
+  }
+  if (isPinned) {
+    const pin = document.createElement('span');
+    pin.className = 'row-marker-pin';
+    pin.textContent = 'Pinned';
+    container.append(pin);
+  }
+  container.hidden = !isSaved && !isPinned;
+}
+
+function syncRowMarkers(itemId) {
+  const row = els.tableBody.querySelector(`tr.item-row[data-id="${CSS.escape(itemId)}"]`);
+  if (!row) return;
+  const markers = row.querySelector('.row-markers');
+  if (markers) renderRowMarkers(markers, itemId);
+}
+
+function buildDetailSpecs(item, category) {
+  const raw = [];
+  const add = (label, value) => {
+    if (value !== null && value !== undefined && value !== '' && value !== '—') {
+      raw.push([label, String(value)]);
+    }
+  };
+  const priceText = item.shipping > 0
+    ? `${fmtMoney(item.total_price, item.currency, 2)} (incl. ${fmtMoney(item.shipping, item.currency, 2)} ship)`
+    : fmtMoney(item.total_price, item.currency, 2);
+  const sellerText = item.seller
+    ? (item.seller_rating ? `${item.seller} (${item.seller_rating}%)` : item.seller)
+    : '';
+  const formatText = item.buying_option === 'auction'
+    ? 'Auction'
+    : item.buying_option === 'best_offer'
+      ? 'Best Offer'
+      : '';
+
+  if (category === 'storage') {
+    add('$/TB', fmtMoney(item.price_per_tb, item.currency, 2));
+    add('$/GB', fmtMoney(item.price_per_gb, item.currency, 3));
+    add('$', priceText);
+    add('Capacity', fmtStorageCap(item.capacity_gb));
+    add('Drive type', DISK_TYPE_LABELS[item.disk_type] || item.disk_type);
+    add('Form factor', item.form_factor);
+    add('Tech / Bus', item.interface ? `${item.technology} · ${item.interface}` : item.technology);
+    add('Recording', item.recording_tech);
+    add('RPM', item.rpm ? `${item.rpm.toLocaleString()} RPM` : '');
+    add('Warranty', item.warranty);
+    add('Brand', item.brand);
+    add('Condition', CONDITION_LABELS[item.condition] || item.condition);
+    add('Retailer', item.retailer_name);
+    add('Seller', sellerText);
+    add('Format', formatText);
+    add('SKU', item.sku);
+  } else if (category === 'ram') {
+    add('$/GB', fmtMoney(item.price_per_gb, item.currency, 2));
+    add('$', priceText);
+    add('Capacity', fmtRamCap(item.capacity_gb));
+    add('Kit', item.kit_label);
+    add('Generation', (item.ram_type || '').toUpperCase());
+    add('Speed', item.speed_mts ? `${item.speed_mts} MT/s${item.cas_latency ? ` · CL${item.cas_latency}` : ''}` : '');
+    add('Form factor', RAM_FF_LABELS[item.ram_form_factor] || item.ram_form_factor);
+    add('ECC', item.ecc ? 'Yes (ECC)' : 'Non-ECC');
+    add('Warranty', item.warranty);
+    add('Brand', item.brand);
+    add('Condition', CONDITION_LABELS[item.condition] || item.condition);
+    add('Retailer', item.retailer_name);
+    add('Seller', sellerText);
+    add('Format', formatText);
+    add('SKU', item.sku);
+  } else if (category === 'cpu') {
+    add('$/PM', Number.isFinite(item.price_per_passmark_1k) ? fmtMoney(item.price_per_passmark_1k, item.currency, 2) : '');
+    add('$/GB', Number.isFinite(item.price_per_gb6_1k) ? fmtMoney(item.price_per_gb6_1k, item.currency, 2) : '');
+    add('$/GB 1T', Number.isFinite(item.price_per_gb6_single_1k) ? fmtMoney(item.price_per_gb6_single_1k, item.currency, 2) : '');
+    add('$', priceText);
+    add('PassMark', item.passmark_score
+      ? (item.passmark_single ? `${item.passmark_score.toLocaleString()} (1T ${item.passmark_single.toLocaleString()})` : item.passmark_score.toLocaleString())
+      : '');
+    add('GB Multi', item.gb6_multi ? item.gb6_multi.toLocaleString() : '');
+    add('GB Single', item.gb6_single ? item.gb6_single.toLocaleString() : '');
+    add('Cores', item.cpu_cores ? (item.cpu_threads ? `${item.cpu_cores}C / ${item.cpu_threads}T` : `${item.cpu_cores}C`) : '');
+    add('$/Core', Number.isFinite(item.price_per_core) ? fmtMoney(item.price_per_core, item.currency, 2) : '');
+    add('Socket', item.cpu_socket);
+    add('Base clock', item.cpu_base_ghz ? `${item.cpu_base_ghz} GHz` : '');
+    add('TDP', item.cpu_tdp ? `${item.cpu_tdp}W` : '');
+    add('Brand', item.brand);
+    add('Condition', CONDITION_LABELS[item.condition] || item.condition);
+    add('Retailer', item.retailer_name);
+    add('Seller', sellerText);
+    add('Format', formatText);
+    add('SKU', item.sku);
+  } else {
+    add('$/G3D', Number.isFinite(item.price_per_g3d_1k) ? fmtMoney(item.price_per_g3d_1k, item.currency, 2) : '');
+    add('$/VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '');
+    add('$/Vulkan', Number.isFinite(item.price_per_gb6_vulkan_1k) ? fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2) : '');
+    add('$', priceText);
+    add('PassMark G3D', item.g3d_score ? item.g3d_score.toLocaleString() : '');
+    add('GB Vulkan', item.gb6_vulkan ? item.gb6_vulkan.toLocaleString() : '');
+    add('GB OpenCL', item.gb6_opencl ? item.gb6_opencl.toLocaleString() : '');
+    add('VRAM', item.vram_gb ? `${item.vram_gb} GB${item.vram_type ? ` ${item.vram_type}` : ''}` : '');
+    add('Class', GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier);
+    add('TDP', item.gpu_tdp ? `${item.gpu_tdp}W` : '');
+    add('Interface', item.interface);
+    add('Brand', item.gpu_partner || item.brand);
+    add('Condition', CONDITION_LABELS[item.condition] || item.condition);
+    add('Retailer', item.retailer_name);
+    add('Seller', sellerText);
+    add('Format', formatText);
+    add('SKU', item.sku);
+  }
+  return raw;
+}
+
+function buildDetailRowElement(item) {
+  const detailTr = document.createElement('tr');
+  detailTr.className = 'detail-row';
+  detailTr.id = detailRowDomId(item.id);
+  detailTr.dataset.detailFor = item.id;
+
+  const td = document.createElement('td');
+  td.className = 'detail-cell';
+  td.colSpan = getActiveColumns().length + 1;
+
+  const panel = document.createElement('div');
+  panel.className = 'detail-panel';
+
+  const media = document.createElement('div');
+  media.className = 'detail-media';
+  const imgUrl = item.image_url ? safeUrl(item.image_url) : '#';
+  if (imgUrl !== '#') {
+    const img = document.createElement('img');
+    img.className = 'detail-img';
+    img.src = imgUrl;
+    img.alt = item.title;
+    img.width = 164;
+    img.height = 164;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.setAttribute('fetchpriority', 'low');
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => {
+      media.classList.add('is-placeholder');
+      media.replaceChildren(makePlaceholderSvg(state.category));
+    }, { once: true });
+    media.append(img);
+  } else {
+    media.classList.add('is-placeholder');
+    media.append(makePlaceholderSvg(state.category));
+  }
+
+  const body = document.createElement('div');
+  body.className = 'detail-body';
+
+  const buyInfo = decorateOutboundListingUrl(item, state.affiliate, { placement: 'detail' });
+  const head = document.createElement('div');
+  head.className = 'detail-head';
+
+  const titleLink = document.createElement('a');
+  titleLink.className = 'detail-title';
+  titleLink.href = safeUrl(buyInfo.url);
+  titleLink.target = '_blank';
+  titleLink.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+  titleLink.append(document.createTextNode(item.title), makeExtIcon(13));
+  head.append(titleLink);
+
+  const sub = document.createElement('div');
+  sub.className = 'detail-subtitle';
+  const condSpan = document.createElement('span');
+  condSpan.className = `cond-tag cond-${item.condition}`;
+  condSpan.textContent = CONDITION_LABELS[item.condition] || item.condition;
+  sub.append(condSpan);
+  sub.append(document.createTextNode(`${item.retailer_name}`));
+  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
+  if (discountPct >= 12) {
+    const disc = document.createElement('span');
+    disc.className = 'value-tag';
+    disc.textContent = `-${discountPct}% vs median`;
+    sub.append(disc);
+  }
+  const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
+  if (buildPlan) {
+    const b = document.createElement('span');
+    b.className = 'build-callout';
+    b.textContent = state.category === 'storage'
+      ? `${buildPlan.drives}× = ${fmtMoney(buildPlan.totalCost, item.currency, 0)} (${buildPlan.usableTb} TB usable · ${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)}/TB net)`
+      : `${buildPlan.kits}× (${buildPlan.totalSticks} DIMMs) = ${fmtMoney(buildPlan.totalCost, item.currency, 0)}`;
+    sub.append(b);
+  }
+  head.append(sub);
+
+  const dl = document.createElement('dl');
+  dl.className = 'detail-specs';
+  for (const [k, v] of buildDetailSpecs(item, state.category)) {
+    const wrap = document.createElement('div');
+    wrap.className = 'detail-spec';
+    const dt = document.createElement('dt');
+    dt.textContent = k;
+    const dd = document.createElement('dd');
+    dd.textContent = v;
+    dd.title = v;
+    wrap.append(dt, dd);
+    dl.append(wrap);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'detail-actions';
+
+  const openBtn = document.createElement('a');
+  openBtn.className = 'btn btn-primary btn-sm';
+  openBtn.href = safeUrl(buyInfo.url);
+  openBtn.target = '_blank';
+  openBtn.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+  openBtn.append(document.createTextNode(`Open on ${item.retailer_name}`), makeExtIcon(13));
+  actions.append(openBtn);
+
+  const compareBtn = document.createElement('button');
+  compareBtn.type = 'button';
+  compareBtn.className = 'btn btn-secondary btn-sm';
+  const syncCompareBtn = () => {
+    const pinned = state.pinned.has(item.id);
+    compareBtn.setAttribute('aria-pressed', String(pinned));
+    compareBtn.textContent = pinned ? 'Pinned ✓' : '+ Compare';
+  };
+  syncCompareBtn();
+  compareBtn.addEventListener('click', () => {
+    togglePin(item.id, null, item.title);
+    syncCompareBtn();
+    syncRowMarkers(item.id);
+  });
+  actions.append(compareBtn);
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn btn-secondary btn-sm';
+  const syncSaveBtn = () => {
+    const saved = Boolean(state.savedMap[item.id]);
+    saveBtn.setAttribute('aria-pressed', String(saved));
+    saveBtn.textContent = saved ? '★ Saved' : '☆ Save';
+  };
+  syncSaveBtn();
+  saveBtn.addEventListener('click', () => {
+    toggleSaved(item, null);
+    syncSaveBtn();
+    syncRowMarkers(item.id);
+  });
+  actions.append(saveBtn);
+
+  body.append(head, dl, actions);
+  panel.append(media, body);
+  td.append(panel);
+  detailTr.append(td);
+  return detailTr;
+}
+
+function toggleRowExpand(item, tr) {
+  const expanded = !state.expandedIds.has(item.id);
+  if (expanded) state.expandedIds.add(item.id);
+  else state.expandedIds.delete(item.id);
+
+  tr.classList.toggle('is-expanded', expanded);
+  const expBtn = tr.querySelector('.expand-btn');
+  if (expBtn) {
+    expBtn.setAttribute('aria-expanded', String(expanded));
+    expBtn.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} details for ${item.title}`);
+  }
+
+  const existing = els.tableBody.querySelector(`tr.detail-row[data-detail-for="${CSS.escape(item.id)}"]`);
+  if (expanded) {
+    if (!existing) tr.after(buildDetailRowElement(item));
+  } else if (existing) {
+    existing.remove();
+  }
+}
+
 function buildRowElement(item) {
   const tr = document.createElement('tr');
+  const isExpanded = state.expandedIds.has(item.id);
+  tr.className = isExpanded ? 'item-row is-expanded' : 'item-row';
   tr.dataset.id = item.id;
 
-  // Save (watchlist) + Pin (compare) cell
-  const pinTd = document.createElement('td');
-  pinTd.className = 'pin-cell';
-  pinTd.dataset.label = 'Actions';
-  const actionWrap = document.createElement('span');
-  actionWrap.className = 'row-action-btns';
-
-  const starBtn = document.createElement('button');
-  starBtn.type = 'button';
-  starBtn.className = 'star-btn';
-  const isSaved = Boolean(state.savedMap[item.id]);
-  starBtn.setAttribute('aria-pressed', String(isSaved));
-  starBtn.setAttribute('aria-label', `${isSaved ? 'Remove' : 'Save'} ${item.title} ${isSaved ? 'from' : 'to'} watchlist`);
-  starBtn.title = isSaved ? 'Remove from watchlist' : 'Save to watchlist';
-  starBtn.textContent = isSaved ? '★' : '☆';
-  starBtn.addEventListener('click', () => toggleSaved(item, starBtn));
-
-  const pinBtn = document.createElement('button');
-  pinBtn.type = 'button';
-  pinBtn.className = 'pin-btn';
-  const isPinned = state.pinned.has(item.id);
-  pinBtn.setAttribute('aria-pressed', String(isPinned));
-  pinBtn.setAttribute('aria-label', `${isPinned ? 'Unpin' : 'Pin'} ${item.title} for comparison`);
-  pinBtn.title = isPinned ? 'Remove from comparison' : 'Pin to compare (up to 4)';
-  pinBtn.textContent = isPinned ? '✓' : '+';
-  pinBtn.addEventListener('click', () => togglePin(item.id, pinBtn, item.title));
-
-  actionWrap.append(starBtn, pinBtn);
-  pinTd.append(actionWrap);
-  tr.append(pinTd);
+  // Expand chevron cell
+  const expTd = document.createElement('td');
+  expTd.className = 'expand-cell';
+  const expBtn = document.createElement('button');
+  expBtn.type = 'button';
+  expBtn.className = 'expand-btn';
+  expBtn.setAttribute('aria-expanded', String(isExpanded));
+  expBtn.setAttribute('aria-controls', detailRowDomId(item.id));
+  expBtn.setAttribute('aria-label', `${isExpanded ? 'Hide' : 'Show'} details for ${item.title}`);
+  expBtn.append(makeChevronIcon());
+  expBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleRowExpand(item, tr);
+  });
+  expTd.append(expBtn);
+  tr.append(expTd);
 
   const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
   const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
@@ -1850,6 +2129,41 @@ function buildRowElement(item) {
     if (build) build(td);
     else td.textContent = text;
     tr.append(td);
+  };
+
+  const renderPriceCell = (td) => {
+    td.textContent = fmtMoney(item.total_price, item.currency, 2);
+    if (item.prev_price && item.prev_price - item.total_price >= 1) {
+      const drop = document.createElement('span');
+      drop.className = 'price-drop-tag';
+      drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
+      drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
+      td.append(drop);
+    } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
+      const drop = document.createElement('span');
+      drop.className = 'price-drop-tag';
+      drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
+      drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
+      td.append(drop);
+    }
+    if (buildPlan) {
+      const b = document.createElement('span');
+      b.className = 'build-callout';
+      const strong = document.createElement('strong');
+      strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
+      if (state.category === 'storage') {
+        b.append(document.createTextNode(`${buildPlan.drives}× `), strong, document.createTextNode(` · ${buildPlan.usableTb}TB`));
+      } else {
+        b.append(document.createTextNode(`${buildPlan.kits}× `), strong, document.createTextNode(` · ${buildPlan.totalSticks}D`));
+      }
+      td.append(b);
+    }
+    if (item.shipping > 0) {
+      const ship = document.createElement('span');
+      ship.className = 'ship-note';
+      ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
+      td.append(ship);
+    }
   };
 
   if (state.category === 'storage') {
@@ -1876,50 +2190,8 @@ function buildRowElement(item) {
         }
       },
     });
-    addCell({ text: fmtMoney(item.price_per_gb, item.currency, 3), label: '$/GB', numeric: true, rawValue: item.price_per_gb });
-    addCell({
-      label: '$',
-      numeric: true,
-      rawValue: item.total_price,
-      build: (td) => {
-        td.textContent = fmtMoney(item.total_price, item.currency, 2);
-        if (item.prev_price && item.prev_price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
-          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
-          td.append(drop);
-        } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
-          drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
-          td.append(drop);
-        }
-        if (buildPlan) {
-          const b = document.createElement('span');
-          b.className = 'build-callout';
-          const strong = document.createElement('strong');
-          strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
-          b.append(document.createTextNode(`${buildPlan.drives}× `), strong, document.createTextNode(` · ${buildPlan.usableTb}TB`));
-          td.append(b);
-        }
-        if (item.shipping > 0) {
-          const ship = document.createElement('span');
-          ship.className = 'ship-note';
-          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
-          td.append(ship);
-        }
-      },
-    });
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({ text: fmtStorageCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
-    addCell({ text: item.warranty || '—', label: 'Warranty', rawValue: item.warranty || '' });
-    addCell({ text: item.form_factor || '—', label: 'Form Factor', rawValue: item.form_factor || '' });
-    addCell({
-      text: item.interface ? `${item.technology} · ${item.interface}` : item.technology || '—',
-      label: 'Tech',
-      rawValue: item.technology || '',
-    });
   } else if (state.category === 'ram') {
     addCell({
       label: '$/GB',
@@ -1937,56 +2209,8 @@ function buildRowElement(item) {
         }
       },
     });
-    addCell({
-      label: '$',
-      numeric: true,
-      rawValue: item.total_price,
-      build: (td) => {
-        td.textContent = fmtMoney(item.total_price, item.currency, 2);
-        if (item.prev_price && item.prev_price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
-          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
-          td.append(drop);
-        } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
-          drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
-          td.append(drop);
-        }
-        if (buildPlan) {
-          const b = document.createElement('span');
-          b.className = 'build-callout';
-          const strong = document.createElement('strong');
-          strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
-          b.append(document.createTextNode(`${buildPlan.kits}× `), strong, document.createTextNode(` · ${buildPlan.totalSticks}D`));
-          b.title = `${buildPlan.kits} kits (${buildPlan.totalSticks} DIMMs) = ${fmtMoney(buildPlan.totalCost, item.currency, 2)}`;
-          td.append(b);
-        }
-        if (item.shipping > 0) {
-          const ship = document.createElement('span');
-          ship.className = 'ship-note';
-          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
-          td.append(ship);
-        }
-      },
-    });
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({ text: fmtRamCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
-    addCell({ text: item.kit_label || '—', label: 'Kit', rawValue: item.kit_label || '' });
-    addCell({ text: (item.ram_type || '').toUpperCase() || '—', label: 'Gen', rawValue: item.ram_type || '' });
-    addCell({
-      text: item.speed_mts ? `${item.speed_mts}${item.cas_latency ? ` CL${item.cas_latency}` : ''}` : '—',
-      label: 'Speed',
-      numeric: true,
-      rawValue: item.speed_mts ?? '',
-    });
-    addCell({
-      text: `${RAM_FF_LABELS[item.ram_form_factor] || item.ram_form_factor}${item.ecc ? ' · ECC' : ''}`,
-      label: 'Form / ECC',
-      rawValue: item.ram_form_factor || '',
-    });
   } else if (state.category === 'cpu') {
     const primaryVal = getCpuMetricValue(item, state.cpuMetric);
     const primaryLabel = state.cpuMetric === 'gb6_multi' ? '$/GB' : state.cpuMetric === 'gb6_single' ? '$/GB 1T' : '$/PM';
@@ -2015,66 +2239,7 @@ function buildRowElement(item) {
       numeric: true,
       rawValue: secondaryVal ?? '',
     });
-    addCell({
-      label: '$',
-      numeric: true,
-      rawValue: item.total_price,
-      build: (td) => {
-        td.textContent = fmtMoney(item.total_price, item.currency, 2);
-        if (item.prev_price && item.prev_price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
-          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
-          td.append(drop);
-        } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
-          drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
-          td.append(drop);
-        }
-        if (item.shipping > 0) {
-          const ship = document.createElement('span');
-          ship.className = 'ship-note';
-          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
-          td.append(ship);
-        }
-      },
-    });
-    addCell({
-      label: 'PassMark',
-      numeric: true,
-      rawValue: item.passmark_score ?? '',
-      build: (td) => {
-        td.textContent = item.passmark_score ? item.passmark_score.toLocaleString() : '—';
-        if (item.passmark_single) {
-          td.title = `cpubenchmark.net: ${item.passmark_score.toLocaleString()} multi · ${item.passmark_single.toLocaleString()} single`;
-        }
-      },
-    });
-    addCell({
-      label: 'GB',
-      numeric: true,
-      rawValue: item.gb6_multi ?? '',
-      build: (td) => {
-        td.textContent = item.gb6_multi ? item.gb6_multi.toLocaleString() : '—';
-        if (item.gb6_single) {
-          td.title = `Geekbench 6: ${item.gb6_multi.toLocaleString()} multi · ${item.gb6_single.toLocaleString()} single`;
-          const s = document.createElement('span');
-          s.className = 'ship-note';
-          s.textContent = `1T ${item.gb6_single.toLocaleString()}`;
-          td.append(s);
-        }
-      },
-    });
-    addCell({
-      text: item.cpu_cores ? (item.cpu_threads ? `${item.cpu_cores}C/${item.cpu_threads}T` : `${item.cpu_cores}C`) : '—',
-      label: 'Cores',
-      numeric: true,
-      rawValue: item.cpu_cores ?? '',
-    });
-    addCell({ text: item.cpu_socket || '—', label: 'Socket', rawValue: item.cpu_socket || '' });
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
   } else {
     const primaryVal = getGpuMetricValue(item, state.gpuMetric);
     const primaryLabel = state.gpuMetric === 'gb6_vulkan'
@@ -2109,72 +2274,7 @@ function buildRowElement(item) {
       numeric: true,
       rawValue: secondaryVal ?? '',
     });
-    addCell({
-      label: '$',
-      numeric: true,
-      rawValue: item.total_price,
-      build: (td) => {
-        td.textContent = fmtMoney(item.total_price, item.currency, 2);
-        if (item.prev_price && item.prev_price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
-          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
-          td.append(drop);
-        } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
-          const drop = document.createElement('span');
-          drop.className = 'price-drop-tag';
-          drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
-          drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
-          td.append(drop);
-        }
-        if (item.shipping > 0) {
-          const ship = document.createElement('span');
-          ship.className = 'ship-note';
-          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
-          td.append(ship);
-        }
-      },
-    });
-    addCell({
-      label: 'G3D',
-      numeric: true,
-      rawValue: item.g3d_score ?? '',
-      build: (td) => {
-        td.textContent = item.g3d_score ? item.g3d_score.toLocaleString() : '—';
-        if (item.g3d_score) {
-          td.title = `videocardbenchmark.net PassMark G3D Mark: ${item.g3d_score.toLocaleString()}`;
-        }
-      },
-    });
-    addCell({
-      label: 'GB',
-      numeric: true,
-      rawValue: item.gb6_vulkan ?? item.gb6_opencl ?? '',
-      build: (td) => {
-        const score = state.gpuMetric === 'gb6_opencl' ? item.gb6_opencl : (item.gb6_vulkan || item.gb6_opencl);
-        td.textContent = score ? score.toLocaleString() : '—';
-        if (item.gb6_vulkan || item.gb6_opencl) {
-          td.title = `Geekbench 6: ${item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} Vulkan` : ''}${item.gb6_vulkan && item.gb6_opencl ? ' · ' : ''}${item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} OpenCL` : ''}`;
-        }
-      },
-    });
-    addCell({
-      text: item.vram_gb ? `${item.vram_gb} GB` : '—',
-      label: 'VRAM',
-      numeric: true,
-      rawValue: item.vram_gb ?? '',
-      build: (td) => {
-        td.textContent = item.vram_gb ? `${item.vram_gb} GB` : '—';
-        if (item.vram_type) {
-          const s = document.createElement('span');
-          s.className = 'ship-note';
-          s.textContent = item.vram_type;
-          td.append(s);
-        }
-      },
-    });
-    addCell({ text: GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || '—', label: 'Class', rawValue: item.gpu_tier || '' });
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
   }
 
   addCell({
@@ -2196,12 +2296,6 @@ function buildRowElement(item) {
       span.className = 'retailer-badge';
       span.textContent = item.retailer_name;
       td.append(span);
-      if (item.seller) {
-        const s = document.createElement('span');
-        s.className = 'ship-note';
-        s.textContent = item.seller_rating ? `${item.seller} (${item.seller_rating}%)` : item.seller;
-        td.append(s);
-      }
     },
   });
 
@@ -2216,65 +2310,39 @@ function buildRowElement(item) {
       a.href = safeUrl(primaryLink.url);
       a.target = '_blank';
       a.rel = primaryLink.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+      a.addEventListener('click', (e) => e.stopPropagation());
       const txt = document.createElement('span');
       txt.textContent = item.title;
-      a.append(txt, makeExtIcon(13));
+      a.append(txt, makeExtIcon(12));
       td.append(a);
 
-      const extras = [];
-      if (item.recording_tech) extras.push(item.recording_tech);
-      if (item.rpm) extras.push(`${item.rpm} RPM`);
-      if (item.cpu_base_ghz) extras.push(`${item.cpu_base_ghz} GHz`);
-      if (item.cpu_tdp) extras.push(`${item.cpu_tdp}W`);
-      if (item.price_per_core) extras.push(`${fmtMoney(item.price_per_core, item.currency, 2)}/core`);
-      if (item.gpu_tdp) extras.push(`${item.gpu_tdp}W`);
-      if (state.category === 'gpu' && item.interface && item.interface !== 'PCIe') extras.push(item.interface);
-      if (item.buying_option === 'auction') extras.push('Auction');
-      if (item.buying_option === 'best_offer') extras.push('Best Offer');
-
-      const checkLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'row' });
-      if (extras.length > 0 || checkLinks.length > 0) {
-        const meta = document.createElement('div');
-        meta.className = 'sub-meta';
-        if (extras.length > 0) {
-          const specSpan = document.createElement('span');
-          specSpan.textContent = extras.join(' · ');
-          meta.append(specSpan);
-        }
-        if (checkLinks.length > 0) {
-          const checkWrap = document.createElement('span');
-          checkWrap.className = 'row-check-links';
-          checkLinks.forEach((lnk, idx) => {
-            if (idx > 0) {
-              const dot = document.createElement('span');
-              dot.setAttribute('aria-hidden', 'true');
-              dot.textContent = '·';
-              checkWrap.append(dot);
-            }
-            const ca = document.createElement('a');
-            ca.className = 'row-check-link';
-            ca.href = safeUrl(lnk.url);
-            ca.target = '_blank';
-            ca.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-            ca.setAttribute('aria-label', lnk.ariaLabel);
-            ca.textContent = lnk.label;
-            checkWrap.append(ca);
-          });
-          meta.append(checkWrap);
-        }
-        td.append(meta);
-      }
+      const markers = document.createElement('span');
+      markers.className = 'row-markers';
+      renderRowMarkers(markers, item.id);
+      td.append(markers);
     },
+  });
+
+  tr.addEventListener('click', (e) => {
+    if (e.target.closest('a, button, input, select, label')) return;
+    const sel = window.getSelection?.();
+    if (sel && sel.type === 'Range' && sel.toString().trim().length > 0) return;
+    toggleRowExpand(item, tr);
   });
 
   return tr;
 }
 
-function reorderRowsInPlace(container, orderedRows) {
+function reorderRowsInPlace(container, orderedRows, detailMap = null) {
   const canMoveBefore = typeof container.moveBefore === 'function';
+  const appendNode = (node) => {
+    if (canMoveBefore) container.moveBefore(node, null);
+    else container.appendChild(node);
+  };
   for (const row of orderedRows) {
-    if (canMoveBefore) container.moveBefore(row, null);
-    else container.appendChild(row);
+    appendNode(row);
+    const detail = detailMap?.get(row.dataset.id);
+    if (detail) appendNode(detail);
   }
 }
 
@@ -2306,7 +2374,11 @@ function handleSortButton(button) {
   const filtered = getFilteredItems();
   if (filtered.length <= INITIAL_ROW_LIMIT || state.showAll) {
     const colIndex = th.cellIndex;
-    const rows = [...els.tableBody.rows];
+    const detailMap = new Map();
+    for (const dRow of els.tableBody.querySelectorAll(':scope > tr.detail-row')) {
+      detailMap.set(dRow.dataset.detailFor, dRow);
+    }
+    const rows = [...els.tableBody.querySelectorAll(':scope > tr.item-row')];
     const decorated = rows.map((row) => ({
       row,
       val: row.cells[colIndex]?.dataset.value ?? row.cells[colIndex]?.textContent.trim() ?? '',
@@ -2325,7 +2397,7 @@ function handleSortButton(button) {
       }
       return factor * collator.compare(a.val, b.val);
     });
-    reorderRowsInPlace(els.tableBody, decorated.map((d) => d.row));
+    reorderRowsInPlace(els.tableBody, decorated.map((d) => d.row), detailMap);
   } else {
     renderTableBody(filtered);
   }
@@ -2360,6 +2432,9 @@ function renderTableBody(filtered) {
     const frag = document.createDocumentFragment();
     for (const item of visible) {
       frag.append(buildRowElement(item));
+      if (state.expandedIds.has(item.id)) {
+        frag.append(buildDetailRowElement(item));
+      }
     }
     els.tableBody.replaceChildren(frag);
   }
@@ -2510,7 +2585,7 @@ function getDefaultXyYMode() {
 }
 
 function jumpToTableRow(id) {
-  const findRow = () => els.tableBody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+  const findRow = () => els.tableBody.querySelector(`tr.item-row[data-id="${CSS.escape(id)}"]`);
   let row = findRow();
   if (!row && !state.showAll) {
     state.showAll = true;
@@ -2518,6 +2593,10 @@ function jumpToTableRow(id) {
     row = findRow();
   }
   if (!row) return;
+  if (!state.expandedIds.has(id)) {
+    const item = getCurrentItems().find((x) => x.id === id);
+    if (item) toggleRowExpand(item, row);
+  }
   row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   row.classList.remove('is-jump-highlight');
   void row.offsetWidth;
@@ -2621,18 +2700,6 @@ function renderXySelectedCard(point) {
   });
   actions.append(saveBtn);
 
-  const checks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'xy' });
-  for (const lnk of checks) {
-    const a = document.createElement('a');
-    a.className = 'compare-check-link';
-    a.href = safeUrl(lnk.url);
-    a.target = '_blank';
-    a.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-    a.setAttribute('aria-label', lnk.ariaLabel);
-    a.append(document.createTextNode(lnk.label), makeExtIcon(11));
-    actions.append(a);
-  }
-
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'link-btn';
@@ -2735,7 +2802,6 @@ function applyAndRender() {
   const filtered = getFilteredItems();
   renderXyScatter(filtered);
   renderTableBody(filtered);
-  updateExternalSearchLinks();
   writeStateToUrl();
 }
 
@@ -2762,6 +2828,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.minCap = '';
   state.maxCap = '';
   state.pinned.clear();
+  state.expandedIds.clear();
   updateCompareDock();
   state.showAll = false;
   state.sortKey = nextCat === 'ram'
@@ -2930,10 +2997,7 @@ function updateCompareDock() {
 function clearPins() {
   state.pinned.clear();
   updateCompareDock();
-  for (const btn of els.tableBody.querySelectorAll('.pin-btn[aria-pressed="true"]')) {
-    btn.setAttribute('aria-pressed', 'false');
-    btn.textContent = '+';
-  }
+  renderTableBody(getFilteredItems());
 }
 
 function openCompareDialog() {
@@ -3035,27 +3099,6 @@ function openCompareDialog() {
 
     const compareCheckLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'compare' });
     const amazonCheck = compareCheckLinks.find((l) => l.id === 'amazon') || null;
-    const otherChecks = compareCheckLinks.filter((l) => l.id !== 'amazon');
-
-    let compareChecksEl = null;
-    if (otherChecks.length > 0) {
-      compareChecksEl = document.createElement('div');
-      compareChecksEl.className = 'compare-check-row';
-      const lbl = document.createElement('span');
-      lbl.className = 'compare-check-label';
-      lbl.textContent = 'Also check:';
-      compareChecksEl.append(lbl);
-      for (const lnk of otherChecks) {
-        const ca = document.createElement('a');
-        ca.className = 'compare-check-link';
-        ca.href = safeUrl(lnk.url);
-        ca.target = '_blank';
-        ca.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-        ca.setAttribute('aria-label', lnk.ariaLabel);
-        ca.append(document.createTextNode(lnk.label), makeExtIcon(11));
-        compareChecksEl.append(ca);
-      }
-    }
 
     const actions = document.createElement('div');
     actions.className = 'compare-card-actions';
@@ -3096,8 +3139,7 @@ function openCompareDialog() {
 
     actions.append(removeBtn, ctaGroup);
 
-    if (compareChecksEl) card.append(metric, title, dl, compareChecksEl, actions);
-    else card.append(metric, title, dl, actions);
+    card.append(metric, title, dl, actions);
     return card;
   });
 

@@ -80,6 +80,7 @@ export function normalizeEbayItem(item, { category, locale = 'us', currency = 'U
     seller: item.seller?.username || '',
     sellerRating: item.seller?.feedbackPercentage != null ? Number(item.seller.feedbackPercentage) : null,
     url,
+    imageUrl: item.image?.imageUrl || item.thumbnailImages?.[0]?.imageUrl || '',
   };
 
   return category === 'ram'

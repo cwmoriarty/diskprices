@@ -99,6 +99,7 @@ export function createShopifyAdapter(config) {
               shipping: 0,
               inStock: variant.available !== false,
               url: `https://${config.host}/products/${product.handle}${variant.id ? `?variant=${variant.id}` : ''}`,
+              imageUrl: variant.featured_image?.src || product.images?.[0]?.src || '',
               defaultCondition: col.defaultCondition || config.defaultCondition || 'new',
               defaultWarranty: col.defaultWarranty || config.defaultWarranty || '',
               diskTypeHint: col.diskTypeHint || '',

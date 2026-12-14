@@ -76,6 +76,7 @@ export function parseRakutenXml(xmlText) {
       productname: extractTag(block, 'productname'),
       upccode: extractTag(block, 'upccode'),
       linkurl: extractTag(block, 'linkurl'),
+      imageurl: extractTag(block, 'imageurl'),
       price: priceInfo.amount,
       saleprice: saleInfo.amount,
       currency: saleInfo.currency || priceInfo.currency || 'USD',
@@ -132,6 +133,7 @@ export function normalizeRakutenItem(
     defaultCondition: 'new',
     inStock: true,
     url: decorated.url,
+    imageUrl: item.imageurl || '',
   };
 
   return category === 'ram'

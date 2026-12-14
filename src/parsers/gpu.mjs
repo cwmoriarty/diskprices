@@ -1,4 +1,4 @@
-import { cleanTitle, normalizeCondition, parseWarranty, roundPrice, stripHtml } from './common.mjs';
+import { cleanTitle, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
 import { lookupGpuBenchmark } from '../data/gpu-benchmarks.mjs';
 
 const EXCLUDE_GPU_RE =
@@ -227,6 +227,7 @@ export function parseGpuListing(raw) {
     seller: cleanTitle(raw.seller || ''),
     seller_rating: raw.sellerRating != null ? Number(raw.sellerRating) : null,
     url: raw.url,
+    image_url: sanitizeImageUrl(raw.imageUrl),
     // Storage/RAM/CPU fields left empty
     disk_type: '',
     form_factor: gpuTier === 'datacenter' ? 'Datacenter' : gpuTier === 'workstation' ? 'Workstation' : 'Desktop',

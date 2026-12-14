@@ -1,4 +1,4 @@
-import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, stripHtml } from './common.mjs';
+import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
 import { lookupCpuBenchmark } from '../data/cpu-benchmarks.mjs';
 
 const REJECT_CPU_RE = new RegExp([
@@ -228,6 +228,7 @@ export function parseCpuListing(raw) {
     currency: raw.currency || 'USD',
     title,
     url: raw.url,
+    image_url: sanitizeImageUrl(raw.imageUrl),
     brand,
     sku: cleanTitle(raw.sku || ''),
     price: roundPrice(price, 2),

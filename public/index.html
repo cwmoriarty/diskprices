@@ -96,215 +96,253 @@
       </div>
 
       <form class="filters-form" id="filters-form" autocomplete="off">
-        <div class="filter-section">
-          <div class="filter-head">
+        <div class="filters-card-head">
+          <span class="filters-card-title">Filters</span>
+          <button type="button" class="link-btn" id="reset-filters-btn">Reset all</button>
+        </div>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
             <span class="nav-group-label" id="cap-filter-label">Capacity (<span id="cap-unit-label">TB</span>)</span>
-            <button type="button" class="link-btn" id="clear-cap-btn">Any</button>
+          </summary>
+          <div class="filter-body">
+            <div class="range-row">
+              <input type="number" id="min-cap" min="0" step="any" placeholder="Min" aria-label="Minimum capacity">
+              <span class="range-sep">–</span>
+              <input type="number" id="max-cap" min="0" step="any" placeholder="Max" aria-label="Maximum capacity">
+            </div>
+            <div class="preset-row" id="cap-presets"></div>
+            <div class="filter-inline-action">
+              <button type="button" class="link-btn" id="clear-cap-btn">Clear range</button>
+            </div>
           </div>
-          <div class="range-row">
-            <input type="number" id="min-cap" min="0" step="any" placeholder="Min" aria-label="Minimum capacity">
-            <span class="range-sep">–</span>
-            <input type="number" id="max-cap" min="0" step="any" placeholder="Max" aria-label="Maximum capacity">
-          </div>
-          <div class="preset-row" id="cap-presets"></div>
-        </div>
+        </details>
 
-        <div class="filter-section">
-          <div class="filter-head">
+        <details class="filter-section" open>
+          <summary class="filter-head">
             <span class="nav-group-label">$</span>
-            <button type="button" class="link-btn" id="clear-price-btn">Any</button>
+          </summary>
+          <div class="filter-body">
+            <div class="range-row">
+              <input type="number" id="min-price" min="0" step="any" placeholder="Min $" aria-label="Minimum price">
+              <span class="range-sep">–</span>
+              <input type="number" id="max-price" min="0" step="any" placeholder="Max $" aria-label="Maximum price">
+            </div>
+            <div class="filter-inline-action">
+              <button type="button" class="link-btn" id="clear-price-btn">Clear $</button>
+            </div>
           </div>
-          <div class="range-row">
-            <input type="number" id="min-price" min="0" step="any" placeholder="Min" aria-label="Minimum price">
-            <span class="range-sep">–</span>
-            <input type="number" id="max-price" min="0" step="any" placeholder="Max" aria-label="Maximum price">
-          </div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="storage">
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="storage" open>
+          <summary class="filter-head">
             <span class="nav-group-label">Drive type</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="none">None</button>
-            </span>
+            </div>
+            <div id="disk-type-groups"></div>
           </div>
-          <div id="disk-type-groups"></div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="ram" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="ram" open hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Generation</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="none">None</button>
-            </span>
+            </div>
+            <div class="check-list" id="ram-type-list"></div>
           </div>
-          <div class="check-list" id="ram-type-list"></div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="ram" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="ram" open hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Form factor</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="none">None</button>
-            </span>
+            </div>
+            <div class="check-list" id="ram-ff-list"></div>
           </div>
-          <div class="check-list" id="ram-ff-list"></div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="cpu" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="cpu" open hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Socket</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="none">None</button>
-            </span>
+            </div>
+            <div id="cpu-socket-groups"></div>
           </div>
-          <div id="cpu-socket-groups"></div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="gpu" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="gpu" open hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">GPU class</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="none">None</button>
-            </span>
+            </div>
+            <div class="check-list" id="gpu-tier-list"></div>
           </div>
-          <div class="check-list" id="gpu-tier-list"></div>
-        </div>
+        </details>
 
-        <div class="filter-section">
-          <div class="filter-head">
+        <details class="filter-section" open>
+          <summary class="filter-head">
             <span class="nav-group-label">Condition</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="condition" data-mode="all">All</button>
-              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="new">New</button>
-            </span>
+              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="new">New only</button>
+            </div>
+            <div class="check-list" id="condition-list"></div>
           </div>
-          <div class="check-list" id="condition-list"></div>
-        </div>
+        </details>
 
-        <div class="filter-section">
-          <div class="filter-head">
+        <details class="filter-section">
+          <summary class="filter-head">
             <span class="nav-group-label">Retailers</span>
-            <span class="mini-actions">
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
               <button type="button" class="link-btn" data-toggle-group="retailer" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="retailer" data-mode="none">None</button>
-            </span>
+            </div>
+            <div class="check-list" id="retailer-list"></div>
           </div>
-          <div class="check-list" id="retailer-list"></div>
-        </div>
+        </details>
 
-        <div class="filter-section">
-          <div class="filter-head">
+        <details class="filter-section">
+          <summary class="filter-head">
             <span class="nav-group-label">Brand</span>
-            <span class="mini-actions" id="brand-mini-actions" hidden>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row" id="brand-mini-actions" hidden>
               <button type="button" class="link-btn" data-toggle-group="brand" data-mode="all">All</button>
               <button type="button" class="link-btn" data-toggle-group="brand" data-mode="none">None</button>
-            </span>
+            </div>
+            <div class="select-stack" id="brand-select-wrap">
+              <select id="brand-select" aria-label="Filter by brand">
+                <option value="all">All brands</option>
+              </select>
+            </div>
+            <div class="check-list" id="brand-check-list" hidden></div>
           </div>
-          <div class="select-stack" id="brand-select-wrap">
-            <select id="brand-select" aria-label="Filter by brand">
-              <option value="all">All brands</option>
-            </select>
-          </div>
-          <div class="check-list" id="brand-check-list" hidden></div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="storage">
-          <div class="filter-head">
-            <label class="nav-group-label" for="interface-select">Interface</label>
+        <details class="filter-section" data-cat-filter="storage">
+          <summary class="filter-head">
+            <span class="nav-group-label">Interface &amp; CMR</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="interface-select" aria-label="Filter by interface">
+                <option value="all">Interface: Any</option>
+              </select>
+              <label class="filter-check-row" for="cmr-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="cmr-only">
+                  <span class="check-row-label">CMR only</span>
+                </span>
+                <span class="check-row-count tabular" id="cmr-count">0</span>
+              </label>
+            </div>
           </div>
-          <div class="select-stack">
-            <select id="interface-select" aria-label="Filter by interface">
-              <option value="all">Interface: Any</option>
-            </select>
-            <label class="filter-check-row" for="cmr-only">
-              <span class="check-row-left">
-                <input type="checkbox" class="chk" id="cmr-only">
-                <span class="check-row-label">CMR only</span>
-              </span>
-              <span class="check-row-count tabular" id="cmr-count">0</span>
-            </label>
-          </div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="ram" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="ram" hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">ECC &amp; speed</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="ecc-select" aria-label="ECC filter">
+                <option value="all">ECC: Any</option>
+                <option value="no">Non-ECC</option>
+                <option value="yes">ECC</option>
+              </select>
+              <select id="min-speed-select" aria-label="Minimum memory speed">
+                <option value="0">Speed: Any</option>
+                <option value="2400">2400+ MT/s</option>
+                <option value="3200">3200+ MT/s</option>
+                <option value="4800">4800+ MT/s</option>
+                <option value="5600">5600+ MT/s</option>
+                <option value="6000">6000+ MT/s</option>
+                <option value="6400">6400+ MT/s</option>
+              </select>
+              <select id="kit-select" aria-label="Kit module count">
+                <option value="all">Kit: Any</option>
+                <option value="1">1× module</option>
+                <option value="2">2× kit</option>
+                <option value="4">4× kit</option>
+                <option value="8+">8×+ kit</option>
+              </select>
+            </div>
           </div>
-          <div class="select-stack">
-            <select id="ecc-select" aria-label="ECC filter">
-              <option value="all">ECC: Any</option>
-              <option value="no">Non-ECC</option>
-              <option value="yes">ECC</option>
-            </select>
-            <select id="min-speed-select" aria-label="Minimum memory speed">
-              <option value="0">Speed: Any</option>
-              <option value="2400">2400+ MT/s</option>
-              <option value="3200">3200+ MT/s</option>
-              <option value="4800">4800+ MT/s</option>
-              <option value="5600">5600+ MT/s</option>
-              <option value="6000">6000+ MT/s</option>
-              <option value="6400">6400+ MT/s</option>
-            </select>
-            <select id="kit-select" aria-label="Kit module count">
-              <option value="all">Kit: Any</option>
-              <option value="1">1× module</option>
-              <option value="2">2× kit</option>
-              <option value="4">4× kit</option>
-              <option value="8+">8×+ kit</option>
-            </select>
-          </div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="cpu" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="cpu" hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Benchmarks</span>
+          </summary>
+          <div class="filter-body">
+            <div class="check-list">
+              <label class="filter-check-row" for="cpu-bench-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="cpu-bench-only">
+                  <span class="check-row-label">Benchmarked only</span>
+                </span>
+                <span class="check-row-count tabular" id="cpu-bench-count">0</span>
+              </label>
+            </div>
           </div>
-          <div class="check-list">
-            <label class="filter-check-row" for="cpu-bench-only">
-              <span class="check-row-left">
-                <input type="checkbox" class="chk" id="cpu-bench-only">
-                <span class="check-row-label">Benchmarked only</span>
-              </span>
-              <span class="check-row-count tabular" id="cpu-bench-count">0</span>
-            </label>
-          </div>
-        </div>
+        </details>
 
-        <div class="filter-section" data-cat-filter="gpu" hidden>
-          <div class="filter-head">
+        <details class="filter-section" data-cat-filter="gpu" hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Benchmarks</span>
+          </summary>
+          <div class="filter-body">
+            <div class="check-list">
+              <label class="filter-check-row" for="gpu-bench-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-bench-only">
+                  <span class="check-row-label">Benchmarked only</span>
+                </span>
+                <span class="check-row-count tabular" id="gpu-bench-count">0</span>
+              </label>
+            </div>
           </div>
-          <div class="check-list">
-            <label class="filter-check-row" for="gpu-bench-only">
-              <span class="check-row-left">
-                <input type="checkbox" class="chk" id="gpu-bench-only">
-                <span class="check-row-label">Benchmarked only</span>
-              </span>
-              <span class="check-row-count tabular" id="gpu-bench-count">0</span>
-            </label>
-          </div>
-        </div>
+        </details>
 
-        <div class="filter-section" id="buying-option-group" hidden>
-          <div class="filter-head">
+        <details class="filter-section" id="buying-option-group" hidden>
+          <summary class="filter-head">
             <span class="nav-group-label">Listing format</span>
+          </summary>
+          <div class="filter-body">
+            <div class="check-list" id="buying-option-list"></div>
           </div>
-          <div class="check-list" id="buying-option-list"></div>
-        </div>
+        </details>
       </form>
 
       <div class="sidebar-footer">
         <div class="sidebar-tools">
-          <button type="button" class="btn btn-secondary btn-xs" id="reset-filters-btn">Reset</button>
           <button type="button" class="btn btn-secondary btn-xs" id="sources-btn">Sources</button>
           <button type="button" class="btn btn-secondary btn-xs" id="legal-btn">Disclosures</button>
-          <select id="locale-select" class="sidebar-select" aria-label="Region">
+          <select id="locale-select" class="sidebar-select sidebar-select-full" aria-label="Region">
             <option value="all">All regions</option>
             <option value="us">US ($)</option>
             <option value="uk">UK (£)</option>
@@ -396,48 +434,11 @@
           </search>
 
           <div class="toolbar-bottom">
-            <div class="toolbar-left-meta">
-              <span class="toolbar-meta tabular" id="best-deal-banner"></span>
-              <div class="toolbar-actions">
-                <button type="button" class="tool-btn" id="copy-link-btn" title="Copy filtered link">Copy link</button>
-                <button type="button" class="tool-btn" id="export-csv-btn" title="Download CSV">CSV</button>
-                <button type="button" class="tool-btn" id="feeds-btn" title="Subscribe to live deals RSS feeds">RSS</button>
-              </div>
-            </div>
-            <div class="tool-links" aria-label="Search external stores">
-              <span class="jump-label">Search:</span>
-              <a class="tool-link" id="jump-amazon" href="https://www.amazon.com/s?k=internal+hard+drive&amp;tag=diskprices0e6-20" target="_blank" rel="noopener noreferrer sponsored">
-                <span>Amazon</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-newegg" href="https://www.newegg.com" target="_blank" rel="noopener noreferrer">
-                <span>Newegg</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-bestbuy" href="https://www.bestbuy.com" target="_blank" rel="noopener noreferrer">
-                <span>Best Buy</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-bh" href="https://www.bhphotovideo.com" target="_blank" rel="noopener noreferrer">
-                <span>B&amp;H</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-adorama" href="https://www.adorama.com" target="_blank" rel="noopener noreferrer">
-                <span>Adorama</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-walmart" href="https://www.walmart.com" target="_blank" rel="noopener noreferrer">
-                <span>Walmart</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-microcenter" href="https://www.microcenter.com" target="_blank" rel="noopener noreferrer">
-                <span>Micro Center</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
-              <a class="tool-link" id="jump-ebay" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer">
-                <span>eBay</span>
-                <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-              </a>
+            <span class="toolbar-meta tabular" id="best-deal-banner"></span>
+            <div class="toolbar-actions">
+              <button type="button" class="tool-btn" id="copy-link-btn" title="Copy filtered link">Copy link</button>
+              <button type="button" class="tool-btn" id="export-csv-btn" title="Download CSV">CSV</button>
+              <button type="button" class="tool-btn" id="feeds-btn" title="Subscribe to live deals RSS feeds">RSS</button>
             </div>
           </div>
         </div>
@@ -569,7 +570,7 @@
               <caption id="table-caption" class="visually-hidden">Storage drives sorted by price per TB</caption>
               <thead id="table-head"></thead>
               <tbody id="table-body">
-                <tr><td colspan="10" class="empty-cell">Loading listings…</td></tr>
+                <tr><td colspan="7" class="empty-cell">Loading listings…</td></tr>
               </tbody>
             </table>
           </div>

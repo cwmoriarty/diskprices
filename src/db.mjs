@@ -26,6 +26,7 @@ const LISTINGS_DDL = `
     currency TEXT NOT NULL DEFAULT 'USD',
     title TEXT NOT NULL,
     url TEXT NOT NULL,
+    image_url TEXT NOT NULL DEFAULT '',
     brand TEXT NOT NULL DEFAULT '',
     sku TEXT NOT NULL DEFAULT '',
     price REAL NOT NULL,
@@ -160,6 +161,7 @@ export function initSchema(db) {
   const cols = new Set(db.prepare('PRAGMA table_info(listings)').all().map((c) => c.name));
   const migrations = [
     ['prev_price', 'REAL'],
+    ['image_url', "TEXT NOT NULL DEFAULT ''"],
     ['cpu_model', "TEXT NOT NULL DEFAULT ''"],
     ['cpu_socket', "TEXT NOT NULL DEFAULT ''"],
     ['cpu_cores', 'INTEGER'],
@@ -258,7 +260,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
   const insertStmt = db.prepare(`
     INSERT OR REPLACE INTO listings (
       id, category, retailer, retailer_name, locale, currency,
-      title, url, brand, sku,
+      title, url, image_url, brand, sku,
       price, shipping, total_price, prev_price, capacity_gb, price_per_gb, price_per_tb,
       condition, warranty, in_stock, buying_option, seller, seller_rating,
       disk_type, form_factor, technology, interface, rpm, recording_tech,
@@ -272,7 +274,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       updated_at
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
-      @title, @url, @brand, @sku,
+      @title, @url, @image_url, @brand, @sku,
       @price, @shipping, @total_price, @prev_price, @capacity_gb, @price_per_gb, @price_per_tb,
       @condition, @warranty, @in_stock, @buying_option, @seller, @seller_rating,
       @disk_type, @form_factor, @technology, @interface, @rpm, @recording_tech,
@@ -310,6 +312,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         currency: row.currency ?? 'USD',
         title: row.title,
         url: row.url,
+        image_url: row.image_url ?? '',
         brand: row.brand ?? '',
         sku: row.sku ?? '',
         price: row.price,

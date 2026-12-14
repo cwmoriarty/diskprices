@@ -39,6 +39,7 @@ export function normalizeBestBuyItem(item, { category, affiliateConfig } = {}) {
     defaultCondition: 'new',
     inStock: item.onlineAvailability !== false,
     url: decorated.url,
+    imageUrl: item.image || item.mediumImage || item.thumbnailImage || '',
   };
 
   return category === 'ram'
@@ -71,7 +72,7 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
       const seen = new Set();
       const listings = [];
       const warnings = [];
-      const show = 'sku,name,salePrice,regularPrice,onlineAvailability,url,affiliateUrl,manufacturer,modelNumber,condition,shippingCost';
+      const show = 'sku,name,salePrice,regularPrice,onlineAvailability,url,affiliateUrl,image,manufacturer,modelNumber,condition,shippingCost';
 
       for (const query of BESTBUY_QUERIES) {
         for (let page = 1; page <= 2; page++) {

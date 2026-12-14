@@ -1,4 +1,4 @@
-import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, stripHtml } from './common.mjs';
+import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
 
 const REJECT_TITLE_RE = new RegExp([
   '\\b(enclosure|caddy|sled|bracket|mounting\\s+kit|rail\\s+kit|bezel|backplane)\\b',
@@ -244,6 +244,7 @@ export function parseStorageListing(raw) {
     currency: raw.currency || 'USD',
     title,
     url: raw.url,
+    image_url: sanitizeImageUrl(raw.imageUrl),
     brand: detectBrand(title, raw.vendor),
     sku: cleanTitle(raw.sku || ''),
     price: roundPrice(price, 2),

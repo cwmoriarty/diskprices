@@ -65,6 +65,7 @@ export function normalizeAmazonItem(item, { category, locale = 'us', currency = 
     defaultCondition: 'new',
     inStock: offer?.availability?.type !== 'OUT_OF_STOCK',
     url,
+    imageUrl: item.images?.primary?.medium?.url || item.images?.primary?.large?.url || '',
   };
 
   return category === 'ram'
@@ -148,6 +149,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
               resources: [
                 'itemInfo.title',
                 'itemInfo.byLineInfo',
+                'images.primary.medium',
                 'offersV2.listings.price',
                 'offersV2.listings.condition',
                 'offersV2.listings.availability',

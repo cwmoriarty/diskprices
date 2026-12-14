@@ -111,3 +111,18 @@ export function roundPrice(n, digits = 2) {
   const factor = 10 ** digits;
   return Math.round(n * factor) / factor;
 }
+
+export function sanitizeImageUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    if (parsed.protocol === 'http:') parsed.protocol = 'https:';
+    if (parsed.hostname === 'cdn.shopify.com' && !parsed.searchParams.has('width')) {
+      parsed.searchParams.set('width', '400');
+    }
+    return parsed.href;
+  } catch {
+    return '';
+  }
+}

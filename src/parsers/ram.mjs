@@ -1,4 +1,4 @@
-import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, stripHtml } from './common.mjs';
+import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
 
 const RAM_SIGNAL_RE = /\b(ddr[2345]l?|rdimm|r-dimm|lrdimm|lr-dimm|udimm|u-dimm|so-?dimm|pc[2345]l?-\d{4,5}|memory\s+(?:kit|module|upgrade)|server\s+ram|desktop\s+memory|laptop\s+memory|workstation\s+memory)\b/i;
 
@@ -223,6 +223,7 @@ export function parseRamListing(raw) {
     currency: raw.currency || 'USD',
     title,
     url: raw.url,
+    image_url: sanitizeImageUrl(raw.imageUrl),
     brand: detectBrand(title, raw.vendor),
     sku: cleanTitle(raw.sku || ''),
     price: roundPrice(price, 2),

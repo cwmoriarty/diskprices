@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractStorageCapacityGb, parseStorageListing } from '../src/parsers/storage.mjs';
 import { extractRamCapacity, parseRamListing } from '../src/parsers/ram.mjs';
+import { parseCpuListing } from '../src/parsers/cpu.mjs';
+import { parseGpuListing } from '../src/parsers/gpu.mjs';
+import { sanitizeImageUrl } from '../src/parsers/common.mjs';
 import { normalizeEbayItem } from '../src/adapters/ebay.mjs';
 import { normalizeAmazonItem } from '../src/adapters/amazon.mjs';
 import { normalizeBestBuyItem } from '../src/adapters/bestbuy.mjs';
@@ -223,5 +226,68 @@ test('SQLite db stores and sorts listings by price_per_gb ascending', () => {
   replaceRetailerListings(db, 'r1', [a, bDropped]);
   const stable = queryListings(db, { category: 'storage' });
   assert.equal(stable[0].prev_price, 200);
+  db.close();
+});
+
+test('sanitizeImageUrl normalizes Shopify/HTTPS URLs, rejects unsafe schemes, and persists image_url across parsers & SQLite', () => {
+  assert.equal(
+    sanitizeImageUrl('https://cdn.shopify.com/s/files/1/001/products/drive.jpg?v=123'),
+    'https://cdn.shopify.com/s/files/1/001/products/drive.jpg?v=123&width=400'
+  );
+  assert.equal(
+    sanitizeImageUrl('https://cdn.shopify.com/s/files/1/001/products/drive.jpg?width=800'),
+    'https://cdn.shopify.com/s/files/1/001/products/drive.jpg?width=800'
+  );
+  assert.equal(sanitizeImageUrl('http://images.example.com/p.png'), 'https://images.example.com/p.png');
+  assert.equal(sanitizeImageUrl('javascript:alert(1)'), '');
+  assert.equal(sanitizeImageUrl('data:image/png;base64,AAA'), '');
+  assert.equal(sanitizeImageUrl(''), '');
+
+  const storage = parseStorageListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'img-s1',
+    title: 'Seagate Exos 20TB 3.5" SATA Hard Drive',
+    price: 260,
+    url: 'https://serverpartdeals.com/products/exos-20tb',
+    imageUrl: 'https://cdn.shopify.com/s/files/1/001/products/exos.jpg?v=1',
+  });
+  const ram = parseRamListing({
+    retailer: 'timetec',
+    retailerName: 'Timetec',
+    externalId: 'img-r1',
+    title: 'Timetec 32GB (2x16GB) DDR5 6000MT/s Desktop UDIMM',
+    price: 90,
+    url: 'https://timetecinc.com/products/32gb-ddr5',
+    imageUrl: 'https://cdn.shopify.com/s/files/1/002/products/ram.png',
+  });
+  const cpu = parseCpuListing({
+    retailer: 'aaawave',
+    retailerName: 'AAAWave',
+    externalId: 'img-c1',
+    title: 'AMD Ryzen 7 9800X3D 8-Core AM5 Desktop Processor',
+    price: 479,
+    url: 'https://aaawave.com/products/9800x3d',
+    imageUrl: 'http://cdn.example.com/cpu.jpg',
+  });
+  const gpu = parseGpuListing({
+    retailer: 'aaawave',
+    retailerName: 'AAAWave',
+    externalId: 'img-g1',
+    title: 'PNY GeForce RTX 5060 8GB GDDR7 Graphics Card',
+    price: 399,
+    url: 'https://aaawave.com/products/rtx5060',
+    imageUrl: 'https://cdn.shopify.com/s/files/1/003/products/gpu.jpg',
+  });
+
+  assert.equal(storage.image_url, 'https://cdn.shopify.com/s/files/1/001/products/exos.jpg?v=1&width=400');
+  assert.equal(ram.image_url, 'https://cdn.shopify.com/s/files/1/002/products/ram.png?width=400');
+  assert.equal(cpu.image_url, 'https://cdn.example.com/cpu.jpg');
+  assert.equal(gpu.image_url, 'https://cdn.shopify.com/s/files/1/003/products/gpu.jpg?width=400');
+
+  const db = openDb(':memory:');
+  replaceRetailerListings(db, 'serverpartdeals', [storage]);
+  const saved = queryListings(db, { category: 'storage' });
+  assert.equal(saved[0].image_url, storage.image_url);
   db.close();
 });
