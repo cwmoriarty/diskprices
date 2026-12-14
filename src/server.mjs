@@ -124,7 +124,8 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
       }
 
       if ((pathname === '/api/listings' || pathname === '/api/listings/storage' || pathname === '/api/listings/ram' || pathname === '/api/listings/cpu' || pathname === '/api/listings/gpu') && req.method === 'GET') {
-        const qCat = url.searchParams.get('category');
+        const rawQCat = (url.searchParams.get('c') || url.searchParams.get('category') || '').toLowerCase();
+        const qCat = rawQCat === 'cpus' ? 'cpu' : rawQCat === 'gpus' ? 'gpu' : rawQCat;
         const category = pathname === '/api/listings/ram' || qCat === 'ram'
           ? 'ram'
           : pathname === '/api/listings/cpu' || qCat === 'cpu'

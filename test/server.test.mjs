@@ -68,13 +68,13 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     assert.match(html, /<span>RAM<\/span>/);
     assert.match(html, /<span>CPUs<\/span>/);
 
-    const storageRes = await fetch(`${base}/api/listings?category=storage`);
+    const storageRes = await fetch(`${base}/api/listings?c=storage`);
     assert.equal(storageRes.status, 200);
     const storageJson = await storageRes.json();
     assert.equal(storageJson.count, 1);
     assert.equal(storageJson.items[0].price_per_tb, 13);
 
-    const ramRes = await fetch(`${base}/api/listings?category=ram`);
+    const ramRes = await fetch(`${base}/api/listings?c=ram`);
     assert.equal(ramRes.status, 200);
     const ramJson = await ramRes.json();
     assert.equal(ramJson.count, 1);

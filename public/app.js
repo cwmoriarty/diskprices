@@ -639,9 +639,10 @@ function readStateFromUrl() {
   const cleanPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
   const pathSpec = CLEAN_PATH_PRESETS[cleanPath] || null;
   const params = new URLSearchParams(window.location.search);
-  const rawCat = params.get('category');
-  const cat = rawCat === 'ram' || rawCat === 'cpu' || rawCat === 'gpu'
-    ? rawCat
+  const rawCat = (params.get('c') || params.get('category') || '').toLowerCase();
+  const normCat = rawCat === 'cpus' ? 'cpu' : rawCat === 'gpus' ? 'gpu' : rawCat;
+  const cat = normCat === 'storage' || normCat === 'ram' || normCat === 'cpu' || normCat === 'gpu'
+    ? normCat
     : pathSpec?.category || 'storage';
   state.category = cat;
   if (pathSpec?.apply) pathSpec.apply();

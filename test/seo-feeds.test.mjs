@@ -9,11 +9,14 @@ import {
 } from '../src/seo.mjs';
 import { buildJsonFeed, buildRssXml, selectTopDeals } from '../src/feeds.mjs';
 
-test('resolveSeoRoute maps clean paths and legacy ?category= params', () => {
+test('resolveSeoRoute maps clean paths, ?c= params, and legacy ?category= params', () => {
   assert.equal(resolveSeoRoute('/gpus')?.path, '/gpus');
   assert.equal(resolveSeoRoute('/nas-drives/')?.path, '/nas-drives');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('c=cpu'))?.path, '/cpus');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('c=gpu'))?.path, '/gpus');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('c=ram'))?.path, '/ram');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('c=storage'))?.path, '/storage');
   assert.equal(resolveSeoRoute('/', new URLSearchParams('category=cpu'))?.path, '/cpus');
-  assert.equal(resolveSeoRoute('/', new URLSearchParams('category=gpu'))?.path, '/gpus');
   assert.equal(resolveSeoRoute('/unknown-page'), null);
 });
 

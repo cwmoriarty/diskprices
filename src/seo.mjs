@@ -132,11 +132,12 @@ export function resolveSeoRoute(pathname, searchParams = new URLSearchParams()) 
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
   if (ROUTE_BY_PATH.has(cleanPath)) {
     const exact = ROUTE_BY_PATH.get(cleanPath);
-    if (cleanPath === '/' && searchParams.has('category')) {
-      const cat = searchParams.get('category');
-      if (cat === 'ram') return ROUTE_BY_PATH.get('/ram');
-      if (cat === 'cpu') return ROUTE_BY_PATH.get('/cpus');
-      if (cat === 'gpu') return ROUTE_BY_PATH.get('/gpus');
+    const rawCat = (searchParams.get('c') || searchParams.get('category') || '').toLowerCase();
+    if (cleanPath === '/' && rawCat) {
+      if (rawCat === 'storage') return ROUTE_BY_PATH.get('/storage');
+      if (rawCat === 'ram') return ROUTE_BY_PATH.get('/ram');
+      if (rawCat === 'cpu' || rawCat === 'cpus') return ROUTE_BY_PATH.get('/cpus');
+      if (rawCat === 'gpu' || rawCat === 'gpus') return ROUTE_BY_PATH.get('/gpus');
     }
     return exact;
   }
