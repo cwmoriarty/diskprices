@@ -2703,8 +2703,7 @@ function renderXyScatter(filtered) {
       btn.className = 'xy-legend-btn';
       btn.setAttribute('aria-pressed', String(!s.hidden));
       const dot = document.createElement('span');
-      dot.className = 'xy-legend-swatch';
-      dot.style.backgroundColor = `var(${s.cssVar})`;
+      dot.className = `xy-legend-swatch ${s.cls || 'xy-s-5'}`;
       const txt = document.createElement('span');
       txt.textContent = `${s.label} (${s.count})`;
       btn.append(dot, txt);

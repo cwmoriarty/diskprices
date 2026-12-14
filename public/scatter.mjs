@@ -5,18 +5,18 @@
 import { computeMedian } from './planner.mjs';
 
 export const SCATTER_SERIES_STYLES = {
-  nvidia: { label: 'NVIDIA', cssVar: '--xy-series-1' },
-  amd: { label: 'AMD', cssVar: '--xy-series-2' },
-  intel: { label: 'Intel', cssVar: '--xy-series-3' },
-  hdd: { label: 'HDD', cssVar: '--xy-series-1' },
-  ssd: { label: 'SSD / NVMe', cssVar: '--xy-series-3' },
-  external: { label: 'External', cssVar: '--xy-series-4' },
-  flash: { label: 'Flash / Media', cssVar: '--xy-series-5' },
-  ddr5: { label: 'DDR5', cssVar: '--xy-series-1' },
-  ddr4: { label: 'DDR4', cssVar: '--xy-series-3' },
-  ddr3: { label: 'DDR3', cssVar: '--xy-series-4' },
-  ddr2: { label: 'DDR2', cssVar: '--xy-series-5' },
-  other: { label: 'Other', cssVar: '--xy-series-5' },
+  nvidia: { label: 'NVIDIA', cssVar: '--xy-series-1', cls: 'xy-s-1' },
+  amd: { label: 'AMD', cssVar: '--xy-series-2', cls: 'xy-s-2' },
+  intel: { label: 'Intel', cssVar: '--xy-series-3', cls: 'xy-s-3' },
+  hdd: { label: 'HDD', cssVar: '--xy-series-1', cls: 'xy-s-1' },
+  ssd: { label: 'SSD / NVMe', cssVar: '--xy-series-3', cls: 'xy-s-3' },
+  external: { label: 'External', cssVar: '--xy-series-4', cls: 'xy-s-4' },
+  flash: { label: 'Flash / Media', cssVar: '--xy-series-5', cls: 'xy-s-5' },
+  ddr5: { label: 'DDR5', cssVar: '--xy-series-1', cls: 'xy-s-1' },
+  ddr4: { label: 'DDR4', cssVar: '--xy-series-3', cls: 'xy-s-3' },
+  ddr3: { label: 'DDR3', cssVar: '--xy-series-4', cls: 'xy-s-4' },
+  ddr2: { label: 'DDR2', cssVar: '--xy-series-5', cls: 'xy-s-5' },
+  other: { label: 'Other', cssVar: '--xy-series-5', cls: 'xy-s-5' },
 };
 
 export function getScatterYOptions(category) {
@@ -133,7 +133,8 @@ function shortLabelForItem(item, category) {
     ? `${Number((item.capacity_gb / 1000).toFixed(1))}TB`
     : `${Math.round(item.capacity_gb)}GB`;
   const kind = item.disk_type === 'm2_nvme' ? 'NVMe' : item.technology || '';
-  return [tb, kind, item.brand].filter(Boolean).join(' ').slice(0, 22);
+  const brandShort = String(item.brand || '').replace(/^Western Digital$/i, 'WD').replace(/^Silicon Power$/i, 'SP');
+  return [tb, kind, brandShort].filter(Boolean).join(' ').slice(0, 20).trim();
 }
 
 export function computeParetoFrontier(points) {
@@ -244,6 +245,7 @@ export function buildScatterModel(items, {
       count,
       label: SCATTER_SERIES_STYLES[id]?.label || id,
       cssVar: SCATTER_SERIES_STYLES[id]?.cssVar || '--xy-series-5',
+      cls: SCATTER_SERIES_STYLES[id]?.cls || 'xy-s-5',
       hidden: Boolean(hiddenSeries && hiddenSeries.has(id)),
     }));
 
@@ -512,10 +514,10 @@ export function renderScatterSvg({
     const isSelected = pt.id === selectedId;
     const isPinned = pinnedIds.has(pt.id);
     const isSaved = Boolean(savedMap[pt.id]);
-    const colorVar = SCATTER_SERIES_STYLES[pt.series]?.cssVar || '--xy-series-5';
+    const seriesCls = SCATTER_SERIES_STYLES[pt.series]?.cls || 'xy-s-5';
 
-    const r = isSelected ? 6.5 : isFrontier ? 5 : 4;
-    const classes = ['xy-dot'];
+    const r = isSelected ? 6.5 : isFrontier ? 5.2 : 4.2;
+    const classes = ['xy-dot', seriesCls];
     if (isFrontier) classes.push('is-frontier');
     if (isSelected) classes.push('is-selected');
     if (isPinned || isSaved) classes.push('is-marked');
@@ -529,7 +531,6 @@ export function renderScatterSvg({
       cy: cy.toFixed(1),
       r,
       class: classes.join(' '),
-      style: `fill: var(${colorVar})`,
       role: 'button',
       tabindex: isFrontier || isSelected || ordered.length <= 60 ? '0' : '-1',
       'aria-label': `${pt.item.gpu_model || pt.item.cpu_model || pt.item.title}, $${pt.x.toFixed(2)}, ${pt.valueText}`,
@@ -566,17 +567,17 @@ export function renderScatterSvg({
     for (const pt of candidates) {
       const cx = mapX(pt.x);
       const cy = mapY(pt.y);
-      const anchorRight = cx > pad.left + plotW * 0.72;
-      const lx = anchorRight ? cx - 9 : cx + 9;
-      const ly = Math.max(pad.top + 12, cy - 6);
-      const approxW = Math.min(130, pt.shortLabel.length * 6.2);
+      const anchorRight = cx > pad.left + plotW * 0.7;
+      const lx = anchorRight ? cx - 10 : cx + 10;
+      const ly = Math.max(pad.top + 14, cy - 8);
+      const approxW = Math.min(140, pt.shortLabel.length * 6.8 + 8);
       const box = {
         x1: anchorRight ? lx - approxW : lx,
         x2: anchorRight ? lx : lx + approxW,
-        y1: ly - 11,
-        y2: ly + 3,
+        y1: ly - 13,
+        y2: ly + 5,
       };
-      const overlaps = placedLabels.some((b) => !(box.x2 < b.x1 - 4 || box.x1 > b.x2 + 4 || box.y2 < b.y1 - 3 || box.y1 > b.y2 + 3));
+      const overlaps = placedLabels.some((b) => !(box.x2 < b.x1 - 8 || box.x1 > b.x2 + 8 || box.y2 < b.y1 - 6 || box.y1 > b.y2 + 6));
       if (overlaps) continue;
       placedLabels.push(box);
       labelsGroup.append(svgEl('text', {

@@ -2311,6 +2311,12 @@ dialog.modal::backdrop {
   flex-shrink: 0;
 }
 
+.xy-legend-swatch.xy-s-1 { background-color: var(--xy-series-1); }
+.xy-legend-swatch.xy-s-2 { background-color: var(--xy-series-2); }
+.xy-legend-swatch.xy-s-3 { background-color: var(--xy-series-3); }
+.xy-legend-swatch.xy-s-4 { background-color: var(--xy-series-4); }
+.xy-legend-swatch.xy-s-5 { background-color: var(--xy-series-5); }
+
 .xy-stage {
   position: relative;
   width: 100%;
@@ -2382,6 +2388,12 @@ dialog.modal::backdrop {
   transition: fill-opacity var(--dur-fast) var(--ease), r var(--dur-fast) var(--ease);
 }
 
+.xy-dot.xy-s-1 { fill: var(--xy-series-1); }
+.xy-dot.xy-s-2 { fill: var(--xy-series-2); }
+.xy-dot.xy-s-3 { fill: var(--xy-series-3); }
+.xy-dot.xy-s-4 { fill: var(--xy-series-4); }
+.xy-dot.xy-s-5 { fill: var(--xy-series-5); }
+
 .xy-dot.is-frontier {
   fill-opacity: 0.96;
   stroke: var(--text);
@@ -2410,9 +2422,14 @@ dialog.modal::backdrop {
 }
 
 .xy-point-label {
-  fill: var(--text-secondary);
+  fill: var(--text);
   font-family: var(--font-mono);
   font-size: 10px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--surface-dim);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 
@@ -2588,6 +2605,24 @@ dialog.modal::backdrop {
 
   .table-wrapper {
     max-block-size: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .category-tabs {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+  }
+
+  .category-tabs [role="tab"] {
+    padding: 8px 6px;
+    gap: 5px;
+    font-size: 0.8125rem;
+  }
+
+  .category-tabs [role="tab"] .meta-pill {
+    padding: 1px 5px;
+    font-size: 0.68rem;
   }
 }
 
