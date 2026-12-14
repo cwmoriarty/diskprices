@@ -27,11 +27,13 @@ export default {
       },
     });
 
+    const isHtml = url.pathname === "/" || url.pathname.endsWith(".html");
+
     try {
       const upstream = await fetch(upstreamReq, {
         cf: {
-          cacheEverything: true,
-          cacheTtlByStatus: { "200-299": 300, 404: 60, "500-599": 0 },
+          cacheEverything: !isHtml,
+          cacheTtlByStatus: isHtml ? { "200-299": 0 } : { "200-299": 300, 404: 60, "500-599": 0 },
         },
       });
 
