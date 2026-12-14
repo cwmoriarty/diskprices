@@ -1,0 +1,138 @@
+// Shared pure math for NAS/RAID array planning, RAM slot planning, and peer-median value scoring.
+// Imported by both public/app.js (browser) and test/planner.test.mjs (Node.js).
+
+export function computeMedian(values) {
+  const nums = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (nums.length === 0) return null;
+  const mid = Math.floor(nums.length / 2);
+  return nums.length % 2 === 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+}
+
+export function buildPeerMedians(items, category) {
+  const buckets = new Map();
+  for (const item of items) {
+    const key = category === 'ram'
+      ? `${item.ram_type}|${item.ram_form_factor}`
+      : item.disk_type;
+    if (!key) continue;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item.price_per_gb);
+  }
+  const medians = new Map();
+  for (const [key, vals] of buckets.entries()) {
+    if (vals.length >= 4) {
+      medians.set(key, computeMedian(vals));
+    }
+  }
+  return medians;
+}
+
+export function getPeerDiscountPct(item, category, medians) {
+  const key = category === 'ram'
+    ? `${item.ram_type}|${item.ram_form_factor}`
+    : item.disk_type;
+  const median = medians.get(key);
+  if (!median || median <= 0) return 0;
+  const pct = Math.round(((median - item.price_per_gb) / median) * 100);
+  return pct;
+}
+
+export function calcRaidBuild(item, { layout = 'raid5', targetUsableTb = 0, maxBays = 0 }) {
+  const target = Number(targetUsableTb);
+  if (!Number.isFinite(target) || target <= 0) return null;
+  const driveTb = item.capacity_gb / 1000;
+  if (!Number.isFinite(driveTb) || driveTb <= 0) return null;
+
+  let drives = 0;
+  let usableTb = 0;
+
+  if (layout === 'single') {
+    drives = Math.max(1, Math.ceil(target / driveTb));
+    usableTb = drives * driveTb;
+  } else if (layout === 'raid1') {
+    // 2-drive mirror: single drive capacity must meet target
+    if (driveTb < target) return null;
+    drives = 2;
+    usableTb = driveTb;
+  } else if (layout === 'raid5') {
+    const dataDrives = Math.max(2, Math.ceil(target / driveTb));
+    drives = dataDrives + 1;
+    usableTb = dataDrives * driveTb;
+  } else if (layout === 'raid6') {
+    const dataDrives = Math.max(2, Math.ceil(target / driveTb));
+    drives = dataDrives + 2;
+    usableTb = dataDrives * driveTb;
+  } else if (layout === 'raid10') {
+    const pairs = Math.max(2, Math.ceil(target / driveTb));
+    drives = pairs * 2;
+    usableTb = pairs * driveTb;
+  } else {
+    return null;
+  }
+
+  const baysCap = Number(maxBays);
+  if (Number.isFinite(baysCap) && baysCap > 0 && drives > baysCap) {
+    return null;
+  }
+
+  const totalCost = Math.round(drives * item.total_price * 100) / 100;
+  const usablePricePerTb = Math.round((totalCost / usableTb) * 100) / 100;
+  return {
+    drives,
+    usableTb: Math.round(usableTb * 100) / 100,
+    totalCost,
+    usablePricePerTb,
+  };
+}
+
+export function calcRamBuild(item, { targetRamGb = 0, maxSlots = 0 }) {
+  const target = Number(targetRamGb);
+  if (!Number.isFinite(target) || target <= 0) return null;
+  const kitGb = item.capacity_gb;
+  if (!Number.isFinite(kitGb) || kitGb <= 0) return null;
+
+  const sticksPerKit = item.modules && item.modules > 0 ? item.modules : 1;
+  const kits = Math.max(1, Math.ceil(target / kitGb));
+  const totalSticks = kits * sticksPerKit;
+  const slotsCap = Number(maxSlots);
+  if (Number.isFinite(slotsCap) && slotsCap > 0 && totalSticks > slotsCap) {
+    return null;
+  }
+
+  const totalGb = Math.round(kits * kitGb);
+  const totalCost = Math.round(kits * item.total_price * 100) / 100;
+  const effectivePricePerGb = Math.round((totalCost / totalGb) * 100) / 100;
+  return {
+    kits,
+    totalSticks,
+    totalGb,
+    totalCost,
+    effectivePricePerGb,
+  };
+}
+
+export function computeMarketBreakdown(items, category, labelLookup) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = category === 'ram' ? item.ram_type : item.disk_type;
+    if (!key) continue;
+    const metric = category === 'ram' ? item.price_per_gb : item.price_per_tb;
+    if (!Number.isFinite(metric)) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(metric);
+  }
+
+  const rows = [];
+  for (const [key, vals] of groups.entries()) {
+    vals.sort((a, b) => a - b);
+    rows.push({
+      key,
+      label: labelLookup[key] || key.toUpperCase(),
+      count: vals.length,
+      min: vals[0],
+      median: computeMedian(vals),
+    });
+  }
+
+  return rows.sort((a, b) => a.min - b.min);
+}

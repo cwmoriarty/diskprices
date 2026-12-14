@@ -171,10 +171,13 @@ export function detectRpm(title) {
   return null;
 }
 
+const VERIFIED_CMR_FAMILY_RE = /\b(exos|ultrastar|(?:wd|western\s+digital)\s+(?:gold|red\s+(?:plus|pro)|purple\s+pro)|ironwolf|skyhawk\s+ai|toshiba\s+(?:mg\b|n300|x300)|mg0[4-9][a-z0-9]*|helium|sas\s*12gb?(?:\/s|ps)?|12gb\/s\s*sas|nearline|enterprise\s+(?:capacity|hdd|hard\s*drive|drive))\b/i;
+
 export function detectRecordingTech(title) {
   const s = String(title || '').toLowerCase();
+  if (/\b(smr|hm-?smr|host[\s-]managed|hc6\d0)\b/.test(s)) return 'SMR';
   if (/\bcmr\b/.test(s)) return 'CMR';
-  if (/\bsmr\b/.test(s)) return 'SMR';
+  if (VERIFIED_CMR_FAMILY_RE.test(s)) return 'CMR';
   return '';
 }
 

@@ -312,6 +312,8 @@
             <kbd class="keycap" aria-hidden="true">/</kbd>
           </div>
 
+          <div class="quick-presets" id="quick-presets" aria-label="Quick filter presets"></div>
+
           <div class="toolbar-bottom">
             <div class="toolbar-left-meta">
               <span class="toolbar-meta tabular" id="best-deal-banner"></span>
@@ -340,6 +342,96 @@
               </a>
             </div>
           </div>
+        </div>
+
+        <div class="extras-strip">
+          <details class="tool-disclosure" id="planner-details">
+            <summary class="tool-disclosure-summary">
+              <span id="planner-summary-label">NAS / RAID Array Planner</span>
+              <span class="meta-pill tabular" id="planner-badge" hidden>Active</span>
+            </summary>
+            <div class="disclosure-body">
+              <div class="planner-controls" id="raid-planner-controls">
+                <label class="planner-field">
+                  <span>RAID / ZFS layout</span>
+                  <select id="raid-layout">
+                    <option value="single">Single / JBOD</option>
+                    <option value="raid1">RAID 1 (2-bay mirror)</option>
+                    <option value="raid5" selected>RAID 5 / RAIDZ1 (1 parity)</option>
+                    <option value="raid6">RAID 6 / RAIDZ2 (2 parity)</option>
+                    <option value="raid10">RAID 10 (striped mirrors)</option>
+                  </select>
+                </label>
+                <label class="planner-field">
+                  <span>Target usable (TB)</span>
+                  <input type="number" id="raid-target-tb" min="0" step="any" placeholder="e.g. 40">
+                </label>
+                <label class="planner-field">
+                  <span>Max bays</span>
+                  <select id="raid-max-bays">
+                    <option value="0">Any bays</option>
+                    <option value="2">Up to 2 bays</option>
+                    <option value="4">Up to 4 bays</option>
+                    <option value="6">Up to 6 bays</option>
+                    <option value="8">Up to 8 bays</option>
+                    <option value="12">Up to 12 bays</option>
+                    <option value="16">Up to 16 bays</option>
+                  </select>
+                </label>
+                <div class="planner-actions">
+                  <div class="preset-row" id="raid-target-chips"></div>
+                  <div class="planner-action-row">
+                    <label class="filter-check-row planner-sort-toggle" for="planner-sort-cost">
+                      <span class="check-row-left">
+                        <input type="checkbox" class="chk" id="planner-sort-cost" checked>
+                        <span>Sort by total build cost</span>
+                      </span>
+                    </label>
+                    <button type="button" class="link-btn" id="clear-planner-btn">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="planner-controls" id="ram-planner-controls" hidden>
+                <label class="planner-field">
+                  <span>Target system RAM (GB)</span>
+                  <input type="number" id="ram-target-gb" min="0" step="any" placeholder="e.g. 64">
+                </label>
+                <label class="planner-field">
+                  <span>Motherboard DIMM slots</span>
+                  <select id="ram-max-slots">
+                    <option value="0">Any slots</option>
+                    <option value="2">2 slots (ITX / Laptop)</option>
+                    <option value="4">4 slots (Desktop)</option>
+                    <option value="8">8 slots (Workstation / HEDT)</option>
+                    <option value="16">16 slots (Server)</option>
+                  </select>
+                </label>
+                <div class="planner-actions">
+                  <div class="preset-row" id="ram-target-chips"></div>
+                  <div class="planner-action-row">
+                    <label class="filter-check-row planner-sort-toggle" for="ram-planner-sort-cost">
+                      <span class="check-row-left">
+                        <input type="checkbox" class="chk" id="ram-planner-sort-cost" checked>
+                        <span>Sort by total build cost</span>
+                      </span>
+                    </label>
+                    <button type="button" class="link-btn" id="clear-ram-planner-btn">Clear</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="tool-disclosure" id="breakdown-details">
+            <summary class="tool-disclosure-summary">
+              <span id="breakdown-summary-label">Price Breakdown by Type</span>
+              <span class="meta-pill tabular" id="breakdown-pill">Click a bar to filter</span>
+            </summary>
+            <div class="disclosure-body">
+              <div class="breakdown-list" id="breakdown-list"></div>
+            </div>
+          </details>
         </div>
 
         <div class="table-card">
@@ -433,7 +525,11 @@ BESTBUY_API_KEY=...</code></pre>
       </section>
       <section>
         <h3>Privacy &amp; Data</h3>
-        <p>This site sets no advertising or analytics cookies and collects no personal information. Only your light/dark theme selection is stored locally in your browser via <code>localStorage</code>.</p>
+        <p>This site sets no advertising or analytics cookies and collects no personal information. Only your light/dark theme selection and saved watchlist items are stored locally in your browser via <code>localStorage</code>.</p>
+      </section>
+      <section>
+        <h3>Keyboard Shortcuts</h3>
+        <p><kbd class="inline-kbd">/</kbd> focus search · <kbd class="inline-kbd">Esc</kbd> clear search or close dialog · <kbd class="inline-kbd">1</kbd> Drives &amp; Storage · <kbd class="inline-kbd">2</kbd> RAM / Memory · <kbd class="inline-kbd">c</kbd> open Compare modal · <kbd class="inline-kbd">?</kbd> open this dialog.</p>
       </section>
       <section>
         <h3>Retailer Contact</h3>

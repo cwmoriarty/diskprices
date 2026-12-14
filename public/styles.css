@@ -1033,6 +1033,307 @@ h1 {
   color: var(--accent);
 }
 
+/* Quick 1-click builder presets row */
+.quick-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-preset-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 26px;
+  padding: 3px 9px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.quick-preset-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.quick-preset-btn[aria-pressed="true"] {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.quick-preset-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+/* Collapsible Planner & Price Breakdown disclosures (modern-web-guidance accordion pattern) */
+.extras-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  align-items: start;
+}
+
+.tool-disclosure {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.tool-disclosure-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.tool-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-disclosure-summary:hover {
+  background-color: var(--raised);
+}
+
+.tool-disclosure-summary::before {
+  content: "";
+  inline-size: 0.85em;
+  block-size: 0.85em;
+  flex-shrink: 0;
+  background-color: var(--text-muted);
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>") no-repeat center / contain;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>") no-repeat center / contain;
+  rotate: -90deg;
+}
+
+.tool-disclosure[open] > .tool-disclosure-summary::before {
+  rotate: 0deg;
+  background-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-disclosure-summary::before {
+    transition: rotate 0.2s var(--ease), background-color 0.2s var(--ease);
+  }
+}
+
+.tool-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.tool-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-disclosure::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.22s;
+    transition-timing-function: var(--ease);
+    transition-behavior: allow-discrete;
+  }
+}
+
+.disclosure-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.planner-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.planner-controls[hidden] {
+  display: none;
+}
+
+.planner-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.planner-field input,
+.planner-field select {
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding: 5px 8px;
+  background-color: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+.planner-field input:focus,
+.planner-field select:focus {
+  border-color: var(--accent);
+}
+
+.planner-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.planner-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.planner-sort-toggle {
+  padding: 2px 0;
+  font-size: 0.78rem;
+}
+
+/* Price Breakdown Horizontal Bar Chart */
+.breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.breakdown-row {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.breakdown-row:hover {
+  background-color: var(--raised);
+  border-color: var(--border);
+}
+
+.breakdown-row.is-selected {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.breakdown-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.breakdown-track {
+  position: relative;
+  block-size: 10px;
+  background-color: var(--raised);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.breakdown-bar-median {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background-color: var(--accent-soft);
+  border-radius: 5px;
+}
+
+.breakdown-bar-min {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background-color: var(--accent);
+  border-radius: 5px;
+}
+
+.breakdown-stats {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.breakdown-stats strong {
+  color: var(--accent);
+}
+
+.value-tag {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.build-callout {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.build-callout strong {
+  color: var(--accent);
+}
+
+.inline-kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background-color: var(--raised);
+  color: var(--text);
+}
+
 .toolbar-meta {
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -1276,9 +1577,44 @@ th[aria-sort="descending"] .sort-icon::after {
 }
 
 .pin-cell {
-  width: 32px;
+  width: 54px;
   text-align: center;
   padding-inline: 4px !important;
+}
+
+.row-action-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.star-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 22px;
+  block-size: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.star-btn:hover {
+  color: var(--impact);
+  border-color: var(--border);
+}
+
+.star-btn[aria-pressed="true"] {
+  color: var(--impact);
+  background-color: var(--impact-soft);
+  border-color: var(--impact-border);
 }
 
 .pin-btn {
@@ -1837,6 +2173,10 @@ dialog.modal::backdrop {
 
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
+  .extras-strip {
+    grid-template-columns: 1fr;
+  }
+
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }
