@@ -1943,26 +1943,21 @@ function buildRowElement(item) {
 
       const checkLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'row' });
       if (extras.length > 0 || checkLinks.length > 0) {
-        const meta = document.createElement('span');
+        const meta = document.createElement('div');
         meta.className = 'sub-meta';
         if (extras.length > 0) {
-          meta.append(document.createTextNode(extras.join(' · ')));
+          const specSpan = document.createElement('span');
+          specSpan.textContent = extras.join(' · ');
+          meta.append(specSpan);
         }
         if (checkLinks.length > 0) {
-          if (extras.length > 0) {
-            const sep = document.createElement('span');
-            sep.className = 'sub-meta-sep';
-            sep.setAttribute('aria-hidden', 'true');
-            sep.textContent = ' · ';
-            meta.append(sep);
-          }
           const checkWrap = document.createElement('span');
           checkWrap.className = 'row-check-links';
           checkLinks.forEach((lnk, idx) => {
             if (idx > 0) {
               const dot = document.createElement('span');
               dot.setAttribute('aria-hidden', 'true');
-              dot.textContent = ' · ';
+              dot.textContent = '·';
               checkWrap.append(dot);
             }
             const ca = document.createElement('a');
