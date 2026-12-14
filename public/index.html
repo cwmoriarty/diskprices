@@ -121,6 +121,61 @@
           </div>
         </div>
 
+        <div class="filter-section" data-cat-filter="storage">
+          <div class="filter-head">
+            <span class="nav-group-label">Drive type</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="none">None</button>
+            </span>
+          </div>
+          <div id="disk-type-groups"></div>
+        </div>
+
+        <div class="filter-section" data-cat-filter="ram" hidden>
+          <div class="filter-head">
+            <span class="nav-group-label">Generation</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="none">None</button>
+            </span>
+          </div>
+          <div class="check-list" id="ram-type-list"></div>
+        </div>
+
+        <div class="filter-section" data-cat-filter="ram" hidden>
+          <div class="filter-head">
+            <span class="nav-group-label">Form factor</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="none">None</button>
+            </span>
+          </div>
+          <div class="check-list" id="ram-ff-list"></div>
+        </div>
+
+        <div class="filter-section" data-cat-filter="cpu" hidden>
+          <div class="filter-head">
+            <span class="nav-group-label">Socket</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="none">None</button>
+            </span>
+          </div>
+          <div id="cpu-socket-groups"></div>
+        </div>
+
+        <div class="filter-section" data-cat-filter="gpu" hidden>
+          <div class="filter-head">
+            <span class="nav-group-label">GPU class</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="none">None</button>
+            </span>
+          </div>
+          <div class="check-list" id="gpu-tier-list"></div>
+        </div>
+
         <div class="filter-section">
           <div class="filter-head">
             <span class="nav-group-label">Condition</span>
@@ -154,154 +209,91 @@
           </div>
         </div>
 
-        <div id="storage-only-filters">
-          <div class="filter-section">
-            <div class="filter-head">
-              <label class="nav-group-label" for="interface-select">Interface</label>
-            </div>
-            <div class="select-stack">
-              <select id="interface-select" aria-label="Filter by interface">
-                <option value="all">Interface: Any</option>
-              </select>
-              <label class="filter-check-row" for="cmr-only">
-                <span class="check-row-left">
-                  <input type="checkbox" class="chk" id="cmr-only">
-                  <span class="check-row-label">CMR only</span>
-                </span>
-                <span class="check-row-count tabular" id="cmr-count">0</span>
-              </label>
-            </div>
+        <div class="filter-section" data-cat-filter="storage">
+          <div class="filter-head">
+            <label class="nav-group-label" for="interface-select">Interface</label>
           </div>
-
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">Drive type</span>
-              <span class="mini-actions">
-                <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="all">All</button>
-                <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="none">None</button>
+          <div class="select-stack">
+            <select id="interface-select" aria-label="Filter by interface">
+              <option value="all">Interface: Any</option>
+            </select>
+            <label class="filter-check-row" for="cmr-only">
+              <span class="check-row-left">
+                <input type="checkbox" class="chk" id="cmr-only">
+                <span class="check-row-label">CMR only</span>
               </span>
-            </div>
-            <div id="disk-type-groups"></div>
+              <span class="check-row-count tabular" id="cmr-count">0</span>
+            </label>
           </div>
         </div>
 
-        <div id="ram-only-filters" hidden>
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">Generation</span>
-              <span class="mini-actions">
-                <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="all">All</button>
-                <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="none">None</button>
-              </span>
-            </div>
-            <div class="check-list" id="ram-type-list"></div>
+        <div class="filter-section" data-cat-filter="ram" hidden>
+          <div class="filter-head">
+            <span class="nav-group-label">ECC &amp; speed</span>
           </div>
-
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">Form factor</span>
-              <span class="mini-actions">
-                <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="all">All</button>
-                <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="none">None</button>
-              </span>
-            </div>
-            <div class="check-list" id="ram-ff-list"></div>
-          </div>
-
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">ECC &amp; speed</span>
-            </div>
-            <div class="select-stack">
-              <select id="ecc-select" aria-label="ECC filter">
-                <option value="all">ECC: Any</option>
-                <option value="no">Non-ECC</option>
-                <option value="yes">ECC</option>
-              </select>
-              <select id="min-speed-select" aria-label="Minimum memory speed">
-                <option value="0">Speed: Any</option>
-                <option value="2400">2400+ MT/s</option>
-                <option value="3200">3200+ MT/s</option>
-                <option value="4800">4800+ MT/s</option>
-                <option value="5600">5600+ MT/s</option>
-                <option value="6000">6000+ MT/s</option>
-                <option value="6400">6400+ MT/s</option>
-              </select>
-              <select id="kit-select" aria-label="Kit module count">
-                <option value="all">Kit: Any</option>
-                <option value="1">1× module</option>
-                <option value="2">2× kit</option>
-                <option value="4">4× kit</option>
-                <option value="8+">8×+ kit</option>
-              </select>
-            </div>
+          <div class="select-stack">
+            <select id="ecc-select" aria-label="ECC filter">
+              <option value="all">ECC: Any</option>
+              <option value="no">Non-ECC</option>
+              <option value="yes">ECC</option>
+            </select>
+            <select id="min-speed-select" aria-label="Minimum memory speed">
+              <option value="0">Speed: Any</option>
+              <option value="2400">2400+ MT/s</option>
+              <option value="3200">3200+ MT/s</option>
+              <option value="4800">4800+ MT/s</option>
+              <option value="5600">5600+ MT/s</option>
+              <option value="6000">6000+ MT/s</option>
+              <option value="6400">6400+ MT/s</option>
+            </select>
+            <select id="kit-select" aria-label="Kit module count">
+              <option value="all">Kit: Any</option>
+              <option value="1">1× module</option>
+              <option value="2">2× kit</option>
+              <option value="4">4× kit</option>
+              <option value="8+">8×+ kit</option>
+            </select>
           </div>
         </div>
 
-        <div id="cpu-only-filters" hidden>
-          <div class="filter-section">
-            <div class="filter-head">
-              <label class="nav-group-label" for="cpu-metric-select">Score metric</label>
-            </div>
-            <div class="select-stack">
-              <select id="cpu-metric-select" aria-label="Benchmark score metric">
-                <option value="passmark">cpubenchmark.net (PassMark)</option>
-                <option value="gb6_multi">Geekbench 6 Multi</option>
-                <option value="gb6_single">Geekbench 6 Single</option>
-              </select>
-              <label class="filter-check-row" for="cpu-bench-only">
-                <span class="check-row-left">
-                  <input type="checkbox" class="chk" id="cpu-bench-only">
-                  <span class="check-row-label">Benchmarked only</span>
-                </span>
-                <span class="check-row-count tabular" id="cpu-bench-count">0</span>
-              </label>
-            </div>
+        <div class="filter-section" data-cat-filter="cpu" hidden>
+          <div class="filter-head">
+            <label class="nav-group-label" for="cpu-metric-select">Score metric</label>
           </div>
-
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">Socket</span>
-              <span class="mini-actions">
-                <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="all">All</button>
-                <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="none">None</button>
+          <div class="select-stack">
+            <select id="cpu-metric-select" aria-label="Benchmark score metric">
+              <option value="passmark">cpubenchmark.net (PassMark)</option>
+              <option value="gb6_multi">Geekbench 6 Multi</option>
+              <option value="gb6_single">Geekbench 6 Single</option>
+            </select>
+            <label class="filter-check-row" for="cpu-bench-only">
+              <span class="check-row-left">
+                <input type="checkbox" class="chk" id="cpu-bench-only">
+                <span class="check-row-label">Benchmarked only</span>
               </span>
-            </div>
-            <div id="cpu-socket-groups"></div>
+              <span class="check-row-count tabular" id="cpu-bench-count">0</span>
+            </label>
           </div>
         </div>
 
-        <div id="gpu-only-filters" hidden>
-          <div class="filter-section">
-            <div class="filter-head">
-              <label class="nav-group-label" for="gpu-metric-select">Score metric</label>
-            </div>
-            <div class="select-stack">
-              <select id="gpu-metric-select" aria-label="GPU benchmark score metric">
-                <option value="g3d">videocardbenchmark.net (G3D)</option>
-                <option value="gb6_vulkan">Geekbench 6 Vulkan</option>
-                <option value="gb6_opencl">Geekbench 6 OpenCL</option>
-                <option value="vram">Price / GB VRAM</option>
-              </select>
-              <label class="filter-check-row" for="gpu-bench-only">
-                <span class="check-row-left">
-                  <input type="checkbox" class="chk" id="gpu-bench-only">
-                  <span class="check-row-label">Benchmarked only</span>
-                </span>
-                <span class="check-row-count tabular" id="gpu-bench-count">0</span>
-              </label>
-            </div>
+        <div class="filter-section" data-cat-filter="gpu" hidden>
+          <div class="filter-head">
+            <label class="nav-group-label" for="gpu-metric-select">Score metric</label>
           </div>
-
-          <div class="filter-section">
-            <div class="filter-head">
-              <span class="nav-group-label">GPU class</span>
-              <span class="mini-actions">
-                <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="all">All</button>
-                <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="none">None</button>
+          <div class="select-stack">
+            <select id="gpu-metric-select" aria-label="GPU benchmark score metric">
+              <option value="g3d">videocardbenchmark.net (G3D)</option>
+              <option value="gb6_vulkan">Geekbench 6 Vulkan</option>
+              <option value="gb6_opencl">Geekbench 6 OpenCL</option>
+              <option value="vram">Price / GB VRAM</option>
+            </select>
+            <label class="filter-check-row" for="gpu-bench-only">
+              <span class="check-row-left">
+                <input type="checkbox" class="chk" id="gpu-bench-only">
+                <span class="check-row-label">Benchmarked only</span>
               </span>
-            </div>
-            <div class="check-list" id="gpu-tier-list"></div>
+              <span class="check-row-count tabular" id="gpu-bench-count">0</span>
+            </label>
           </div>
         </div>
 
@@ -408,8 +400,6 @@
             <input id="search-input" type="search" placeholder="Search model, brand, SKU…" autocomplete="off">
             <kbd class="keycap" aria-hidden="true">/</kbd>
           </search>
-
-          <div class="quick-presets" id="quick-presets" aria-label="Quick presets"></div>
 
           <div class="toolbar-bottom">
             <div class="toolbar-left-meta">

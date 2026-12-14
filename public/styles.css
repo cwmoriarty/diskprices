@@ -1030,49 +1030,6 @@ h1 {
   color: var(--accent);
 }
 
-/* Quick 1-click builder presets row */
-.quick-presets {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.quick-preset-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-block-size: 26px;
-  padding: 3px 9px;
-  background-color: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-.quick-preset-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.quick-preset-btn[aria-pressed="true"] {
-  background-color: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.quick-preset-count {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  opacity: 0.85;
-}
-
 /* Collapsible Planner & Price Breakdown disclosures (modern-web-guidance accordion pattern) */
 .extras-strip {
   display: grid;

@@ -328,20 +328,17 @@ const els = {
   interfaceSelect: document.getElementById('interface-select'),
   cmrOnly: document.getElementById('cmr-only'),
   cmrCount: document.getElementById('cmr-count'),
-  storageOnlyFilters: document.getElementById('storage-only-filters'),
+  categoryFilterSections: [...document.querySelectorAll('#filters-form [data-cat-filter]')],
   diskTypeGroups: document.getElementById('disk-type-groups'),
-  ramOnlyFilters: document.getElementById('ram-only-filters'),
   ramTypeList: document.getElementById('ram-type-list'),
   ramFfList: document.getElementById('ram-ff-list'),
   eccSelect: document.getElementById('ecc-select'),
   minSpeedSelect: document.getElementById('min-speed-select'),
   kitSelect: document.getElementById('kit-select'),
-  cpuOnlyFilters: document.getElementById('cpu-only-filters'),
   cpuMetricSelect: document.getElementById('cpu-metric-select'),
   cpuBenchOnly: document.getElementById('cpu-bench-only'),
   cpuBenchCount: document.getElementById('cpu-bench-count'),
   cpuSocketGroups: document.getElementById('cpu-socket-groups'),
-  gpuOnlyFilters: document.getElementById('gpu-only-filters'),
   gpuMetricSelect: document.getElementById('gpu-metric-select'),
   gpuBenchOnly: document.getElementById('gpu-bench-only'),
   gpuBenchCount: document.getElementById('gpu-bench-count'),
@@ -363,7 +360,6 @@ const els = {
   buyingOptionGroup: document.getElementById('buying-option-group'),
   buyingOptionList: document.getElementById('buying-option-list'),
   bestDealBanner: document.getElementById('best-deal-banner'),
-  quickPresets: document.getElementById('quick-presets'),
   plannerDetails: document.getElementById('planner-details'),
   plannerSummaryLabel: document.getElementById('planner-summary-label'),
   plannerBadge: document.getElementById('planner-badge'),
@@ -569,7 +565,6 @@ function toggleSaved(item, btn) {
     btn.setAttribute('aria-label', `${isSaved ? 'Remove' : 'Save'} ${item.title} ${isSaved ? 'from' : 'to'} watchlist`);
     btn.textContent = isSaved ? '★' : '☆';
   }
-  renderQuickPresets();
   if (state.savedOnly) applyAndRender();
 }
 
@@ -1195,10 +1190,9 @@ function renderFilterControls() {
   els.brandSelect.replaceChildren(...brandOptions);
   els.brandSelect.value = brandCounts.has(state.brand) ? state.brand : 'all';
 
-  els.storageOnlyFilters.hidden = state.category !== 'storage';
-  els.ramOnlyFilters.hidden = state.category !== 'ram';
-  els.cpuOnlyFilters.hidden = state.category !== 'cpu';
-  els.gpuOnlyFilters.hidden = state.category !== 'gpu';
+  for (const sec of els.categoryFilterSections) {
+    sec.hidden = sec.dataset.catFilter !== state.category;
+  }
 
   if (state.category === 'storage') {
     const ifaceCounts = new Map();
@@ -1461,238 +1455,6 @@ function resetCategoryFilters() {
   state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
   state.gpuBenchOnly = false;
   state.buyingOptions = new Set(['buy_now', 'best_offer', 'auction']);
-}
-
-function getQuickPresets() {
-  if (state.category === 'storage') {
-    return [
-      {
-        id: 'nas12',
-        label: 'NAS ≥12 TB',
-        apply: () => {
-          state.diskTypes = new Set(['internal_hdd', 'internal_sas']);
-          state.minCap = '12';
-          state.cmrOnly = true;
-        },
-      },
-      {
-        id: 'new_hdd',
-        label: 'New 3.5" HDD',
-        apply: () => {
-          state.diskTypes = new Set(['internal_hdd']);
-          state.conditions = new Set(['new']);
-        },
-      },
-      {
-        id: 'nvme2',
-        label: 'M.2 NVMe ≥2 TB',
-        apply: () => {
-          state.diskTypes = new Set(['m2_nvme']);
-          state.minCap = '2';
-        },
-      },
-      {
-        id: 'u2',
-        label: 'Enterprise U.2',
-        apply: () => {
-          state.diskTypes = new Set(['u2']);
-        },
-      },
-      {
-        id: 'ext_ssd',
-        label: 'External SSD',
-        apply: () => {
-          state.diskTypes = new Set(['external_ssd']);
-        },
-      },
-    ];
-  }
-  if (state.category === 'ram') {
-    return [
-      {
-        id: 'ddr5_32',
-        label: 'DDR5 Desktop ≥32 GB',
-        apply: () => {
-          state.ramTypes = new Set(['ddr5']);
-          state.ramFormFactors = new Set(['udimm']);
-          state.minCap = '32';
-        },
-      },
-      {
-        id: 'ddr4_desk',
-        label: 'DDR4 Desktop',
-        apply: () => {
-          state.ramTypes = new Set(['ddr4']);
-          state.ramFormFactors = new Set(['udimm']);
-        },
-      },
-      {
-        id: 'laptop32',
-        label: 'Laptop SO-DIMM ≥32 GB',
-        apply: () => {
-          state.ramFormFactors = new Set(['sodimm']);
-          state.minCap = '32';
-        },
-      },
-      {
-        id: 'server_ecc',
-        label: 'Server ECC',
-        apply: () => {
-          state.ramFormFactors = new Set(['rdimm', 'lrdimm', 'ecc_udimm']);
-          state.ecc = 'yes';
-        },
-      },
-    ];
-  }
-  if (state.category === 'cpu') {
-    return [
-      {
-        id: 'desk_am5',
-        label: 'AM5 Desktop',
-        apply: () => {
-          state.cpuSockets = new Set(['AM5']);
-          state.cpuBenchOnly = true;
-        },
-      },
-      {
-        id: 'desk_intel',
-        label: 'Intel LGA1700/1851',
-        apply: () => {
-          state.cpuSockets = new Set(['LGA1700', 'LGA1851']);
-          state.cpuBenchOnly = true;
-        },
-      },
-      {
-        id: 'desk_new',
-        label: 'New Desktop',
-        apply: () => {
-          state.cpuSockets = new Set(['AM5', 'AM4', 'LGA1851', 'LGA1700']);
-          state.conditions = new Set(['new']);
-          state.cpuBenchOnly = true;
-        },
-      },
-      {
-        id: 'srv_epyc',
-        label: 'EPYC SP3/SP5',
-        apply: () => {
-          state.cpuSockets = new Set(['SP3', 'SP5']);
-          state.cpuBenchOnly = true;
-        },
-      },
-      {
-        id: 'srv_xeon',
-        label: 'Xeon Server',
-        apply: () => {
-          state.cpuSockets = new Set(['LGA3647', 'LGA4189', 'LGA4677', 'LGA2011-3']);
-          state.cpuBenchOnly = true;
-        },
-      },
-    ];
-  }
-  return [
-    {
-      id: 'gpu_desktop',
-      label: 'Desktop Gaming',
-      apply: () => {
-        state.gpuTiers = new Set(['desktop']);
-        state.gpuBenchOnly = true;
-      },
-    },
-    {
-      id: 'gpu_nvidia',
-      label: 'NVIDIA',
-      apply: () => {
-        state.brand = 'NVIDIA';
-        state.gpuBenchOnly = true;
-      },
-    },
-    {
-      id: 'gpu_amd',
-      label: 'AMD Radeon',
-      apply: () => {
-        state.brand = 'AMD';
-      },
-    },
-    {
-      id: 'gpu_vram16',
-      label: 'AI ≥16 GB VRAM',
-      apply: () => {
-        state.minCap = '16';
-      },
-    },
-    {
-      id: 'gpu_workstation',
-      label: 'Workstation / AI',
-      apply: () => {
-        state.gpuTiers = new Set(['workstation', 'datacenter']);
-      },
-    },
-  ];
-}
-
-function renderQuickPresets() {
-  const items = getCurrentItems();
-  const savedInCat = items.filter((i) => Boolean(state.savedMap[i.id])).length;
-  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  const dealsInCat = items.filter((i) => getPeerDiscountPct(i, state.category, state.peerMedians, activeMetric) >= 12).length;
-  const nodes = [];
-
-  for (const preset of getQuickPresets()) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'quick-preset-btn';
-    btn.setAttribute('aria-pressed', String(state.activePreset === preset.id));
-    btn.textContent = preset.label;
-    btn.addEventListener('click', () => {
-      const wasActive = state.activePreset === preset.id;
-      resetCategoryFilters();
-      if (!wasActive) {
-        preset.apply();
-        state.activePreset = preset.id;
-      }
-      state.showAll = false;
-      applyAndRender();
-    });
-    nodes.push(btn);
-  }
-
-  // Below median deals toggle
-  const dealsBtn = document.createElement('button');
-  dealsBtn.type = 'button';
-  dealsBtn.className = 'quick-preset-btn';
-  dealsBtn.setAttribute('aria-pressed', String(state.dealsOnly));
-  const dealsLbl = document.createElement('span');
-  dealsLbl.textContent = 'Below median';
-  const dealsCnt = document.createElement('span');
-  dealsCnt.className = 'quick-preset-count';
-  dealsCnt.textContent = String(dealsInCat);
-  dealsBtn.append(dealsLbl, dealsCnt);
-  dealsBtn.addEventListener('click', () => {
-    state.dealsOnly = !state.dealsOnly;
-    state.showAll = false;
-    applyAndRender();
-  });
-  nodes.push(dealsBtn);
-
-  // Saved watchlist toggle
-  const savedBtn = document.createElement('button');
-  savedBtn.type = 'button';
-  savedBtn.className = 'quick-preset-btn';
-  savedBtn.setAttribute('aria-pressed', String(state.savedOnly));
-  const savedLbl = document.createElement('span');
-  savedLbl.textContent = '★ Saved';
-  const savedCnt = document.createElement('span');
-  savedCnt.className = 'quick-preset-count';
-  savedCnt.textContent = String(savedInCat);
-  savedBtn.append(savedLbl, savedCnt);
-  savedBtn.addEventListener('click', () => {
-    state.savedOnly = !state.savedOnly;
-    state.showAll = false;
-    applyAndRender();
-  });
-  nodes.push(savedBtn);
-
-  els.quickPresets.replaceChildren(...nodes);
 }
 
 function renderPlannerControls() {
@@ -2834,7 +2596,6 @@ function applyAndRender() {
   const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
   state.peerMedians = buildPeerMedians(getCurrentItems(), state.category, activeMetric);
   renderFilterControls();
-  renderQuickPresets();
   renderPlannerControls();
   renderPriceBreakdown();
   renderTableHeader();
