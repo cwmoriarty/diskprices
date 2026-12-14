@@ -8,15 +8,25 @@ export function computeMedian(values) {
   return nums.length % 2 === 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
 }
 
-export function buildPeerMedians(items, category) {
+export function getCpuMetricValue(item, cpuMetric = 'passmark') {
+  if (cpuMetric === 'gb6_multi') return item.price_per_gb6_1k;
+  if (cpuMetric === 'gb6_single') return item.price_per_gb6_single_1k;
+  return item.price_per_passmark_1k;
+}
+
+export function buildPeerMedians(items, category, cpuMetric = 'passmark') {
   const buckets = new Map();
   for (const item of items) {
     const key = category === 'ram'
       ? `${item.ram_type}|${item.ram_form_factor}`
-      : item.disk_type;
+      : category === 'cpu'
+        ? item.cpu_socket
+        : item.disk_type;
     if (!key) continue;
+    const val = category === 'cpu' ? getCpuMetricValue(item, cpuMetric) : item.price_per_gb;
+    if (!Number.isFinite(val) || val <= 0 || val >= 99999) continue;
     if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(item.price_per_gb);
+    buckets.get(key).push(val);
   }
   const medians = new Map();
   for (const [key, vals] of buckets.entries()) {
@@ -27,13 +37,16 @@ export function buildPeerMedians(items, category) {
   return medians;
 }
 
-export function getPeerDiscountPct(item, category, medians) {
+export function getPeerDiscountPct(item, category, medians, cpuMetric = 'passmark') {
   const key = category === 'ram'
     ? `${item.ram_type}|${item.ram_form_factor}`
-    : item.disk_type;
+    : category === 'cpu'
+      ? item.cpu_socket
+      : item.disk_type;
   const median = medians.get(key);
-  if (!median || median <= 0) return 0;
-  const pct = Math.round(((median - item.price_per_gb) / median) * 100);
+  const val = category === 'cpu' ? getCpuMetricValue(item, cpuMetric) : item.price_per_gb;
+  if (!median || median <= 0 || !Number.isFinite(val) || val <= 0 || val >= 99999) return 0;
+  const pct = Math.round(((median - val) / median) * 100);
   return pct;
 }
 
@@ -111,13 +124,21 @@ export function calcRamBuild(item, { targetRamGb = 0, maxSlots = 0 }) {
   };
 }
 
-export function computeMarketBreakdown(items, category, labelLookup) {
+export function computeMarketBreakdown(items, category, labelLookup, cpuMetric = 'passmark') {
   const groups = new Map();
   for (const item of items) {
-    const key = category === 'ram' ? item.ram_type : item.disk_type;
+    const key = category === 'ram'
+      ? item.ram_type
+      : category === 'cpu'
+        ? item.cpu_socket
+        : item.disk_type;
     if (!key) continue;
-    const metric = category === 'ram' ? item.price_per_gb : item.price_per_tb;
-    if (!Number.isFinite(metric)) continue;
+    const metric = category === 'ram'
+      ? item.price_per_gb
+      : category === 'cpu'
+        ? getCpuMetricValue(item, cpuMetric)
+        : item.price_per_tb;
+    if (!Number.isFinite(metric) || metric <= 0 || metric >= 99999) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(metric);
   }
@@ -127,7 +148,7 @@ export function computeMarketBreakdown(items, category, labelLookup) {
     vals.sort((a, b) => a - b);
     rows.push({
       key,
-      label: labelLookup[key] || key.toUpperCase(),
+      label: labelLookup[key] || key,
       count: vals.length,
       min: vals[0],
       median: computeMedian(vals),

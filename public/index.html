@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>diskprices.app — Disk &amp; RAM Prices</title>
-  <meta name="description" content="Disk and RAM prices sorted by price per TB and GB.">
+  <title>diskprices.app — Disk, RAM &amp; CPU Prices</title>
+  <meta name="description" content="Disk, RAM, and CPU prices sorted by price per TB, GB, and benchmark score.">
   <link rel="canonical" href="https://diskprices.app/">
-  <meta property="og:title" content="diskprices.app — Disk &amp; RAM Prices">
-  <meta property="og:description" content="Disk and RAM prices sorted by price per TB and GB.">
+  <meta property="og:title" content="diskprices.app — Disk, RAM &amp; CPU Prices">
+  <meta property="og:description" content="Disk, RAM, and CPU prices sorted by price per TB, GB, and benchmark score.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://diskprices.app/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -75,7 +75,7 @@
       <form class="filters-form" id="filters-form" autocomplete="off">
         <div class="filter-section">
           <div class="filter-head">
-            <span class="nav-group-label">Capacity (<span id="cap-unit-label">TB</span>)</span>
+            <span class="nav-group-label" id="cap-filter-label">Capacity (<span id="cap-unit-label">TB</span>)</span>
             <button type="button" class="link-btn" id="clear-cap-btn">Any</button>
           </div>
           <div class="range-row">
@@ -215,6 +215,39 @@
           </div>
         </div>
 
+        <div id="cpu-only-filters" hidden>
+          <div class="filter-section">
+            <div class="filter-head">
+              <label class="nav-group-label" for="cpu-metric-select">Score metric</label>
+            </div>
+            <div class="select-stack">
+              <select id="cpu-metric-select" aria-label="Benchmark score metric">
+                <option value="passmark">cpubenchmark.net (PassMark)</option>
+                <option value="gb6_multi">Geekbench 6 Multi</option>
+                <option value="gb6_single">Geekbench 6 Single</option>
+              </select>
+              <label class="filter-check-row" for="cpu-bench-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="cpu-bench-only">
+                  <span class="check-row-label">Benchmarked only</span>
+                </span>
+                <span class="check-row-count tabular" id="cpu-bench-count">0</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-section">
+            <div class="filter-head">
+              <span class="nav-group-label">Socket</span>
+              <span class="mini-actions">
+                <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="all">All</button>
+                <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="none">None</button>
+              </span>
+            </div>
+            <div id="cpu-socket-groups"></div>
+          </div>
+        </div>
+
         <div class="filter-section" id="buying-option-group" hidden>
           <div class="filter-head">
             <span class="nav-group-label">Listing format</span>
@@ -249,8 +282,8 @@
       <header class="page-header">
         <div class="header-top-row">
           <div class="title-block">
-            <h1 id="main-title" tabindex="-1">Disk &amp; RAM Prices</h1>
-            <p class="lead">Disk prices sorted by price-per-GB.</p>
+            <h1 id="main-title" tabindex="-1">Disk, RAM &amp; CPU Prices</h1>
+            <p class="lead" id="page-lead">Disk prices sorted by price-per-GB.</p>
           </div>
 
           <div class="header-controls">
@@ -293,6 +326,10 @@
             <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
               <span>RAM</span>
               <span class="meta-pill tabular" id="tab-ram-count">—</span>
+            </button>
+            <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
+              <span>CPUs</span>
+              <span class="meta-pill tabular" id="tab-cpu-count">—</span>
             </button>
           </div>
           <span class="header-meta tabular" id="result-summary">Loading…</span>
@@ -510,6 +547,7 @@
             <th>Status</th>
             <th>Drives</th>
             <th>RAM</th>
+            <th>CPUs</th>
             <th>Updated</th>
           </tr>
         </thead>
@@ -542,7 +580,7 @@
       </section>
       <section>
         <h3>Shortcuts</h3>
-        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
+        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
       </section>
       <section>
         <h3>Retailers</h3>

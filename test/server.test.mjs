@@ -4,6 +4,7 @@ import { openDb, replaceRetailerListings, upsertSource } from '../src/db.mjs';
 import { createAppServer } from '../src/server.mjs';
 import { parseStorageListing } from '../src/parsers/storage.mjs';
 import { parseRamListing } from '../src/parsers/ram.mjs';
+import { parseCpuListing } from '../src/parsers/cpu.mjs';
 
 test('HTTP server serves UI, listings API, and sources API', async () => {
   const db = openDb(':memory:');
@@ -24,8 +25,18 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     url: 'https://timetecinc.com/products/64gb-ddr5',
   });
 
+  const cpu = parseCpuListing({
+    retailer: 'aaawave',
+    retailerName: 'AAAWave',
+    externalId: 'cpu-1',
+    title: 'AMD Ryzen 5 7600X 6-Core AM5 Unlocked Desktop Processor',
+    price: 155,
+    url: 'https://aaawave.com/products/7600x',
+  });
+
   replaceRetailerListings(db, 'serverpartdeals', [drive]);
   replaceRetailerListings(db, 'timetec', [ram]);
+  replaceRetailerListings(db, 'aaawave', [cpu]);
   upsertSource(db, {
     slug: 'serverpartdeals',
     name: 'ServerPartDeals',
@@ -55,6 +66,7 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     const html = await htmlRes.text();
     assert.match(html, /<span>Storage<\/span>/);
     assert.match(html, /<span>RAM<\/span>/);
+    assert.match(html, /<span>CPUs<\/span>/);
 
     const storageRes = await fetch(`${base}/api/listings?category=storage`);
     assert.equal(storageRes.status, 200);
@@ -67,6 +79,13 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     const ramJson = await ramRes.json();
     assert.equal(ramJson.count, 1);
     assert.equal(ramJson.items[0].ram_type, 'ddr5');
+
+    const cpuRes = await fetch(`${base}/api/listings/cpu`);
+    assert.equal(cpuRes.status, 200);
+    const cpuJson = await cpuRes.json();
+    assert.equal(cpuJson.count, 1);
+    assert.equal(cpuJson.items[0].cpu_socket, 'AM5');
+    assert.ok(cpuJson.items[0].price_per_passmark_1k > 0);
 
     const sourcesRes = await fetch(`${base}/api/sources`);
     assert.equal(sourcesRes.status, 200);

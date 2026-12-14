@@ -1,10 +1,12 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
+import { parseCpuListing } from '../parsers/cpu.mjs';
 
 const BESTBUY_QUERIES = [
   { category: 'storage', filter: 'categoryPath.id=abcat0504001&onlineAvailability=true' }, // Hard Drives & Storage
   { category: 'storage', filter: 'search=NVMe+SSD&onlineAvailability=true' },
   { category: 'ram', filter: 'categoryPath.id=abcat0506000&onlineAvailability=true' }, // Computer Memory (RAM)
+  { category: 'cpu', filter: 'categoryPath.id=abcat0507010&onlineAvailability=true' }, // CPUs / Processors
 ];
 
 export function normalizeBestBuyItem(item, { category }) {
@@ -29,7 +31,11 @@ export function normalizeBestBuyItem(item, { category }) {
     url: item.url,
   };
 
-  return category === 'ram' ? parseRamListing(raw) : parseStorageListing(raw);
+  return category === 'ram'
+    ? parseRamListing(raw)
+    : category === 'cpu'
+      ? parseCpuListing(raw)
+      : parseStorageListing(raw);
 }
 
 export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
@@ -37,7 +43,7 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
     slug: 'bestbuy',
     name: 'Best Buy',
     kind: 'official_api',
-    categories: 'storage,ram',
+    categories: 'storage,ram,cpu',
     locale: 'us',
     batch: 1,
     website: 'https://www.bestbuy.com',

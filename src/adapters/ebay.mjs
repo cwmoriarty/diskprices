@@ -1,5 +1,6 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
+import { parseCpuListing } from '../parsers/cpu.mjs';
 
 const MARKETPLACE_TO_LOCALE = {
   EBAY_US: { locale: 'us', currency: 'USD' },
@@ -23,6 +24,9 @@ const EBAY_QUERIES = [
   { category: 'ram', categoryId: '170083', q: 'DDR5 RAM', limit: 100 },
   { category: 'ram', categoryId: '170083', q: 'DDR4 RAM', limit: 100 },
   { category: 'ram', categoryId: '170083', q: 'ECC RDIMM LRDIMM server memory', limit: 100 },
+  { category: 'cpu', categoryId: '164', q: 'AMD Ryzen processor', limit: 100 },
+  { category: 'cpu', categoryId: '164', q: 'Intel Core processor', limit: 100 },
+  { category: 'cpu', categoryId: '164', q: 'AMD EPYC Intel Xeon processor', limit: 100 },
 ];
 
 function extractShippingCost(item) {
@@ -71,7 +75,11 @@ export function normalizeEbayItem(item, { category, locale = 'us', currency = 'U
     url,
   };
 
-  return category === 'ram' ? parseRamListing(raw) : parseStorageListing(raw);
+  return category === 'ram'
+    ? parseRamListing(raw)
+    : category === 'cpu'
+      ? parseCpuListing(raw)
+      : parseStorageListing(raw);
 }
 
 async function getEbayAccessToken({ clientId, clientSecret, env }) {
@@ -102,7 +110,7 @@ export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? 
     slug: 'ebay',
     name: 'eBay',
     kind: 'official_api',
-    categories: 'storage,ram',
+    categories: 'storage,ram,cpu',
     locale: 'us',
     batch: 0,
     website: 'https://www.ebay.com',

@@ -1,5 +1,6 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
+import { parseCpuListing } from '../parsers/cpu.mjs';
 
 const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: diskprices@cwmoriarty.com)';
 
@@ -104,13 +105,17 @@ export function createShopifyAdapter(config) {
 
             const parsed = col.category === 'ram'
               ? parseRamListing(raw)
-              : parseStorageListing(raw);
+              : col.category === 'cpu'
+                ? parseCpuListing(raw)
+                : parseStorageListing(raw);
 
             if (parsed) {
               if (config.dedupeBySpec) {
                 const specKey = parsed.category === 'ram'
                   ? `${parsed.ram_type}|${parsed.ram_form_factor}|${parsed.capacity_gb}|${parsed.modules}|${parsed.speed_mts}|${parsed.total_price}`
-                  : `${parsed.disk_type}|${parsed.capacity_gb}|${parsed.interface}|${parsed.condition}|${parsed.total_price}`;
+                  : parsed.category === 'cpu'
+                    ? `${parsed.cpu_model}|${parsed.cpu_socket}|${parsed.condition}|${parsed.total_price}`
+                    : `${parsed.disk_type}|${parsed.capacity_gb}|${parsed.interface}|${parsed.condition}|${parsed.total_price}`;
                 if (seenSpecs.has(specKey)) continue;
                 seenSpecs.add(specKey);
               }
@@ -136,7 +141,7 @@ export const SHOPIFY_RETAILERS = [
     name: 'ServerPartDeals',
     host: 'serverpartdeals.com',
     batch: 0,
-    categories: ['storage', 'ram'],
+    categories: ['storage', 'ram', 'cpu'],
     collections: [
       { handle: 'all-hard-drives', category: 'storage', maxPages: 3 },
       { handle: 'solid-state-drives', category: 'storage', maxPages: 3 },
@@ -145,6 +150,7 @@ export const SHOPIFY_RETAILERS = [
       { handle: 'seller-refurbished-drives', category: 'storage', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 3 },
       { handle: 'u-2-nvme-enterprise-data-center-ssds', category: 'storage', maxPages: 2 },
       { handle: 'enterprise-ram', category: 'ram', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 2 },
+      { handle: 'server-cpus', category: 'cpu', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 1 },
     ],
   },
   {
@@ -186,13 +192,14 @@ export const SHOPIFY_RETAILERS = [
     batch: 0,
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
-    categories: ['storage', 'ram'],
+    categories: ['storage', 'ram', 'cpu'],
     collections: [
       { handle: 'solid-state-drives', category: 'storage', maxPages: 2 },
       { handle: 'dell-2-5-sas-drives-1731424933', category: 'storage', maxPages: 1 },
       { handle: 'dell-sas-ssd-1731424935', category: 'storage', maxPages: 1 },
       { handle: 'dell-sata-ssd', category: 'storage', maxPages: 1 },
       { handle: 'memory-upgrades', category: 'ram', maxPages: 2 },
+      { handle: 'processors', category: 'cpu', maxPages: 1 },
     ],
   },
   {
@@ -290,6 +297,55 @@ export const SHOPIFY_RETAILERS = [
       { handle: 'ddr5-desktop-ram', category: 'ram', maxPages: 1 },
       { handle: 'ddr4-desktop-ram', category: 'ram', maxPages: 1 },
       { handle: 'server-ram', category: 'ram', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'aaawave',
+    name: 'AAAWave',
+    host: 'aaawave.com',
+    batch: 1,
+    defaultCondition: 'new',
+    categories: ['cpu'],
+    collections: [
+      { handle: 'computer-processors', category: 'cpu', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'computerciti',
+    name: 'ComputerCiti',
+    host: 'computerciti.com',
+    batch: 1,
+    defaultCondition: 'new',
+    categories: ['cpu'],
+    collections: [
+      { handle: 'cpus', category: 'cpu', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'bytestock',
+    name: 'Bytestock',
+    host: 'bytestock.com',
+    batch: 1,
+    defaultCondition: 'refurbished',
+    defaultWarranty: '1 yr',
+    dedupeBySpec: true,
+    categories: ['cpu'],
+    collections: [
+      { handle: 'cpus-processors', category: 'cpu', maxPages: 2 },
+      { handle: 'amd-cpus-processors', category: 'cpu', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'core4solutions',
+    name: 'Core 4 Solutions',
+    host: 'core4solutions.com',
+    batch: 1,
+    defaultCondition: 'refurbished',
+    defaultWarranty: '1 yr',
+    dedupeBySpec: true,
+    categories: ['cpu'],
+    collections: [
+      { handle: 'processors-cpu-kits', category: 'cpu', maxPages: 2 },
     ],
   },
 ];

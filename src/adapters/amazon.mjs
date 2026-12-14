@@ -1,5 +1,6 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
+import { parseCpuListing } from '../parsers/cpu.mjs';
 
 const REGION_TOKEN_URL = {
   na: 'https://api.amazon.com/auth/o2/token',
@@ -31,6 +32,8 @@ const AMAZON_QUERIES = [
   { category: 'ram', keywords: 'DDR4 desktop RAM 32GB 64GB' },
   { category: 'ram', keywords: 'DDR5 DDR4 laptop SODIMM RAM' },
   { category: 'ram', keywords: 'ECC RDIMM server memory DDR4 DDR5' },
+  { category: 'cpu', keywords: 'AMD Ryzen desktop processor AM5 AM4' },
+  { category: 'cpu', keywords: 'Intel Core desktop processor LGA1700 LGA1851' },
 ];
 
 export function normalizeAmazonItem(item, { category, locale = 'us', currency = 'USD' }) {
@@ -59,7 +62,11 @@ export function normalizeAmazonItem(item, { category, locale = 'us', currency = 
     url,
   };
 
-  return category === 'ram' ? parseRamListing(raw) : parseStorageListing(raw);
+  return category === 'ram'
+    ? parseRamListing(raw)
+    : category === 'cpu'
+      ? parseCpuListing(raw)
+      : parseStorageListing(raw);
 }
 
 async function getAmazonAccessToken({ clientId, clientSecret, region }) {
@@ -88,7 +95,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
     slug: 'amazon',
     name: 'Amazon',
     kind: 'official_api',
-    categories: 'storage,ram',
+    categories: 'storage,ram,cpu',
     locale: 'us',
     batch: 1,
     website: 'https://www.amazon.com',

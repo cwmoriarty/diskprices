@@ -31,6 +31,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           item_count: 0,
           storage_count: 0,
           ram_count: 0,
+          cpu_count: 0,
           last_sync_at: null,
           last_error: null,
         });
@@ -44,6 +45,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
         replaceRetailerListings(db, adapter.slug, listings);
         const storageCount = listings.filter((x) => x.category === 'storage').length;
         const ramCount = listings.filter((x) => x.category === 'ram').length;
+        const cpuCount = listings.filter((x) => x.category === 'cpu').length;
 
         upsertSource(db, {
           slug: adapter.slug,
@@ -59,6 +61,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           item_count: listings.length,
           storage_count: storageCount,
           ram_count: ramCount,
+          cpu_count: cpuCount,
           last_sync_at: now,
           last_error: warnings.length ? warnings.slice(0, 2).join('; ') : null,
         });
@@ -70,9 +73,10 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           count: listings.length,
           storageCount,
           ramCount,
+          cpuCount,
           warnings: warnings.length,
         });
-        logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram)`);
+        logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram, ${cpuCount} cpu)`);
       } catch (err) {
         const now = new Date().toISOString();
         upsertSource(db, {
@@ -89,6 +93,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           item_count: 0,
           storage_count: 0,
           ram_count: 0,
+          cpu_count: 0,
           last_sync_at: now,
           last_error: err.message,
         });

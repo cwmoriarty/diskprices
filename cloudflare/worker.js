@@ -65,6 +65,7 @@ function toPublicSource(src) {
     item_count: src.item_count || 0,
     storage_count: src.storage_count || 0,
     ram_count: src.ram_count || 0,
+    cpu_count: src.cpu_count || 0,
     last_sync_at: src.last_sync_at || null,
   };
 }
@@ -72,6 +73,7 @@ function toPublicSource(src) {
 async function rebuildUnifiedCatalog(kv, allAdapters) {
   const allStorage = [];
   const allRam = [];
+  const allCpu = [];
   const allSources = [];
 
   for (const adapter of allAdapters) {
@@ -85,6 +87,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
     const items = Array.isArray(rawItems) ? rawItems : [];
     for (const item of items) {
       if (item.category === "ram") allRam.push(item);
+      else if (item.category === "cpu") allCpu.push(item);
       else allStorage.push(item);
     }
 
@@ -103,6 +106,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
           item_count: items.length,
           storage_count: items.filter((i) => i.category === "storage").length,
           ram_count: items.filter((i) => i.category === "ram").length,
+          cpu_count: items.filter((i) => i.category === "cpu").length,
           last_sync_at: null,
         })
       );
@@ -112,6 +116,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
   const byBestValue = (a, b) => a.price_per_gb - b.price_per_gb || a.total_price - b.total_price;
   allStorage.sort(byBestValue);
   allRam.sort(byBestValue);
+  allCpu.sort(byBestValue);
   allSources.sort((a, b) => (b.item_count - a.item_count) || a.name.localeCompare(b.name));
 
   const generatedAt = new Date().toISOString();
@@ -143,6 +148,19 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
       })
     ),
     kv.put(
+      "catalog:cpu",
+      JSON.stringify({
+        category: "cpu",
+        locale: "all",
+        generatedAt,
+        liveApi: false,
+        edgeSync: true,
+        count: allCpu.length,
+        items: allCpu,
+        sources: allSources,
+      })
+    ),
+    kv.put(
       "catalog:sources",
       JSON.stringify({
         generatedAt,
@@ -153,7 +171,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
     ),
   ]);
 
-  return { generatedAt, storageCount: allStorage.length, ramCount: allRam.length };
+  return { generatedAt, storageCount: allStorage.length, ramCount: allRam.length, cpuCount: allCpu.length };
 }
 
 async function runEdgeSync(env, batchFilter) {
@@ -201,6 +219,7 @@ async function runEdgeSync(env, batchFilter) {
       const now = new Date().toISOString();
       const storageCount = enriched.filter((x) => x.category === "storage").length;
       const ramCount = enriched.filter((x) => x.category === "ram").length;
+      const cpuCount = enriched.filter((x) => x.category === "cpu").length;
 
       await Promise.all([
         kv.put(`retailer:${adapter.slug}`, JSON.stringify(enriched)),
@@ -220,6 +239,7 @@ async function runEdgeSync(env, batchFilter) {
             item_count: enriched.length,
             storage_count: storageCount,
             ram_count: ramCount,
+            cpu_count: cpuCount,
             last_sync_at: now,
             last_error: warnings.length ? warnings.slice(0, 2).join("; ") : null,
           })
@@ -337,9 +357,12 @@ export default {
 
     // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots
     if (env.CATALOG_KV && url.pathname === "/api/health") {
-      const src = await env.CATALOG_KV.get("catalog:sources", "json");
-      const storage = await env.CATALOG_KV.get("catalog:storage", "json");
-      const ram = await env.CATALOG_KV.get("catalog:ram", "json");
+      const [src, storage, ram, cpu] = await Promise.all([
+        env.CATALOG_KV.get("catalog:sources", "json"),
+        env.CATALOG_KV.get("catalog:storage", "json"),
+        env.CATALOG_KV.get("catalog:ram", "json"),
+        env.CATALOG_KV.get("catalog:cpu", "json"),
+      ]);
       return jsonResponse(
         {
           ok: true,
@@ -348,6 +371,7 @@ export default {
           counts: {
             storage: storage?.count ?? 0,
             ram: ram?.count ?? 0,
+            cpu: cpu?.count ?? 0,
           },
         },
         200,
@@ -355,12 +379,20 @@ export default {
       );
     }
 
-    if (env.CATALOG_KV && (url.pathname === "/api/listings/storage" || url.pathname === "/api/listings/ram" || url.pathname === "/api/sources")) {
+    if (
+      env.CATALOG_KV &&
+      (url.pathname === "/api/listings/storage" ||
+        url.pathname === "/api/listings/ram" ||
+        url.pathname === "/api/listings/cpu" ||
+        url.pathname === "/api/sources")
+    ) {
       const key = url.pathname === "/api/listings/ram"
         ? "catalog:ram"
-        : url.pathname === "/api/sources"
-          ? "catalog:sources"
-          : "catalog:storage";
+        : url.pathname === "/api/listings/cpu"
+          ? "catalog:cpu"
+          : url.pathname === "/api/sources"
+            ? "catalog:sources"
+            : "catalog:storage";
       const cached = await env.CATALOG_KV.get(key, "text");
       if (cached) {
         return new Response(request.method === "HEAD" ? null : cached, {

@@ -16,13 +16,85 @@ export function openDb(dbPath = DEFAULT_DB_PATH) {
   return db;
 }
 
+const LISTINGS_DDL = `
+  CREATE TABLE IF NOT EXISTS listings (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL CHECK(category IN ('storage', 'ram', 'cpu')),
+    retailer TEXT NOT NULL,
+    retailer_name TEXT NOT NULL,
+    locale TEXT NOT NULL DEFAULT 'us',
+    currency TEXT NOT NULL DEFAULT 'USD',
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    brand TEXT NOT NULL DEFAULT '',
+    sku TEXT NOT NULL DEFAULT '',
+    price REAL NOT NULL,
+    shipping REAL NOT NULL DEFAULT 0,
+    total_price REAL NOT NULL,
+    prev_price REAL,
+    capacity_gb REAL NOT NULL,
+    price_per_gb REAL NOT NULL,
+    price_per_tb REAL NOT NULL,
+    condition TEXT NOT NULL DEFAULT 'new',
+    warranty TEXT NOT NULL DEFAULT '',
+    in_stock INTEGER NOT NULL DEFAULT 1,
+    buying_option TEXT NOT NULL DEFAULT 'buy_now',
+    seller TEXT NOT NULL DEFAULT '',
+    seller_rating REAL,
+
+    -- Storage-specific metadata
+    disk_type TEXT NOT NULL DEFAULT '',
+    form_factor TEXT NOT NULL DEFAULT '',
+    technology TEXT NOT NULL DEFAULT '',
+    interface TEXT NOT NULL DEFAULT '',
+    rpm INTEGER,
+    recording_tech TEXT NOT NULL DEFAULT '',
+
+    -- RAM-specific metadata
+    ram_type TEXT NOT NULL DEFAULT '',
+    ram_form_factor TEXT NOT NULL DEFAULT '',
+    ecc INTEGER NOT NULL DEFAULT 0,
+    buffered TEXT NOT NULL DEFAULT '',
+    speed_mts INTEGER,
+    cas_latency INTEGER,
+    modules INTEGER,
+    module_gb REAL,
+    kit_label TEXT NOT NULL DEFAULT '',
+
+    -- CPU-specific metadata
+    cpu_model TEXT NOT NULL DEFAULT '',
+    cpu_socket TEXT NOT NULL DEFAULT '',
+    cpu_cores INTEGER,
+    cpu_threads INTEGER,
+    cpu_base_ghz REAL,
+    cpu_tdp INTEGER,
+    passmark_score INTEGER,
+    passmark_single INTEGER,
+    gb6_multi INTEGER,
+    gb6_single INTEGER,
+    price_per_passmark_1k REAL,
+    price_per_gb6_1k REAL,
+    price_per_gb6_single_1k REAL,
+    price_per_core REAL,
+
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_listings_cat_ppgb
+    ON listings(category, in_stock, price_per_gb ASC);
+  CREATE INDEX IF NOT EXISTS idx_listings_retailer
+    ON listings(retailer, category);
+  CREATE INDEX IF NOT EXISTS idx_listings_locale
+    ON listings(locale, category);
+`;
+
 export function initSchema(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS sources (
       slug TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       kind TEXT NOT NULL,
-      categories TEXT NOT NULL DEFAULT 'storage,ram',
+      categories TEXT NOT NULL DEFAULT 'storage,ram,cpu',
       locale TEXT NOT NULL DEFAULT 'us',
       website TEXT NOT NULL DEFAULT '',
       enabled INTEGER NOT NULL DEFAULT 1,
@@ -32,69 +104,61 @@ export function initSchema(db) {
       item_count INTEGER NOT NULL DEFAULT 0,
       storage_count INTEGER NOT NULL DEFAULT 0,
       ram_count INTEGER NOT NULL DEFAULT 0,
+      cpu_count INTEGER NOT NULL DEFAULT 0,
       last_sync_at TEXT,
       last_error TEXT
     );
-
-    CREATE TABLE IF NOT EXISTS listings (
-      id TEXT PRIMARY KEY,
-      category TEXT NOT NULL CHECK(category IN ('storage', 'ram')),
-      retailer TEXT NOT NULL,
-      retailer_name TEXT NOT NULL,
-      locale TEXT NOT NULL DEFAULT 'us',
-      currency TEXT NOT NULL DEFAULT 'USD',
-      title TEXT NOT NULL,
-      url TEXT NOT NULL,
-      brand TEXT NOT NULL DEFAULT '',
-      sku TEXT NOT NULL DEFAULT '',
-      price REAL NOT NULL,
-      shipping REAL NOT NULL DEFAULT 0,
-      total_price REAL NOT NULL,
-      prev_price REAL,
-      capacity_gb REAL NOT NULL,
-      price_per_gb REAL NOT NULL,
-      price_per_tb REAL NOT NULL,
-      condition TEXT NOT NULL DEFAULT 'new',
-      warranty TEXT NOT NULL DEFAULT '',
-      in_stock INTEGER NOT NULL DEFAULT 1,
-      buying_option TEXT NOT NULL DEFAULT 'buy_now',
-      seller TEXT NOT NULL DEFAULT '',
-      seller_rating REAL,
-
-      -- Storage-specific metadata
-      disk_type TEXT NOT NULL DEFAULT '',
-      form_factor TEXT NOT NULL DEFAULT '',
-      technology TEXT NOT NULL DEFAULT '',
-      interface TEXT NOT NULL DEFAULT '',
-      rpm INTEGER,
-      recording_tech TEXT NOT NULL DEFAULT '',
-
-      -- RAM-specific metadata
-      ram_type TEXT NOT NULL DEFAULT '',
-      ram_form_factor TEXT NOT NULL DEFAULT '',
-      ecc INTEGER NOT NULL DEFAULT 0,
-      buffered TEXT NOT NULL DEFAULT '',
-      speed_mts INTEGER,
-      cas_latency INTEGER,
-      modules INTEGER,
-      module_gb REAL,
-      kit_label TEXT NOT NULL DEFAULT '',
-
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_listings_cat_ppgb
-      ON listings(category, in_stock, price_per_gb ASC);
-    CREATE INDEX IF NOT EXISTS idx_listings_retailer
-      ON listings(retailer, category);
-    CREATE INDEX IF NOT EXISTS idx_listings_locale
-      ON listings(locale, category);
   `);
 
-  // Safe schema migration for existing SQLite databases created before prev_price
-  const cols = db.prepare('PRAGMA table_info(listings)').all();
-  if (!cols.some((c) => c.name === 'prev_price')) {
-    db.exec('ALTER TABLE listings ADD COLUMN prev_price REAL;');
+  const srcCols = db.prepare('PRAGMA table_info(sources)').all();
+  if (!srcCols.some((c) => c.name === 'cpu_count')) {
+    db.exec('ALTER TABLE sources ADD COLUMN cpu_count INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  // Detect existing listings table with legacy CHECK constraint lacking 'cpu'
+  const existing = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='listings'").get();
+  if (existing && !existing.sql.includes("'cpu'")) {
+    const oldCols = db.prepare('PRAGMA table_info(listings)').all().map((c) => c.name);
+    const keepCols = oldCols.join(', ');
+    db.exec('BEGIN');
+    try {
+      db.exec('ALTER TABLE listings RENAME TO listings_old;');
+      db.exec(LISTINGS_DDL);
+      db.exec(`INSERT INTO listings (${keepCols}) SELECT ${keepCols} FROM listings_old;`);
+      db.exec('DROP TABLE listings_old;');
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    return;
+  }
+
+  db.exec(LISTINGS_DDL);
+
+  // Safe column migrations for existing databases
+  const cols = new Set(db.prepare('PRAGMA table_info(listings)').all().map((c) => c.name));
+  const migrations = [
+    ['prev_price', 'REAL'],
+    ['cpu_model', "TEXT NOT NULL DEFAULT ''"],
+    ['cpu_socket', "TEXT NOT NULL DEFAULT ''"],
+    ['cpu_cores', 'INTEGER'],
+    ['cpu_threads', 'INTEGER'],
+    ['cpu_base_ghz', 'REAL'],
+    ['cpu_tdp', 'INTEGER'],
+    ['passmark_score', 'INTEGER'],
+    ['passmark_single', 'INTEGER'],
+    ['gb6_multi', 'INTEGER'],
+    ['gb6_single', 'INTEGER'],
+    ['price_per_passmark_1k', 'REAL'],
+    ['price_per_gb6_1k', 'REAL'],
+    ['price_per_gb6_single_1k', 'REAL'],
+    ['price_per_core', 'REAL'],
+  ];
+  for (const [name, typeDef] of migrations) {
+    if (!cols.has(name)) {
+      db.exec(`ALTER TABLE listings ADD COLUMN ${name} ${typeDef};`);
+    }
   }
 }
 
@@ -103,11 +167,11 @@ export function upsertSource(db, source) {
     INSERT INTO sources (
       slug, name, kind, categories, locale, website,
       enabled, configured, requires_keys, status,
-      item_count, storage_count, ram_count, last_sync_at, last_error
+      item_count, storage_count, ram_count, cpu_count, last_sync_at, last_error
     ) VALUES (
       @slug, @name, @kind, @categories, @locale, @website,
       @enabled, @configured, @requires_keys, @status,
-      @item_count, @storage_count, @ram_count, @last_sync_at, @last_error
+      @item_count, @storage_count, @ram_count, @cpu_count, @last_sync_at, @last_error
     )
     ON CONFLICT(slug) DO UPDATE SET
       name = excluded.name,
@@ -122,6 +186,7 @@ export function upsertSource(db, source) {
       item_count = excluded.item_count,
       storage_count = excluded.storage_count,
       ram_count = excluded.ram_count,
+      cpu_count = excluded.cpu_count,
       last_sync_at = excluded.last_sync_at,
       last_error = excluded.last_error
   `);
@@ -130,7 +195,7 @@ export function upsertSource(db, source) {
     slug: source.slug,
     name: source.name,
     kind: source.kind,
-    categories: source.categories ?? 'storage,ram',
+    categories: source.categories ?? 'storage,ram,cpu',
     locale: source.locale ?? 'us',
     website: source.website ?? '',
     enabled: source.enabled ? 1 : 0,
@@ -140,6 +205,7 @@ export function upsertSource(db, source) {
     item_count: source.item_count ?? 0,
     storage_count: source.storage_count ?? 0,
     ram_count: source.ram_count ?? 0,
+    cpu_count: source.cpu_count ?? 0,
     last_sync_at: source.last_sync_at ?? null,
     last_error: source.last_error ?? null,
   });
@@ -161,6 +227,9 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       condition, warranty, in_stock, buying_option, seller, seller_rating,
       disk_type, form_factor, technology, interface, rpm, recording_tech,
       ram_type, ram_form_factor, ecc, buffered, speed_mts, cas_latency, modules, module_gb, kit_label,
+      cpu_model, cpu_socket, cpu_cores, cpu_threads, cpu_base_ghz, cpu_tdp,
+      passmark_score, passmark_single, gb6_multi, gb6_single,
+      price_per_passmark_1k, price_per_gb6_1k, price_per_gb6_single_1k, price_per_core,
       updated_at
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
@@ -169,6 +238,9 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       @condition, @warranty, @in_stock, @buying_option, @seller, @seller_rating,
       @disk_type, @form_factor, @technology, @interface, @rpm, @recording_tech,
       @ram_type, @ram_form_factor, @ecc, @buffered, @speed_mts, @cas_latency, @modules, @module_gb, @kit_label,
+      @cpu_model, @cpu_socket, @cpu_cores, @cpu_threads, @cpu_base_ghz, @cpu_tdp,
+      @passmark_score, @passmark_single, @gb6_multi, @gb6_single,
+      @price_per_passmark_1k, @price_per_gb6_1k, @price_per_gb6_single_1k, @price_per_core,
       @updated_at
     )
   `);
@@ -202,7 +274,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         shipping: row.shipping ?? 0,
         total_price: row.total_price,
         prev_price: prevPrice,
-        capacity_gb: row.capacity_gb,
+        capacity_gb: row.capacity_gb ?? 0,
         price_per_gb: row.price_per_gb,
         price_per_tb: row.price_per_tb,
         condition: row.condition ?? 'new',
@@ -226,6 +298,20 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         modules: row.modules ?? null,
         module_gb: row.module_gb ?? null,
         kit_label: row.kit_label ?? '',
+        cpu_model: row.cpu_model ?? '',
+        cpu_socket: row.cpu_socket ?? '',
+        cpu_cores: row.cpu_cores ?? null,
+        cpu_threads: row.cpu_threads ?? null,
+        cpu_base_ghz: row.cpu_base_ghz ?? null,
+        cpu_tdp: row.cpu_tdp ?? null,
+        passmark_score: row.passmark_score ?? null,
+        passmark_single: row.passmark_single ?? null,
+        gb6_multi: row.gb6_multi ?? null,
+        gb6_single: row.gb6_single ?? null,
+        price_per_passmark_1k: row.price_per_passmark_1k ?? null,
+        price_per_gb6_1k: row.price_per_gb6_1k ?? null,
+        price_per_gb6_single_1k: row.price_per_gb6_single_1k ?? null,
+        price_per_core: row.price_per_core ?? null,
         updated_at: row.updated_at ?? new Date().toISOString(),
       });
     }

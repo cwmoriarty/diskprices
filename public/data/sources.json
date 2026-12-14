@@ -1,19 +1,20 @@
 {
-  "generatedAt": "2026-12-14T07:19:48.406Z",
+  "generatedAt": "2026-12-14T08:37:50.644Z",
   "syncing": false,
   "sources": [
     {
       "slug": "serverpartdeals",
       "name": "ServerPartDeals",
       "kind": "storefront_json",
-      "categories": "storage,ram",
+      "categories": "storage,ram,cpu",
       "locale": "us",
       "website": "https://serverpartdeals.com",
       "status": "ok",
-      "item_count": 369,
+      "item_count": 370,
       "storage_count": 338,
       "ram_count": 31,
-      "last_sync_at": "2026-12-14T06:46:33.669Z"
+      "cpu_count": 1,
+      "last_sync_at": "2026-12-14T08:37:50.088Z"
     },
     {
       "slug": "timetec",
@@ -26,7 +27,8 @@
       "item_count": 215,
       "storage_count": 62,
       "ram_count": 153,
-      "last_sync_at": "2026-12-14T06:46:32.285Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:48.657Z"
     },
     {
       "slug": "atechmemory",
@@ -39,7 +41,36 @@
       "item_count": 211,
       "storage_count": 0,
       "ram_count": 211,
-      "last_sync_at": "2026-12-14T06:46:32.551Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:49.114Z"
+    },
+    {
+      "slug": "bytestock",
+      "name": "Bytestock",
+      "kind": "storefront_json",
+      "categories": "cpu",
+      "locale": "us",
+      "website": "https://bytestock.com",
+      "status": "ok",
+      "item_count": 211,
+      "storage_count": 0,
+      "ram_count": 0,
+      "cpu_count": 211,
+      "last_sync_at": "2026-12-14T08:37:49.426Z"
+    },
+    {
+      "slug": "core4solutions",
+      "name": "Core 4 Solutions",
+      "kind": "storefront_json",
+      "categories": "cpu",
+      "locale": "us",
+      "website": "https://core4solutions.com",
+      "status": "ok",
+      "item_count": 211,
+      "storage_count": 0,
+      "ram_count": 0,
+      "cpu_count": 211,
+      "last_sync_at": "2026-12-14T08:37:49.235Z"
     },
     {
       "slug": "vcolor",
@@ -52,7 +83,8 @@
       "item_count": 133,
       "storage_count": 0,
       "ram_count": 133,
-      "last_sync_at": "2026-12-14T06:46:32.418Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:48.602Z"
     },
     {
       "slug": "waterpanther",
@@ -65,7 +97,22 @@
       "item_count": 110,
       "storage_count": 110,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.564Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:48.900Z"
+    },
+    {
+      "slug": "savemyserver",
+      "name": "SaveMyServer",
+      "kind": "storefront_json",
+      "categories": "storage,ram,cpu",
+      "locale": "us",
+      "website": "https://savemyserver.com",
+      "status": "ok",
+      "item_count": 100,
+      "storage_count": 14,
+      "ram_count": 8,
+      "cpu_count": 78,
+      "last_sync_at": "2026-12-14T08:37:49.412Z"
     },
     {
       "slug": "siliconpower",
@@ -75,10 +122,11 @@
       "locale": "us",
       "website": "https://sp-siliconpower.com",
       "status": "ok",
-      "item_count": 94,
+      "item_count": 93,
       "storage_count": 54,
-      "ram_count": 40,
-      "last_sync_at": "2026-12-14T06:46:34.231Z"
+      "ram_count": 39,
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:50.504Z"
     },
     {
       "slug": "nemixram",
@@ -91,7 +139,8 @@
       "item_count": 86,
       "storage_count": 0,
       "ram_count": 86,
-      "last_sync_at": "2026-12-14T06:46:32.872Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:49.251Z"
     },
     {
       "slug": "oyendigital",
@@ -104,20 +153,22 @@
       "item_count": 48,
       "storage_count": 48,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.391Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:48.783Z"
     },
     {
-      "slug": "savemyserver",
-      "name": "SaveMyServer",
+      "slug": "aaawave",
+      "name": "AAAWave",
       "kind": "storefront_json",
-      "categories": "storage,ram",
+      "categories": "cpu",
       "locale": "us",
-      "website": "https://savemyserver.com",
+      "website": "https://aaawave.com",
       "status": "ok",
-      "item_count": 22,
-      "storage_count": 14,
-      "ram_count": 8,
-      "last_sync_at": "2026-12-14T06:46:32.590Z"
+      "item_count": 39,
+      "storage_count": 0,
+      "ram_count": 0,
+      "cpu_count": 39,
+      "last_sync_at": "2026-12-14T08:37:48.674Z"
     },
     {
       "slug": "cloudninjas",
@@ -130,7 +181,22 @@
       "item_count": 18,
       "storage_count": 18,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.348Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:48.792Z"
+    },
+    {
+      "slug": "computerciti",
+      "name": "ComputerCiti",
+      "kind": "storefront_json",
+      "categories": "cpu",
+      "locale": "us",
+      "website": "https://computerciti.com",
+      "status": "ok",
+      "item_count": 3,
+      "storage_count": 0,
+      "ram_count": 0,
+      "cpu_count": 3,
+      "last_sync_at": "2026-12-14T08:37:48.562Z"
     },
     {
       "slug": "sabrent",
@@ -143,7 +209,8 @@
       "item_count": 1,
       "storage_count": 1,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.933Z"
+      "cpu_count": 0,
+      "last_sync_at": "2026-12-14T08:37:49.351Z"
     }
   ]
 }

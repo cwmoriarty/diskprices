@@ -1052,6 +1052,10 @@ h1 {
   align-items: start;
 }
 
+.extras-strip.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .tool-disclosure {
   background-color: var(--card);
   border: 1px solid var(--border);
