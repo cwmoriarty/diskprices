@@ -2,7 +2,8 @@ import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
 import { parseGpuListing } from '../parsers/gpu.mjs';
-import { buildAmazonAffiliateUrl } from '../../public/affiliate.mjs';
+import { DEFAULT_AFFILIATE_CONFIG, buildAmazonAffiliateUrl } from '../../public/affiliate.mjs';
+import { AMAZON_CURATED_STORAGE } from '../data/amazon-curated.mjs';
 
 const REGION_TOKEN_URL = {
   na: 'https://api.amazon.com/auth/o2/token',
@@ -98,7 +99,38 @@ async function getAmazonAccessToken({ clientId, clientSecret, region }) {
   return data.access_token;
 }
 
+export function normalizeCuratedAmazonRow(row, partnerTag = DEFAULT_AFFILIATE_CONFIG.amazonTag) {
+  if (!row || !row.asin || !row.title || !Number.isFinite(row.price) || row.price <= 0) return null;
+  const rawUrl = `https://www.amazon.com/dp/${row.asin}`;
+  const url = buildAmazonAffiliateUrl(rawUrl, { amazonTag: partnerTag || DEFAULT_AFFILIATE_CONFIG.amazonTag }).url;
+  const condStr = row.condition || 'Used';
+  const raw = {
+    retailer: 'amazon',
+    retailerName: 'Amazon',
+    externalId: `${row.asin}-${condStr.toLowerCase()}`,
+    locale: 'us',
+    currency: 'USD',
+    title: row.title,
+    sku: row.asin,
+    price: row.price,
+    shipping: 0,
+    condition: condStr,
+    defaultCondition: condStr.toLowerCase() === 'new' ? 'new' : 'used',
+    warranty: row.warranty || '',
+    inStock: true,
+    url,
+    imageUrl: '',
+  };
+  return parseStorageListing(raw);
+}
+
 export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
+  const hasApiKeys = () => Boolean(
+    runtimeEnv.AMAZON_CREATORS_CREDENTIAL_ID &&
+    runtimeEnv.AMAZON_CREATORS_CREDENTIAL_SECRET &&
+    runtimeEnv.AMAZON_PARTNER_TAG
+  );
+
   return {
     slug: 'amazon',
     name: 'Amazon',
@@ -109,18 +141,19 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
     website: 'https://www.amazon.com',
     requiresKeys: 'AMAZON_CREATORS_CREDENTIAL_ID,AMAZON_CREATORS_CREDENTIAL_SECRET,AMAZON_PARTNER_TAG',
     isConfigured() {
-      return Boolean(
-        runtimeEnv.AMAZON_CREATORS_CREDENTIAL_ID &&
-        runtimeEnv.AMAZON_CREATORS_CREDENTIAL_SECRET &&
-        runtimeEnv.AMAZON_PARTNER_TAG
-      );
+      return hasApiKeys() || AMAZON_CURATED_STORAGE.length > 0;
     },
     async sync() {
       const clientId = runtimeEnv.AMAZON_CREATORS_CREDENTIAL_ID;
       const clientSecret = runtimeEnv.AMAZON_CREATORS_CREDENTIAL_SECRET;
-      const partnerTag = runtimeEnv.AMAZON_PARTNER_TAG;
-      if (!clientId || !clientSecret || !partnerTag) {
-        return { listings: [], skipped: true };
+      const partnerTag = runtimeEnv.AMAZON_PARTNER_TAG || DEFAULT_AFFILIATE_CONFIG.amazonTag;
+      if (!clientId || !clientSecret || !runtimeEnv.AMAZON_PARTNER_TAG) {
+        const listings = [];
+        for (const row of AMAZON_CURATED_STORAGE) {
+          const parsed = normalizeCuratedAmazonRow(row, partnerTag);
+          if (parsed) listings.push(parsed);
+        }
+        return { listings, warnings: [] };
       }
 
       const region = (runtimeEnv.AMAZON_REGION || 'na').toLowerCase();
