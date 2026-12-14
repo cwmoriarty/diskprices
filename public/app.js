@@ -739,7 +739,30 @@ const CLEAN_PATH_PRESETS = {
   },
 };
 
+const PRODUCTION_DOMAIN_CATEGORY = {
+  'diskprices.app': 'storage',
+  'ramprices.app': 'ram',
+  'cpuprices.app': 'cpu',
+};
+
+function getHostCategory() {
+  const host = (window.location.hostname || '').toLowerCase();
+  return PRODUCTION_DOMAIN_CATEGORY[host] || null;
+}
+
+function getCategoryExternalUrl(cat) {
+  const host = (window.location.hostname || '').toLowerCase();
+  if (!(host in PRODUCTION_DOMAIN_CATEGORY)) return null;
+  if (cat === 'ram' && host !== 'ramprices.app') return 'https://ramprices.app/';
+  if (cat === 'cpu' && host !== 'cpuprices.app') return 'https://cpuprices.app/';
+  if (cat === 'storage' && host !== 'diskprices.app') return 'https://diskprices.app/';
+  if (cat === 'gpu' && host !== 'diskprices.app') return 'https://diskprices.app/gpus';
+  return null;
+}
+
 function categoryBasePath(cat) {
+  const hostCat = getHostCategory();
+  if (hostCat === cat) return '/';
   if (cat === 'ram') return '/ram';
   if (cat === 'cpu') return '/cpus';
   if (cat === 'gpu') return '/gpus';
@@ -752,9 +775,10 @@ function readStateFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const rawCat = (params.get('c') || params.get('category') || '').toLowerCase();
   const normCat = rawCat === 'cpus' ? 'cpu' : rawCat === 'gpus' ? 'gpu' : rawCat;
+  const hostCat = getHostCategory();
   const cat = normCat === 'storage' || normCat === 'ram' || normCat === 'cpu' || normCat === 'gpu'
     ? normCat
-    : pathSpec?.category || 'storage';
+    : pathSpec?.category || hostCat || 'storage';
   state.category = cat;
   if (pathSpec?.apply) pathSpec.apply();
   state.locale = params.get('locale') || 'all';
@@ -3358,6 +3382,11 @@ function initTabs() {
         return;
       }
       if (els.breakdownMenu) els.breakdownMenu.hidden = true;
+      const extUrl = getCategoryExternalUrl(cat);
+      if (extUrl) {
+        window.location.href = extUrl;
+        return;
+      }
       selectCategory(cat);
     });
   }

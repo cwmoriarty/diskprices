@@ -351,9 +351,57 @@ export default {
     const url = new URL(request.url);
 
     // Canonical apex redirect: www.diskprices.app -> diskprices.app
+    // Canonicalize www.* -> apex
     if (url.hostname === "www.diskprices.app") {
       url.hostname = "diskprices.app";
       return Response.redirect(url.toString(), 301);
+    }
+    if (url.hostname === "www.ramprices.app") {
+      url.hostname = "ramprices.app";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.hostname === "www.cpuprices.app") {
+      url.hostname = "cpuprices.app";
+      return Response.redirect(url.toString(), 301);
+    }
+
+    // Canonicalize category paths across dedicated domains (ramprices.app, cpuprices.app, diskprices.app)
+    const cleanPath = url.pathname.replace(/\/+$/, "") || "/";
+    if (url.hostname === "diskprices.app") {
+      if (cleanPath === "/ram") {
+        const dest = new URL(`/${url.search}`, "https://ramprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+      if (cleanPath === "/cpus") {
+        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+    } else if (url.hostname === "ramprices.app") {
+      if (cleanPath === "/ram") {
+        const dest = new URL(`/${url.search}`, "https://ramprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+      if (cleanPath === "/cpus") {
+        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+      if (cleanPath === "/storage" || cleanPath === "/gpus") {
+        const dest = new URL(`${cleanPath === "/storage" ? "/" : cleanPath}${url.search}`, "https://diskprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+    } else if (url.hostname === "cpuprices.app") {
+      if (cleanPath === "/cpus") {
+        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+      if (cleanPath === "/ram") {
+        const dest = new URL(`/${url.search}`, "https://ramprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
+      if (cleanPath === "/storage" || cleanPath === "/gpus") {
+        const dest = new URL(`${cleanPath === "/storage" ? "/" : cleanPath}${url.search}`, "https://diskprices.app");
+        return Response.redirect(dest.toString(), 301);
+      }
     }
 
     // eBay Marketplace Account Deletion/Closure Notification webhook
@@ -544,7 +592,13 @@ export default {
     }
 
     // Route-aware SEO HTML rewriting for /, /storage, /ram, /cpus, /gpus, and preset landing pages
-    const seoRoute = resolveSeoRoute(url.pathname, url.searchParams);
+    const effectiveSeoPath =
+      cleanPath === "/" && url.hostname === "ramprices.app"
+        ? "/ram"
+        : cleanPath === "/" && url.hostname === "cpuprices.app"
+          ? "/cpus"
+          : url.pathname;
+    const seoRoute = resolveSeoRoute(effectiveSeoPath, url.searchParams);
     if (seoRoute) {
       try {
         const [upstream, catDoc, srcDoc] = await Promise.all([
