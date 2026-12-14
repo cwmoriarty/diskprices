@@ -312,7 +312,10 @@ body {
   top: 0;
   align-self: start;
   block-size: 100vh;
+  block-size: 100dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -403,12 +406,12 @@ body {
 .filters-form {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 0 0 auto;
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-sm);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .filters-card-head {

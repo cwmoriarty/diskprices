@@ -101,6 +101,7 @@ const STORAGE_COLUMNS = [
   { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
   { key: 'capacity_gb', label: 'Capacity', hint: 'Disk capacity — higher is better', type: 'number', numeric: true },
+  { key: 'interface', label: 'Interface', type: 'text' },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
   { key: 'title', label: 'Product', type: 'text' },
@@ -2505,6 +2506,7 @@ function buildRowElement(item) {
     });
     addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({ text: fmtStorageCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
+    addCell({ text: item.interface || '—', label: 'Interface' });
   } else if (state.category === 'ram') {
     addCell({
       label: '$/GB',
