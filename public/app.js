@@ -1220,7 +1220,7 @@ function renderFilterControls() {
   const items = getCurrentItems();
 
   els.searchInput.value = state.q;
-  els.localeSelect.value = state.locale;
+  if (els.localeSelect) els.localeSelect.value = state.locale;
   els.minCap.value = state.minCap;
   els.maxCap.value = state.maxCap;
   els.minPrice.value = state.minPrice;
@@ -3792,7 +3792,7 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.localeSelect.addEventListener('change', () => {
+  els.localeSelect?.addEventListener('change', () => {
     state.locale = els.localeSelect.value;
     state.showAll = false;
     applyAndRender();
