@@ -7,4 +7,6 @@ firebase-debug.*.log
 .firebase/
 node_modules/
 functions/node_modules/
+cloudflare/node_modules/
+cloudflare/.cloudflare/
 .DS_Store
