@@ -97,9 +97,18 @@ const RAM_FF_OPTIONS = [
 const RAM_FF_LABELS = Object.fromEntries(RAM_FF_OPTIONS.map((o) => [o.id, o.label]));
 const CONDITION_LABELS = Object.fromEntries(CONDITION_OPTIONS.map((o) => [o.id, o.label]));
 
+const VALUE_COLUMN = {
+  key: 'value_pct',
+  label: 'Value',
+  hint: 'Discount vs peer median — lower is better',
+  type: 'number',
+  numeric: true,
+};
+
 const STORAGE_COLUMNS = [
-  { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+  { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
+  VALUE_COLUMN,
   { key: 'capacity_gb', label: 'Capacity', hint: 'Disk capacity — higher is better', type: 'number', numeric: true },
   { key: 'interface', label: 'Interface', type: 'text' },
   { key: 'condition', label: 'Condition', type: 'text' },
@@ -108,8 +117,9 @@ const STORAGE_COLUMNS = [
 ];
 
 const RAM_COLUMNS = [
-  { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true, primary: true },
   { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+  { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true, primary: true },
+  VALUE_COLUMN,
   { key: 'capacity_gb', label: 'Capacity', hint: 'Memory capacity — higher is better', type: 'number', numeric: true },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
@@ -136,6 +146,12 @@ const CPU_SOCKET_GROUPS = [
 
 const ALL_CPU_SOCKETS = CPU_SOCKET_GROUPS.flatMap((g) => g.items);
 
+function formatCpuSocketLabel(sock) {
+  if (/^(AM|sTR|SP|TR)/i.test(sock)) return `AMD ${sock}`;
+  if (/^LGA/i.test(sock)) return `Intel ${sock}`;
+  return sock;
+}
+
 function getCpuPrimarySortKey(metric = state.cpuMetric) {
   if (metric === 'gb6_multi') return 'price_per_gb6_1k';
   if (metric === 'gb6_single') return 'price_per_gb6_single_1k';
@@ -152,9 +168,10 @@ function getCpuColumns(metric = state.cpuMetric) {
     ? { key: 'price_per_gb6_1k', label: '$/GB', hint: '$ per 1k Geekbench — lower is better', type: 'number', numeric: true }
     : { key: 'price_per_passmark_1k', label: '$/PM', hint: '$ per 1k PassMark — lower is better', type: 'number', numeric: true };
   return [
-    primaryCol,
-    secondaryCol,
     { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+    primaryCol,
+    VALUE_COLUMN,
+    secondaryCol,
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
     { key: 'title', label: 'Product', type: 'text' },
@@ -186,10 +203,11 @@ function getGpuColumns(metric = state.gpuMetric) {
     ? { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true }
     : { key: 'price_per_tflop', label: '$/TFLOP', hint: '$ per FP16 TFLOP — lower is better', type: 'number', numeric: true };
   return [
+    { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
     primaryCol,
+    VALUE_COLUMN,
     secondaryCol,
     tertiaryCol,
-    { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
     { key: 'title', label: 'Product', type: 'text' },
@@ -391,6 +409,7 @@ const els = {
   clearPriceBtn: document.getElementById('clear-price-btn'),
   conditionList: document.getElementById('condition-list'),
   retailerList: document.getElementById('retailer-list'),
+  brandFilterLabel: document.getElementById('brand-filter-label'),
   brandMiniActions: document.getElementById('brand-mini-actions'),
   brandSelectWrap: document.getElementById('brand-select-wrap'),
   brandSelect: document.getElementById('brand-select'),
@@ -805,7 +824,7 @@ function readStateFromUrl() {
   state.ramMaxSlots = Number(params.get('slots') || 0);
   state.gpuTargetVram = params.get('vram_target') || '';
   state.gpuMaxCards = Number(params.get('max_cards') || 0);
-  if ((cat === 'storage' && state.raidTargetTb) || (cat === 'ram' && state.ramTargetGb) || (cat === 'gpu' && state.gpuTargetVram)) {
+  if (els.plannerDetails && ((cat === 'storage' && state.raidTargetTb) || (cat === 'ram' && state.ramTargetGb) || (cat === 'gpu' && state.gpuTargetVram))) {
     els.plannerDetails.open = true;
   }
   if (params.has('ecc')) state.ecc = params.get('ecc') || 'all';
@@ -981,10 +1000,10 @@ function updateTabCountBadges() {
   const rCount = state.itemsByCategory.ram.length;
   const cCount = state.itemsByCategory.cpu.length;
   const gCount = state.itemsByCategory.gpu.length;
-  if (sCount > 0) els.tabStorageCount.textContent = sCount.toLocaleString();
-  if (rCount > 0) els.tabRamCount.textContent = rCount.toLocaleString();
-  if (cCount > 0) els.tabCpuCount.textContent = cCount.toLocaleString();
-  if (gCount > 0) els.tabGpuCount.textContent = gCount.toLocaleString();
+  if (sCount > 0 && els.tabStorageCount) els.tabStorageCount.textContent = sCount.toLocaleString();
+  if (rCount > 0 && els.tabRamCount) els.tabRamCount.textContent = rCount.toLocaleString();
+  if (cCount > 0 && els.tabCpuCount) els.tabCpuCount.textContent = cCount.toLocaleString();
+  if (gCount > 0 && els.tabGpuCount) els.tabGpuCount.textContent = gCount.toLocaleString();
 }
 
 function getCurrentItems() {
@@ -1130,12 +1149,21 @@ function getFilteredItems() {
   });
 }
 
+function getItemSortVal(item, key) {
+  if (key === 'value_pct') {
+    const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+    const info = evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
+    return Number.isFinite(info?.discountPct) ? info.discountPct : NaN;
+  }
+  return item[key];
+}
+
 function compareItems(a, b, key, dir) {
   const factor = dir === 'ascending' ? 1 : -1;
   const cols = getActiveColumns();
   const col = cols.find((c) => c.key === key) || cols[0];
-  const av = a[key];
-  const bv = b[key];
+  const av = getItemSortVal(a, key);
+  const bv = getItemSortVal(b, key);
 
   if (col.type === 'number') {
     const an = av == null || av === '' ? NaN : Number(av);
@@ -1184,11 +1212,7 @@ function makeCheckboxRow({ id, name, value, label, count, checked, dotClass = ''
     left.append(input, span);
   }
 
-  const countEl = document.createElement('span');
-  countEl.className = 'check-row-count tabular';
-  countEl.textContent = String(count);
-
-  row.append(left, countEl);
+  row.append(left);
   return row;
 }
 
@@ -1292,6 +1316,9 @@ function renderFilterControls() {
   }
   const sortedBrands = [...brandCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const useBrandChecks = state.category === 'cpu' || state.category === 'gpu';
+  if (els.brandFilterLabel) {
+    els.brandFilterLabel.textContent = state.category === 'cpu' ? 'Platform' : 'Brand';
+  }
   els.brandSelectWrap.hidden = useBrandChecks;
   els.brandCheckList.hidden = !useBrandChecks;
   els.brandMiniActions.hidden = !useBrandChecks;
@@ -1321,9 +1348,9 @@ function renderFilterControls() {
       )
     );
   } else {
-    const brandOptions = [new Option(`All brands (${brandCounts.size})`, 'all')];
-    for (const [b, cnt] of sortedBrands) {
-      brandOptions.push(new Option(`${b} (${cnt})`, b));
+    const brandOptions = [new Option('All brands', 'all')];
+    for (const [b] of sortedBrands) {
+      brandOptions.push(new Option(b, b));
     }
     els.brandSelect.replaceChildren(...brandOptions);
     els.brandSelect.value = brandCounts.has(state.brand) ? state.brand : 'all';
@@ -1347,8 +1374,8 @@ function renderFilterControls() {
       if (!item.drive_count || item.drive_count <= 1) singleTotal++;
     }
     const ifaceOptions = [new Option('Interface: Any', 'all')];
-    for (const [ifName, cnt] of [...ifaceCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-      ifaceOptions.push(new Option(`${ifName} (${cnt})`, ifName));
+    for (const [ifName] of [...ifaceCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+      ifaceOptions.push(new Option(ifName, ifName));
     }
     els.interfaceSelect.replaceChildren(...ifaceOptions);
     els.interfaceSelect.value = ifaceCounts.has(state.iface) ? state.iface : 'all';
@@ -1358,15 +1385,15 @@ function renderFilterControls() {
       for (const opt of DRIVE_KIND_OPTIONS) {
         const cnt = kindCounts.get(opt.id) || 0;
         if (cnt > 0 || state.driveKind === opt.id) {
-          kindOptions.push(new Option(`${opt.label} (${cnt})`, opt.id));
+          kindOptions.push(new Option(opt.label, opt.id));
         }
       }
       els.driveKindSelect.replaceChildren(...kindOptions);
       els.driveKindSelect.value = kindCounts.has(state.driveKind) ? state.driveKind : 'all';
     }
 
-    els.cmrOnly.checked = state.cmrOnly;
-    els.cmrCount.textContent = String(cmrTotal);
+    if (els.cmrOnly) els.cmrOnly.checked = state.cmrOnly;
+    if (els.cmrCount) els.cmrCount.textContent = String(cmrTotal);
     if (els.hideArrayPulls) els.hideArrayPulls.checked = state.hideArrayPulls;
     if (els.arrayPullCount) els.arrayPullCount.textContent = String(items.length - arrayPullTotal);
     if (els.singleDrivesOnly) els.singleDrivesOnly.checked = state.singleDrivesOnly;
@@ -1467,7 +1494,7 @@ function renderFilterControls() {
     els.minSpeedSelect.value = String(state.minSpeed);
     els.kitSelect.value = state.kit;
   } else if (state.category === 'cpu') {
-    els.cpuBenchOnly.checked = state.cpuBenchOnly;
+    if (els.cpuBenchOnly) els.cpuBenchOnly.checked = state.cpuBenchOnly;
     let benchCount = 0;
     const sockCounts = new Map();
     for (const item of items) {
@@ -1475,7 +1502,7 @@ function renderFilterControls() {
       if (Number.isFinite(mVal) && mVal > 0) benchCount++;
       if (item.cpu_socket) sockCounts.set(item.cpu_socket, (sockCounts.get(item.cpu_socket) || 0) + 1);
     }
-    els.cpuBenchCount.textContent = String(benchCount);
+    if (els.cpuBenchCount) els.cpuBenchCount.textContent = String(benchCount);
 
     const allPresentSockets = [...sockCounts.keys()];
     const frag = document.createDocumentFragment();
@@ -1507,7 +1534,7 @@ function renderFilterControls() {
             id: `sock-${sock}`,
             name: 'cpu_socket',
             value: sock,
-            label: sock,
+            label: formatCpuSocketLabel(sock),
             count: sockCounts.get(sock) || 0,
             checked: state.cpuSockets === null || state.cpuSockets.has(sock),
             onChange: (checked) => {
@@ -1526,7 +1553,7 @@ function renderFilterControls() {
     }
     els.cpuSocketGroups.replaceChildren(frag);
   } else {
-    els.gpuBenchOnly.checked = state.gpuBenchOnly;
+    if (els.gpuBenchOnly) els.gpuBenchOnly.checked = state.gpuBenchOnly;
     if (els.gpuTensor3Only) els.gpuTensor3Only.checked = state.gpuTensor3Only;
     if (els.gpuCoolingSelect) els.gpuCoolingSelect.value = state.gpuCooling;
     if (els.gpuLowPowerOnly) els.gpuLowPowerOnly.checked = state.gpuLowPowerOnly;
@@ -1544,7 +1571,7 @@ function renderFilterControls() {
       if (item.gpu_form !== 'sxm') pcieCount++;
       if (item.gpu_tier) tierCounts.set(item.gpu_tier, (tierCounts.get(item.gpu_tier) || 0) + 1);
     }
-    els.gpuBenchCount.textContent = String(benchCount);
+    if (els.gpuBenchCount) els.gpuBenchCount.textContent = String(benchCount);
     if (els.gpuTensor3Count) els.gpuTensor3Count.textContent = String(tensor3Count);
     if (els.gpuLowPowerCount) els.gpuLowPowerCount.textContent = String(lowPowerCount);
     if (els.gpuPcieCount) els.gpuPcieCount.textContent = String(pcieCount);
@@ -1640,6 +1667,7 @@ function resetCategoryFilters() {
 }
 
 function renderPlannerControls() {
+  if (!els.plannerDetails) return;
   const hidePlanner = state.category === 'cpu';
   els.plannerDetails.hidden = hidePlanner;
   els.extrasStrip.classList.toggle('is-single', hidePlanner);
@@ -2486,7 +2514,20 @@ function buildRowElement(item) {
     }
   };
 
+  const addValueCell = (peerLabel) => {
+    addCell({
+      label: 'Value',
+      numeric: true,
+      rawValue: Number.isFinite(marketInfo?.discountPct) ? marketInfo.discountPct : '',
+      build: (td) => {
+        appendMarketPill(td, peerLabel);
+        if (!td.hasChildNodes()) td.textContent = '—';
+      },
+    });
+  };
+
   if (state.category === 'storage') {
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({
       label: '$/TB',
       numeric: true,
@@ -2494,20 +2535,13 @@ function buildRowElement(item) {
       rawValue: item.price_per_tb,
       build: (td) => {
         td.textContent = fmtMoney(item.price_per_tb, item.currency, 2);
-        appendMarketPill(td, item.form_factor || 'peer');
-        if (buildPlan) {
-          const b = document.createElement('span');
-          b.className = 'build-callout';
-          b.title = `${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)} per usable TB after RAID parity`;
-          b.textContent = `${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)}/TB net`;
-          td.append(b);
-        }
       },
     });
-    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
+    addValueCell(item.form_factor || 'peer');
     addCell({ text: fmtStorageCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
     addCell({ text: item.interface || '—', label: 'Interface' });
   } else if (state.category === 'ram') {
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({
       label: '$/GB',
       numeric: true,
@@ -2515,10 +2549,9 @@ function buildRowElement(item) {
       rawValue: item.price_per_gb,
       build: (td) => {
         td.textContent = fmtMoney(item.price_per_gb, item.currency, 2);
-        appendMarketPill(td, 'peer');
       },
     });
-    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
+    addValueCell('peer');
     addCell({ text: fmtRamCap(item.capacity_gb), label: 'Capacity', numeric: true, rawValue: item.capacity_gb });
   } else if (state.category === 'cpu') {
     const primaryVal = getCpuMetricValue(item, state.cpuMetric);
@@ -2526,6 +2559,7 @@ function buildRowElement(item) {
     const secondaryVal = state.cpuMetric === 'passmark' ? item.price_per_gb6_1k : item.price_per_passmark_1k;
     const secondaryLabel = state.cpuMetric === 'passmark' ? '$/GB' : '$/PM';
 
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({
       label: primaryLabel,
       numeric: true,
@@ -2533,16 +2567,15 @@ function buildRowElement(item) {
       rawValue: primaryVal ?? '',
       build: (td) => {
         td.textContent = Number.isFinite(primaryVal) ? fmtMoney(primaryVal, item.currency, 2) : '—';
-        appendMarketPill(td, item.cpu_socket || 'peer');
       },
     });
+    addValueCell(item.cpu_socket || 'peer');
     addCell({
       text: Number.isFinite(secondaryVal) ? fmtMoney(secondaryVal, item.currency, 2) : '—',
       label: secondaryLabel,
       numeric: true,
       rawValue: secondaryVal ?? '',
     });
-    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
   } else {
     const primaryVal = getGpuMetricValue(item, state.gpuMetric);
     const primaryLabel = state.gpuMetric === 'gb6_vulkan'
@@ -2559,6 +2592,7 @@ function buildRowElement(item) {
     const tertiaryVal = state.gpuMetric === 'tflop' ? item.price_per_g3d_1k : item.price_per_tflop;
     const tertiaryLabel = state.gpuMetric === 'tflop' ? '$/G3D' : '$/TFLOP';
 
+    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
     addCell({
       label: primaryLabel,
       numeric: true,
@@ -2566,15 +2600,9 @@ function buildRowElement(item) {
       rawValue: primaryVal ?? '',
       build: (td) => {
         td.textContent = Number.isFinite(primaryVal) ? fmtMoney(primaryVal, item.currency, 2) : '—';
-        appendMarketPill(td, GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || 'peer');
-        if (buildPlan) {
-          const b = document.createElement('span');
-          b.className = 'build-callout';
-          b.textContent = `${fmtMoney(buildPlan.effectivePricePerVramGb, item.currency, 2)}/GB`;
-          td.append(b);
-        }
       },
     });
+    addValueCell(GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || 'peer');
     addCell({
       text: Number.isFinite(secondaryVal) ? fmtMoney(secondaryVal, item.currency, 2) : '—',
       label: secondaryLabel,
@@ -2587,7 +2615,6 @@ function buildRowElement(item) {
       numeric: true,
       rawValue: tertiaryVal ?? '',
     });
-    addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
   }
 
   addCell({
@@ -2761,39 +2788,11 @@ function renderTableBody(filtered) {
     els.tableBody.replaceChildren(frag);
   }
 
-  const noun = state.category === 'ram' ? 'kits' : state.category === 'cpu' ? 'CPUs' : state.category === 'gpu' ? 'GPUs' : 'drives';
-  const totalInCat = getCurrentItems().length;
-  const countStr = `${sorted.length.toLocaleString()} / ${totalInCat.toLocaleString()}`;
-  els.resultSummary.textContent = `${countStr} ${noun}`;
-  els.mobileCount.textContent = `${countStr} ${noun}`;
-  els.postureCount.textContent = countStr;
-  els.postureLabel.textContent = state.category === 'storage'
-    ? 'Lowest $/TB'
-    : state.category === 'ram'
-      ? 'Lowest $/GB'
-      : state.category === 'gpu'
-        ? (state.gpuMetric === 'gb6_vulkan'
-          ? 'Lowest $/Vulkan'
-          : state.gpuMetric === 'gb6_opencl'
-            ? 'Lowest $/OpenCL'
-            : state.gpuMetric === 'vram'
-              ? 'Lowest $/VRAM'
-              : state.gpuMetric === 'tflop'
-                ? 'Lowest $/TFLOP'
-                : 'Lowest $/G3D')
-        : state.cpuMetric === 'gb6_multi'
-          ? 'Lowest $/GB'
-          : state.cpuMetric === 'gb6_single'
-            ? 'Lowest $/GB 1T'
-            : 'Lowest $/PM';
-
-  els.shownCount.textContent = sorted.length === 0
-    ? `0 ${noun}`
-    : `${visible.length.toLocaleString()} of ${sorted.length.toLocaleString()} ${noun}`;
+  if (els.postureLabel) els.postureLabel.textContent = 'Best Value';
 
   if (sorted.length > visible.length) {
     els.showAllBtn.hidden = false;
-    els.showAllBtn.textContent = `Show all ${sorted.length.toLocaleString()}`;
+    els.showAllBtn.textContent = 'Show all';
   } else {
     els.showAllBtn.hidden = true;
   }
@@ -2814,8 +2813,8 @@ function renderTableBody(filtered) {
           ? `${plan.cards}× ${bestBuildRow.gpu_model || bestBuildRow.title} · ${plan.totalVramGb} GB`
           : `${plan.kits}× (${plan.totalSticks} DIMMs) · ${bestBuildRow.retailer_name}`;
 
-      els.bestDealBanner.replaceChildren();
-      els.bestDealBanner.append(
+      els.bestDealBanner?.replaceChildren();
+      els.bestDealBanner?.append(
         document.createTextNode('Build: '),
         Object.assign(document.createElement('strong'), { textContent: fmtMoney(plan.totalCost, bestBuildRow.currency, 0) }),
         document.createTextNode(
@@ -2840,8 +2839,8 @@ function renderTableBody(filtered) {
         : fmtMoney(best.total_price, best.currency, 2);
       els.postureSub.textContent = `${labelStr} · ${best.retailer_name}`;
 
-      els.bestDealBanner.replaceChildren();
-      els.bestDealBanner.append(
+      els.bestDealBanner?.replaceChildren();
+      els.bestDealBanner?.append(
         document.createTextNode('Best: '),
         Object.assign(document.createElement('strong'), {
           textContent: Number.isFinite(metricVal)
@@ -2872,8 +2871,8 @@ function renderTableBody(filtered) {
         : fmtMoney(best.total_price, best.currency, 2);
       els.postureSub.textContent = `${labelStr} · ${best.retailer_name}`;
 
-      els.bestDealBanner.replaceChildren();
-      els.bestDealBanner.append(
+      els.bestDealBanner?.replaceChildren();
+      els.bestDealBanner?.append(
         document.createTextNode('Best: '),
         Object.assign(document.createElement('strong'), {
           textContent: Number.isFinite(metricVal)
@@ -2893,8 +2892,8 @@ function renderTableBody(filtered) {
       els.postureBest.textContent = bestPrice;
       els.postureSub.textContent = `${cap} · ${best.retailer_name}`;
 
-      els.bestDealBanner.replaceChildren();
-      els.bestDealBanner.append(
+      els.bestDealBanner?.replaceChildren();
+      els.bestDealBanner?.append(
         document.createTextNode('Best: '),
         Object.assign(document.createElement('strong'), { textContent: `${bestPrice}${unit}` }),
         document.createTextNode(` · ${cap} · ${best.retailer_name}`)
@@ -2903,7 +2902,7 @@ function renderTableBody(filtered) {
   } else {
     els.postureBest.textContent = '—';
     els.postureSub.textContent = 'No matches';
-    els.bestDealBanner.textContent = 'No matches';
+    if (els.bestDealBanner) els.bestDealBanner.textContent = 'No matches';
   }
 }
 
@@ -3317,7 +3316,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   els.resultsPane.setAttribute('aria-labelledby', `tab-${nextCat}`);
 
   if (changed && state.itemsByCategory[nextCat].length === 0) {
-    els.resultSummary.textContent = 'Loading…';
+    if (els.resultSummary) els.resultSummary.textContent = 'Loading…';
     await loadCategoryData(nextCat);
   }
   applyAndRender();
@@ -3702,45 +3701,45 @@ function wireEvents() {
   });
 
   // Planner event bindings
-  els.raidLayout.addEventListener('change', () => {
+  els.raidLayout?.addEventListener('change', () => {
     state.raidLayout = els.raidLayout.value;
     applyAndRender();
   });
-  els.raidTargetTb.addEventListener('input', () => {
+  els.raidTargetTb?.addEventListener('input', () => {
     state.raidTargetTb = els.raidTargetTb.value;
     state.showAll = false;
     applyAndRender();
   });
-  els.raidMaxBays.addEventListener('change', () => {
+  els.raidMaxBays?.addEventListener('change', () => {
     state.raidMaxBays = Number(els.raidMaxBays.value || 0);
     state.showAll = false;
     applyAndRender();
   });
-  els.plannerSortCost.addEventListener('change', () => {
+  els.plannerSortCost?.addEventListener('change', () => {
     state.plannerSortCost = els.plannerSortCost.checked;
     applyAndRender();
   });
-  els.clearPlannerBtn.addEventListener('click', () => {
+  els.clearPlannerBtn?.addEventListener('click', () => {
     state.raidTargetTb = '';
     state.raidMaxBays = 0;
     applyAndRender();
   });
 
-  els.ramTargetGb.addEventListener('input', () => {
+  els.ramTargetGb?.addEventListener('input', () => {
     state.ramTargetGb = els.ramTargetGb.value;
     state.showAll = false;
     applyAndRender();
   });
-  els.ramMaxSlots.addEventListener('change', () => {
+  els.ramMaxSlots?.addEventListener('change', () => {
     state.ramMaxSlots = Number(els.ramMaxSlots.value || 0);
     state.showAll = false;
     applyAndRender();
   });
-  els.ramPlannerSortCost.addEventListener('change', () => {
+  els.ramPlannerSortCost?.addEventListener('change', () => {
     state.ramPlannerSortCost = els.ramPlannerSortCost.checked;
     applyAndRender();
   });
-  els.clearRamPlannerBtn.addEventListener('click', () => {
+  els.clearRamPlannerBtn?.addEventListener('click', () => {
     state.ramTargetGb = '';
     state.ramMaxSlots = 0;
     applyAndRender();
@@ -3835,7 +3834,7 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.copyLinkBtn.addEventListener('click', async () => {
+  els.copyLinkBtn?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
       els.copyLinkBtn.textContent = 'Copied!';
@@ -3850,7 +3849,7 @@ function wireEvents() {
     }
   });
 
-  els.exportCsvBtn.addEventListener('click', () => exportFilteredCsv());
+  els.exportCsvBtn?.addEventListener('click', () => exportFilteredCsv());
   els.openCompareBtn.addEventListener('click', () => openCompareDialog());
   els.clearCompareBtn.addEventListener('click', () => clearPins());
   els.modalClearCompareBtn.addEventListener('click', () => {
@@ -3876,13 +3875,13 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.cpuBenchOnly.addEventListener('change', () => {
+  els.cpuBenchOnly?.addEventListener('change', () => {
     state.cpuBenchOnly = els.cpuBenchOnly.checked;
     state.showAll = false;
     applyAndRender();
   });
 
-  els.gpuBenchOnly.addEventListener('change', () => {
+  els.gpuBenchOnly?.addEventListener('change', () => {
     state.gpuBenchOnly = els.gpuBenchOnly.checked;
     state.showAll = false;
     applyAndRender();

@@ -68,7 +68,6 @@
         <span id="mobile-brand-name">diskprices.app</span>
       </a>
       <div class="mobile-bar-meta">
-        <span class="tabular mobile-count" id="mobile-count">Loading…</span>
         <button type="button" class="btn-ghost btn-sm" id="mobile-filters-toggle" aria-expanded="false" aria-controls="sidebar-panel">Filters</button>
       </div>
     </div>
@@ -88,10 +87,9 @@
         </a>
 
         <div class="posture-card">
-          <div class="posture-label" id="posture-label">Lowest $/TB</div>
+          <div class="posture-label" id="posture-label">Best Value</div>
           <div class="posture-figure-row">
             <span class="posture-figure tabular" id="posture-best">—</span>
-            <span class="posture-pct tabular" id="posture-count">0 / 0</span>
           </div>
           <div class="posture-sub" id="posture-sub">Loading…</div>
         </div>
@@ -103,7 +101,20 @@
           <button type="button" class="link-btn" id="reset-filters-btn">Reset all</button>
         </div>
 
-        <details class="filter-section" open>
+        <details class="filter-section" data-cat-filter="storage">
+          <summary class="filter-head">
+            <span class="nav-group-label">Interface</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="interface-select" aria-label="Filter by interface">
+                <option value="all">Interface: Any</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <details class="filter-section">
           <summary class="filter-head">
             <span class="nav-group-label" id="cap-filter-label">Capacity (<span id="cap-unit-label">TB</span>)</span>
           </summary>
@@ -120,7 +131,7 @@
           </div>
         </details>
 
-        <details class="filter-section" open>
+        <details class="filter-section">
           <summary class="filter-head">
             <span class="nav-group-label">$</span>
           </summary>
@@ -149,7 +160,7 @@
           </div>
         </details>
 
-        <details class="filter-section" data-cat-filter="ram" open hidden>
+        <details class="filter-section" data-cat-filter="ram" hidden>
           <summary class="filter-head">
             <span class="nav-group-label">Generation</span>
           </summary>
@@ -188,7 +199,7 @@
           </div>
         </details>
 
-        <details class="filter-section" data-cat-filter="gpu" open hidden>
+        <details class="filter-section" data-cat-filter="gpu" hidden>
           <summary class="filter-head">
             <span class="nav-group-label">GPU class</span>
           </summary>
@@ -201,7 +212,7 @@
           </div>
         </details>
 
-        <details class="filter-section" open>
+        <details class="filter-section">
           <summary class="filter-head">
             <span class="nav-group-label">Condition</span>
           </summary>
@@ -229,7 +240,7 @@
 
         <details class="filter-section">
           <summary class="filter-head">
-            <span class="nav-group-label">Brand</span>
+            <span class="nav-group-label" id="brand-filter-label">Brand</span>
           </summary>
           <div class="filter-body">
             <div class="mini-actions-row" id="brand-mini-actions" hidden>
@@ -247,13 +258,10 @@
 
         <details class="filter-section" data-cat-filter="storage">
           <summary class="filter-head">
-            <span class="nav-group-label">Interface &amp; checks</span>
+            <span class="nav-group-label">Features</span>
           </summary>
           <div class="filter-body">
             <div class="select-stack">
-              <select id="interface-select" aria-label="Filter by interface">
-                <option value="all">Interface: Any</option>
-              </select>
               <select id="drive-kind-select" aria-label="Filter by drive kind">
                 <option value="all">Kind: Any</option>
               </select>
@@ -262,21 +270,18 @@
                   <input type="checkbox" class="chk" id="cmr-only">
                   <span class="check-row-label">CMR only</span>
                 </span>
-                <span class="check-row-count tabular" id="cmr-count">0</span>
               </label>
               <label class="filter-check-row" for="hide-array-pulls">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="hide-array-pulls">
                   <span class="check-row-label">Hide array pulls</span>
                 </span>
-                <span class="check-row-count tabular" id="array-pull-count">0</span>
               </label>
               <label class="filter-check-row" for="single-drives-only">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="single-drives-only">
                   <span class="check-row-label">Single drives only</span>
                 </span>
-                <span class="check-row-count tabular" id="lot-count">0</span>
               </label>
             </div>
           </div>
@@ -284,7 +289,7 @@
 
         <details class="filter-section" data-cat-filter="ram" hidden>
           <summary class="filter-head">
-            <span class="nav-group-label">ECC &amp; speed</span>
+            <span class="nav-group-label">Features</span>
           </summary>
           <div class="filter-body">
             <div class="select-stack">
@@ -313,26 +318,9 @@
           </div>
         </details>
 
-        <details class="filter-section" data-cat-filter="cpu" hidden>
+        <details class="filter-section" data-cat-filter="gpu" hidden>
           <summary class="filter-head">
-            <span class="nav-group-label">Benchmarks</span>
-          </summary>
-          <div class="filter-body">
-            <div class="check-list">
-              <label class="filter-check-row" for="cpu-bench-only">
-                <span class="check-row-left">
-                  <input type="checkbox" class="chk" id="cpu-bench-only">
-                  <span class="check-row-label">Benchmarked only</span>
-                </span>
-                <span class="check-row-count tabular" id="cpu-bench-count">0</span>
-              </label>
-            </div>
-          </div>
-        </details>
-
-        <details class="filter-section" data-cat-filter="gpu" open hidden>
-          <summary class="filter-head">
-            <span class="nav-group-label">ML, cooling &amp; form</span>
+            <span class="nav-group-label">Features</span>
           </summary>
           <div class="filter-body">
             <div class="select-stack">
@@ -349,28 +337,18 @@
                   <input type="checkbox" class="chk" id="gpu-tensor3-only">
                   <span class="check-row-label">Tensor cores (Gen 3+)</span>
                 </span>
-                <span class="check-row-count tabular" id="gpu-tensor3-count">0</span>
               </label>
               <label class="filter-check-row" for="gpu-low-power-only">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="gpu-low-power-only">
                   <span class="check-row-label">Low power (≤75W)</span>
                 </span>
-                <span class="check-row-count tabular" id="gpu-low-power-count">0</span>
               </label>
               <label class="filter-check-row" for="gpu-pcie-only">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="gpu-pcie-only">
                   <span class="check-row-label">Standard PCIe only</span>
                 </span>
-                <span class="check-row-count tabular" id="gpu-pcie-count">0</span>
-              </label>
-              <label class="filter-check-row" for="gpu-bench-only">
-                <span class="check-row-left">
-                  <input type="checkbox" class="chk" id="gpu-bench-only">
-                  <span class="check-row-label">Benchmarked only</span>
-                </span>
-                <span class="check-row-count tabular" id="gpu-bench-count">0</span>
               </label>
             </div>
           </div>
@@ -450,22 +428,17 @@
           <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
             <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
               <span>Disk</span>
-              <span class="meta-pill tabular" id="tab-storage-count">—</span>
             </button>
             <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
               <span>RAM</span>
-              <span class="meta-pill tabular" id="tab-ram-count">—</span>
             </button>
             <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
               <span>CPUs</span>
-              <span class="meta-pill tabular" id="tab-cpu-count">—</span>
             </button>
             <button type="button" role="tab" id="tab-gpu" data-category="gpu" aria-selected="false">
               <span>GPUs</span>
-              <span class="meta-pill tabular" id="tab-gpu-count">—</span>
             </button>
           </div>
-          <span class="header-meta tabular" id="result-summary">Loading…</span>
         </div>
       </header>
 
@@ -480,125 +453,9 @@
             <input id="search-input" type="search" placeholder="Search model, brand, SKU…" autocomplete="off">
             <kbd class="keycap" aria-hidden="true">/</kbd>
           </search>
-
-          <div class="toolbar-bottom">
-            <span class="toolbar-meta tabular" id="best-deal-banner"></span>
-            <div class="toolbar-actions">
-              <button type="button" class="tool-btn" id="copy-link-btn" title="Copy filtered link">Copy link</button>
-              <button type="button" class="tool-btn" id="export-csv-btn" title="Download CSV">CSV</button>
-              <button type="button" class="tool-btn" id="feeds-btn" title="Subscribe to live deals RSS feeds">RSS</button>
-            </div>
-          </div>
         </div>
 
         <div class="extras-strip">
-          <details class="tool-disclosure" id="planner-details">
-            <summary class="tool-disclosure-summary">
-              <span id="planner-summary-label">RAID Planner</span>
-              <span class="meta-pill tabular" id="planner-badge" hidden>Active</span>
-            </summary>
-            <div class="disclosure-body">
-              <div class="planner-controls" id="raid-planner-controls">
-                <label class="planner-field">
-                  <span>Layout</span>
-                  <select id="raid-layout">
-                    <option value="single">Single / JBOD</option>
-                    <option value="raid1">RAID 1 (Mirror)</option>
-                    <option value="raid5" selected>RAID 5 / Z1 (1 parity)</option>
-                    <option value="raid6">RAID 6 / Z2 (2 parity)</option>
-                    <option value="raid10">RAID 10 (Stripe+Mirror)</option>
-                  </select>
-                </label>
-                <label class="planner-field">
-                  <span>Usable (TB)</span>
-                  <input type="number" id="raid-target-tb" min="0" step="any" placeholder="40">
-                </label>
-                <label class="planner-field">
-                  <span>Bays</span>
-                  <select id="raid-max-bays">
-                    <option value="0">Any</option>
-                    <option value="2">≤2 bays</option>
-                    <option value="4">≤4 bays</option>
-                    <option value="6">≤6 bays</option>
-                    <option value="8">≤8 bays</option>
-                    <option value="12">≤12 bays</option>
-                    <option value="16">≤16 bays</option>
-                  </select>
-                </label>
-                <div class="planner-actions">
-                  <div class="preset-row" id="raid-target-chips"></div>
-                  <div class="planner-action-row">
-                    <label class="filter-check-row planner-sort-toggle" for="planner-sort-cost">
-                      <span class="check-row-left">
-                        <input type="checkbox" class="chk" id="planner-sort-cost" checked>
-                        <span>Sort by build cost</span>
-                      </span>
-                    </label>
-                    <button type="button" class="link-btn" id="clear-planner-btn">Clear</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="planner-controls" id="ram-planner-controls" hidden>
-                <label class="planner-field">
-                  <span>Target (GB)</span>
-                  <input type="number" id="ram-target-gb" min="0" step="any" placeholder="64">
-                </label>
-                <label class="planner-field">
-                  <span>DIMM slots</span>
-                  <select id="ram-max-slots">
-                    <option value="0">Any</option>
-                    <option value="2">2 slots</option>
-                    <option value="4">4 slots</option>
-                    <option value="8">8 slots</option>
-                    <option value="16">16 slots</option>
-                  </select>
-                </label>
-                <div class="planner-actions">
-                  <div class="preset-row" id="ram-target-chips"></div>
-                  <div class="planner-action-row">
-                    <label class="filter-check-row planner-sort-toggle" for="ram-planner-sort-cost">
-                      <span class="check-row-left">
-                        <input type="checkbox" class="chk" id="ram-planner-sort-cost" checked>
-                        <span>Sort by build cost</span>
-                      </span>
-                    </label>
-                    <button type="button" class="link-btn" id="clear-ram-planner-btn">Clear</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="planner-controls" id="gpu-planner-controls" hidden>
-                <label class="planner-field">
-                  <span>Target VRAM (GB)</span>
-                  <input type="number" id="gpu-target-vram" min="0" step="any" placeholder="48">
-                </label>
-                <label class="planner-field">
-                  <span>Max cards</span>
-                  <select id="gpu-max-cards">
-                    <option value="0">Any</option>
-                    <option value="1">1 card</option>
-                    <option value="2">≤2 cards</option>
-                    <option value="4">≤4 cards</option>
-                    <option value="8">≤8 cards</option>
-                  </select>
-                </label>
-                <div class="planner-actions">
-                  <div class="preset-row" id="gpu-target-chips"></div>
-                  <div class="planner-action-row">
-                    <label class="filter-check-row planner-sort-toggle" for="gpu-planner-sort-cost">
-                      <span class="check-row-left">
-                        <input type="checkbox" class="chk" id="gpu-planner-sort-cost" checked>
-                        <span>Sort by build cost</span>
-                      </span>
-                    </label>
-                    <button type="button" class="link-btn" id="clear-gpu-planner-btn">Clear</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </details>
-
           <details class="tool-disclosure" id="breakdown-details">
             <summary class="tool-disclosure-summary">
               <span id="breakdown-summary-label">$/TB by Type</span>
@@ -657,8 +514,7 @@
         </div>
 
         <div class="table-footer">
-          <span class="tabular" id="shown-count"></span>
-          <button type="button" class="btn btn-secondary btn-sm" id="show-all-btn" hidden>Show all rows</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="show-all-btn" hidden>Show all</button>
         </div>
 
         <details class="tool-disclosure guide-disclosure" id="guide-details">
