@@ -3040,17 +3040,41 @@ dialog.modal::backdrop {
   overflow: clip;
 }
 
-.amazon-pick-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.74rem;
-  font-weight: 500;
+.amazon-pick-footer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.amazon-pick-price {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.amazon-pick-unit {
+  font-weight: 600;
   color: var(--accent);
 }
 
+.amazon-pick-total {
+  color: var(--text);
+}
+
+.amazon-pick-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .amazon-pick-link:hover .amazon-pick-cta {
-  color: var(--accent-hover);
+  color: var(--accent);
 }
 
 /* Responsive Breakpoints */

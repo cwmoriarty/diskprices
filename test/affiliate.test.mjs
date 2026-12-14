@@ -322,7 +322,7 @@ test('Newegg, Walmart, Adorama, and B&H affiliate builders enforce exact origin 
   assert.equal('IMPACT_AUTH_TOKEN' in pub, false);
 });
 
-test('buildAmazonSpotlightLinks emits compliant tagged ASIN links without static prices', () => {
+test('buildAmazonSpotlightLinks emits tagged ASIN links with verified static prices', () => {
   const storagePicks = buildAmazonSpotlightLinks('storage');
   assert.equal(storagePicks.length, 6);
   assert.equal(storagePicks.filter((p) => p.kind === 'HDD').length, 3);
@@ -341,8 +341,10 @@ test('buildAmazonSpotlightLinks emits compliant tagged ASIN links without static
     assert.equal(parsed.pathname, `/dp/${pick.asin}`);
     assert.equal(parsed.searchParams.get('tag'), 'diskprices0e6-20');
     assert.equal(pick.sponsored, true);
-    assert.equal('price' in pick, false);
-    assert.equal('total_price' in pick, false);
+    assert.equal(typeof pick.price, 'number');
+    assert.ok(pick.price > 0);
+    assert.match(pick.unitPrice, /^\$\d+\.\d{2}\/(TB|GB)$/);
+    assert.ok(pick.checkedAt.length > 0);
     assert.equal(pick.url.includes('synack'), false);
   }
 });

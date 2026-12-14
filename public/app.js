@@ -3134,7 +3134,10 @@ function renderAmazonSpotlight() {
   lastAmazonSpotlightKey = key;
 
   if (els.amazonPicksPill) {
-    els.amazonPicksPill.textContent = state.category === 'storage' ? '3 HDD · 3 SSD' : `${picks.length} RAM`;
+    const checked = picks[0]?.checkedAt ? ` · ${picks[0].checkedAt}` : '';
+    els.amazonPicksPill.textContent = state.category === 'storage'
+      ? `3 HDD · 3 SSD${checked}`
+      : `${picks.length} RAM${checked}`;
   }
 
   const frag = document.createDocumentFragment();
@@ -3168,11 +3171,25 @@ function renderAmazonSpotlight() {
     title.className = 'amazon-pick-title';
     title.textContent = pick.title;
 
+    const footer = document.createElement('div');
+    footer.className = 'amazon-pick-footer';
+
+    const priceWrap = document.createElement('span');
+    priceWrap.className = 'amazon-pick-price tabular';
+    const unitEl = document.createElement('strong');
+    unitEl.className = 'amazon-pick-unit';
+    unitEl.textContent = pick.unitPrice;
+    const totalEl = document.createElement('span');
+    totalEl.className = 'amazon-pick-total';
+    totalEl.textContent = `$${pick.price}`;
+    priceWrap.append(unitEl, document.createTextNode(' · '), totalEl);
+
     const cta = document.createElement('span');
     cta.className = 'amazon-pick-cta';
-    cta.append(document.createTextNode('Check Amazon'), makeExtIcon(12));
+    cta.append(document.createTextNode('Amazon'), makeExtIcon(12));
 
-    card.append(meta, title, cta);
+    footer.append(priceWrap, cta);
+    card.append(meta, title, footer);
     link.append(card);
     li.append(link);
     frag.append(li);
