@@ -1779,9 +1779,26 @@ dialog.modal.modal-xl {
   padding-top: 8px;
   border-top: 1px solid var(--border);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.compare-cta-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.compare-amazon-btn {
+  border-color: var(--border-strong);
+}
+
+.compare-amazon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .ship-note {

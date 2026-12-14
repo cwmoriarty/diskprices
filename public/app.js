@@ -3129,15 +3129,18 @@ function openCompareDialog() {
     }
 
     const compareCheckLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'compare' });
+    const amazonCheck = compareCheckLinks.find((l) => l.id === 'amazon') || null;
+    const otherChecks = compareCheckLinks.filter((l) => l.id !== 'amazon');
+
     let compareChecksEl = null;
-    if (compareCheckLinks.length > 0) {
+    if (otherChecks.length > 0) {
       compareChecksEl = document.createElement('div');
       compareChecksEl.className = 'compare-check-row';
       const lbl = document.createElement('span');
       lbl.className = 'compare-check-label';
-      lbl.textContent = 'Check:';
+      lbl.textContent = 'Also check:';
       compareChecksEl.append(lbl);
-      for (const lnk of compareCheckLinks) {
+      for (const lnk of otherChecks) {
         const ca = document.createElement('a');
         ca.className = 'compare-check-link';
         ca.href = safeUrl(lnk.url);
@@ -3162,6 +3165,21 @@ function openCompareDialog() {
       else openCompareDialog();
       renderTableBody(getFilteredItems());
     });
+
+    const ctaGroup = document.createElement('div');
+    ctaGroup.className = 'compare-cta-group';
+
+    if (amazonCheck) {
+      const amzBtn = document.createElement('a');
+      amzBtn.className = 'btn btn-secondary btn-xs compare-amazon-btn';
+      amzBtn.href = safeUrl(amazonCheck.url);
+      amzBtn.target = '_blank';
+      amzBtn.rel = amazonCheck.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+      amzBtn.setAttribute('aria-label', amazonCheck.ariaLabel);
+      amzBtn.append(document.createTextNode('Check Amazon'), makeExtIcon(12));
+      ctaGroup.append(amzBtn);
+    }
+
     const buyInfo = decorateOutboundListingUrl(item, state.affiliate, { placement: 'compare' });
     const buy = document.createElement('a');
     buy.className = 'btn btn-primary btn-xs';
@@ -3169,7 +3187,9 @@ function openCompareDialog() {
     buy.target = '_blank';
     buy.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
     buy.textContent = 'View listing';
-    actions.append(removeBtn, buy);
+    ctaGroup.append(buy);
+
+    actions.append(removeBtn, ctaGroup);
 
     if (compareChecksEl) card.append(metric, title, dl, compareChecksEl, actions);
     else card.append(metric, title, dl, actions);
