@@ -83,32 +83,33 @@ async function getAmazonAccessToken({ clientId, clientSecret, region }) {
   return data.access_token;
 }
 
-export function createAmazonAdapter() {
+export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
   return {
     slug: 'amazon',
     name: 'Amazon',
     kind: 'official_api',
     categories: 'storage,ram',
     locale: 'us',
+    batch: 1,
     website: 'https://www.amazon.com',
     requiresKeys: 'AMAZON_CREATORS_CREDENTIAL_ID,AMAZON_CREATORS_CREDENTIAL_SECRET,AMAZON_PARTNER_TAG',
     isConfigured() {
       return Boolean(
-        process.env.AMAZON_CREATORS_CREDENTIAL_ID &&
-        process.env.AMAZON_CREATORS_CREDENTIAL_SECRET &&
-        process.env.AMAZON_PARTNER_TAG
+        runtimeEnv.AMAZON_CREATORS_CREDENTIAL_ID &&
+        runtimeEnv.AMAZON_CREATORS_CREDENTIAL_SECRET &&
+        runtimeEnv.AMAZON_PARTNER_TAG
       );
     },
     async sync() {
-      const clientId = process.env.AMAZON_CREATORS_CREDENTIAL_ID;
-      const clientSecret = process.env.AMAZON_CREATORS_CREDENTIAL_SECRET;
-      const partnerTag = process.env.AMAZON_PARTNER_TAG;
+      const clientId = runtimeEnv.AMAZON_CREATORS_CREDENTIAL_ID;
+      const clientSecret = runtimeEnv.AMAZON_CREATORS_CREDENTIAL_SECRET;
+      const partnerTag = runtimeEnv.AMAZON_PARTNER_TAG;
       if (!clientId || !clientSecret || !partnerTag) {
         return { listings: [], skipped: true };
       }
 
-      const region = (process.env.AMAZON_REGION || 'na').toLowerCase();
-      const marketplace = process.env.AMAZON_MARKETPLACE || 'www.amazon.com';
+      const region = (runtimeEnv.AMAZON_REGION || 'na').toLowerCase();
+      const marketplace = runtimeEnv.AMAZON_MARKETPLACE || 'www.amazon.com';
       const meta = MARKETPLACE_TO_LOCALE[marketplace] || { locale: 'us', currency: 'USD' };
 
       const token = await getAmazonAccessToken({ clientId, clientSecret, region });

@@ -47,6 +47,7 @@ export function createShopifyAdapter(config) {
     kind: 'storefront_json',
     categories: config.categories.join(','),
     locale: config.locale || 'us',
+    batch: config.batch ?? 0,
     website: `https://${config.host}`,
     requiresKeys: '',
     isConfigured() {
@@ -134,6 +135,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'serverpartdeals',
     name: 'ServerPartDeals',
     host: 'serverpartdeals.com',
+    batch: 0,
     categories: ['storage', 'ram'],
     collections: [
       { handle: 'all-hard-drives', category: 'storage', maxPages: 3 },
@@ -149,6 +151,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'siliconpower',
     name: 'Silicon Power',
     host: 'sp-siliconpower.com',
+    batch: 1,
     defaultVendor: 'Silicon Power',
     categories: ['storage', 'ram'],
     collections: [
@@ -168,6 +171,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'timetec',
     name: 'Timetec',
     host: 'timetecinc.com',
+    batch: 1,
     defaultVendor: 'Timetec',
     categories: ['storage', 'ram'],
     collections: [
@@ -179,6 +183,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'savemyserver',
     name: 'SaveMyServer',
     host: 'savemyserver.com',
+    batch: 0,
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     categories: ['storage', 'ram'],
@@ -194,6 +199,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'sabrent',
     name: 'Sabrent',
     host: 'sabrent.com',
+    batch: 0,
     defaultVendor: 'Sabrent',
     categories: ['storage'],
     collections: [
@@ -206,6 +212,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'oyendigital',
     name: 'Oyen Digital',
     host: 'oyendigital.com',
+    batch: 0,
     defaultVendor: 'Oyen Digital',
     defaultWarranty: '3 yrs',
     categories: ['storage'],
@@ -219,6 +226,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'waterpanther',
     name: 'Water Panther',
     host: 'waterpanther.com',
+    batch: 0,
     defaultVendor: 'Water Panther',
     categories: ['storage'],
     collections: [
@@ -232,6 +240,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'vcolor',
     name: 'v-color',
     host: 'v-color.net',
+    batch: 1,
     defaultVendor: 'v-color',
     defaultWarranty: 'Lifetime',
     categories: ['ram'],
@@ -243,6 +252,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'cloudninjas',
     name: 'Cloud Ninjas',
     host: 'cloudninjas.com',
+    batch: 0,
     categories: ['storage'],
     collections: [
       { handle: '2-5-nvme-u-2-solid-state-drives', category: 'storage', maxPages: 1 },
@@ -254,6 +264,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'nemixram',
     name: 'NEMIX RAM',
     host: 'nemixram.com',
+    batch: 1,
     defaultVendor: 'NEMIX RAM',
     defaultWarranty: 'Lifetime',
     dedupeBySpec: true,
@@ -264,6 +275,21 @@ export const SHOPIFY_RETAILERS = [
       { handle: 'a620-motherboard-memory', category: 'ram', maxPages: 1 },
       { handle: 'asus-rog-laptop-memory', category: 'ram', maxPages: 1 },
       { handle: 'ddr3-ecc-udimm', category: 'ram', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'atechmemory',
+    name: 'A-Tech Memory',
+    host: 'atechmemory.com',
+    batch: 1,
+    defaultVendor: 'A-Tech',
+    defaultWarranty: 'Lifetime',
+    dedupeBySpec: true,
+    categories: ['ram'],
+    collections: [
+      { handle: 'ddr5-desktop-ram', category: 'ram', maxPages: 1 },
+      { handle: 'ddr4-desktop-ram', category: 'ram', maxPages: 1 },
+      { handle: 'server-ram', category: 'ram', maxPages: 1 },
     ],
   },
 ];

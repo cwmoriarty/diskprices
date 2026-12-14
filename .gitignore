@@ -2,6 +2,7 @@
 data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
+data/kv-seed.json
 firebase-debug.log
 firebase-debug.*.log
 .firebase/

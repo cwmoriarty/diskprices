@@ -50,6 +50,7 @@ export function initSchema(db) {
       price REAL NOT NULL,
       shipping REAL NOT NULL DEFAULT 0,
       total_price REAL NOT NULL,
+      prev_price REAL,
       capacity_gb REAL NOT NULL,
       price_per_gb REAL NOT NULL,
       price_per_tb REAL NOT NULL,
@@ -89,6 +90,12 @@ export function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_listings_locale
       ON listings(locale, category);
   `);
+
+  // Safe schema migration for existing SQLite databases created before prev_price
+  const cols = db.prepare('PRAGMA table_info(listings)').all();
+  if (!cols.some((c) => c.name === 'prev_price')) {
+    db.exec('ALTER TABLE listings ADD COLUMN prev_price REAL;');
+  }
 }
 
 export function upsertSource(db, source) {
@@ -139,12 +146,18 @@ export function upsertSource(db, source) {
 }
 
 export function replaceRetailerListings(db, retailerSlug, rows) {
+  const existingStmt = db.prepare('SELECT id, total_price, prev_price FROM listings WHERE retailer = ?');
+  const prevMap = new Map();
+  for (const prev of existingStmt.all(retailerSlug)) {
+    prevMap.set(prev.id, { total_price: prev.total_price, prev_price: prev.prev_price });
+  }
+
   const deleteStmt = db.prepare('DELETE FROM listings WHERE retailer = ?');
   const insertStmt = db.prepare(`
     INSERT OR REPLACE INTO listings (
       id, category, retailer, retailer_name, locale, currency,
       title, url, brand, sku,
-      price, shipping, total_price, capacity_gb, price_per_gb, price_per_tb,
+      price, shipping, total_price, prev_price, capacity_gb, price_per_gb, price_per_tb,
       condition, warranty, in_stock, buying_option, seller, seller_rating,
       disk_type, form_factor, technology, interface, rpm, recording_tech,
       ram_type, ram_form_factor, ecc, buffered, speed_mts, cas_latency, modules, module_gb, kit_label,
@@ -152,7 +165,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
       @title, @url, @brand, @sku,
-      @price, @shipping, @total_price, @capacity_gb, @price_per_gb, @price_per_tb,
+      @price, @shipping, @total_price, @prev_price, @capacity_gb, @price_per_gb, @price_per_tb,
       @condition, @warranty, @in_stock, @buying_option, @seller, @seller_rating,
       @disk_type, @form_factor, @technology, @interface, @rpm, @recording_tech,
       @ram_type, @ram_form_factor, @ecc, @buffered, @speed_mts, @cas_latency, @modules, @module_gb, @kit_label,
@@ -164,6 +177,16 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
   try {
     deleteStmt.run(retailerSlug);
     for (const row of rows) {
+      const old = prevMap.get(row.id);
+      let prevPrice = row.prev_price ?? null;
+      if (old) {
+        if (Math.abs(old.total_price - row.total_price) >= 0.01) {
+          prevPrice = old.total_price;
+        } else {
+          prevPrice = old.prev_price ?? null;
+        }
+      }
+
       insertStmt.run({
         id: row.id,
         category: row.category,
@@ -178,6 +201,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         price: row.price,
         shipping: row.shipping ?? 0,
         total_price: row.total_price,
+        prev_price: prevPrice,
         capacity_gb: row.capacity_gb,
         price_per_gb: row.price_per_gb,
         price_per_tb: row.price_per_tb,

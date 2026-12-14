@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 export default defineConfig({
   accountId: "85337500289cf3c629f77a2779bf7cbe",
@@ -8,6 +8,13 @@ export default defineConfig({
     compatibilityDate: "2026-12-14",
     domains: ["diskprices.app", "www.diskprices.app"],
     workersDev: false,
+    env: {
+      CATALOG_KV: bindings.kv({ id: "0c513c1802164358ab10684302c82f02" }),
+    },
+    triggers: [
+      // Runs every 2 hours, alternating batch 0 and batch 1 so every retailer refreshes every 4 hours
+      triggers.scheduled({ schedule: "0 */2 * * *" }),
+    ],
     observability: {
       enabled: true,
       traces: {

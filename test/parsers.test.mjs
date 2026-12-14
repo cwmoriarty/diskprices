@@ -209,5 +209,19 @@ test('SQLite db stores and sorts listings by price_per_gb ascending', () => {
   assert.equal(rows.length, 2);
   assert.equal(rows[0].id, 'r1:cheap');
   assert.equal(rows[1].id, 'r1:expensive');
+  assert.equal(rows[0].prev_price, null);
+
+  // Price drop on next sync preserves prev_price
+  const bDropped = { ...b, price: 180, total_price: 180, price_per_gb: 0.01125, price_per_tb: 11.25 };
+  replaceRetailerListings(db, 'r1', [a, bDropped]);
+  const updated = queryListings(db, { category: 'storage' });
+  assert.equal(updated[0].id, 'r1:cheap');
+  assert.equal(updated[0].total_price, 180);
+  assert.equal(updated[0].prev_price, 200);
+
+  // Unchanged price on subsequent sync keeps prev_price intact
+  replaceRetailerListings(db, 'r1', [a, bDropped]);
+  const stable = queryListings(db, { category: 'storage' });
+  assert.equal(stable[0].prev_price, 200);
   db.close();
 });

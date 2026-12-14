@@ -121,7 +121,36 @@
           <div class="api-hint-list" id="unconfigured-retailers"></div>
         </div>
 
+        <div class="filter-section">
+          <div class="filter-head">
+            <label class="nav-group-label" for="brand-select">Brand</label>
+          </div>
+          <div class="select-stack">
+            <select id="brand-select" aria-label="Filter by brand">
+              <option value="all">All brands</option>
+            </select>
+          </div>
+        </div>
+
         <div id="storage-only-filters">
+          <div class="filter-section">
+            <div class="filter-head">
+              <label class="nav-group-label" for="interface-select">Interface &amp; tech</label>
+            </div>
+            <div class="select-stack">
+              <select id="interface-select" aria-label="Filter by interface">
+                <option value="all">Interface: Any</option>
+              </select>
+              <label class="filter-check-row" for="cmr-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="cmr-only">
+                  <span class="check-row-label">CMR only (exclude SMR)</span>
+                </span>
+                <span class="check-row-count tabular" id="cmr-count">0</span>
+              </label>
+            </div>
+          </div>
+
           <div class="filter-section">
             <div class="filter-head">
               <span class="nav-group-label">Drive type</span>
@@ -284,7 +313,13 @@
           </div>
 
           <div class="toolbar-bottom">
-            <span class="toolbar-meta tabular" id="best-deal-banner"></span>
+            <div class="toolbar-left-meta">
+              <span class="toolbar-meta tabular" id="best-deal-banner"></span>
+              <div class="toolbar-actions">
+                <button type="button" class="tool-btn" id="copy-link-btn" title="Copy URL with active filters">Copy link</button>
+                <button type="button" class="tool-btn" id="export-csv-btn" title="Download filtered results as CSV">CSV</button>
+              </div>
+            </div>
             <div class="tool-links" aria-label="Search external marketplaces with current filters">
               <span class="jump-label">Cross-check on:</span>
               <a class="tool-link" id="jump-ebay" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer">
@@ -406,6 +441,22 @@ BESTBUY_API_KEY=...</code></pre>
       </section>
     </div>
     <form method="dialog" class="modal-actions">
+      <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <div class="compare-dock" id="compare-dock" hidden aria-live="polite">
+    <span class="compare-dock-count tabular" id="compare-dock-count">0 pinned</span>
+    <button type="button" class="btn btn-primary btn-xs" id="open-compare-btn">Compare</button>
+    <button type="button" class="btn btn-secondary btn-xs" id="clear-compare-btn">Clear</button>
+  </div>
+
+  <dialog id="compare-dialog" class="modal modal-xl" closedby="any" aria-labelledby="compare-dialog-title">
+    <h2 id="compare-dialog-title" class="modal-title">Side-by-Side Comparison</h2>
+    <p class="modal-body">Comparing pinned listings. Lowest normalized price is highlighted.</p>
+    <div class="compare-grid" id="compare-grid"></div>
+    <form method="dialog" class="modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="modal-clear-compare-btn">Clear pins</button>
       <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
     </form>
   </dialog>

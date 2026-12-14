@@ -1,0 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { listSources, openDb, queryListings } from '../src/db.mjs';
+
+const db = openDb();
+const generatedAt = new Date().toISOString();
+const sources = listSources(db);
+const storage = queryListings(db, { category: 'storage' });
+const ram = queryListings(db, { category: 'ram' });
+
+const byRetailer = new Map();
+for (const item of [...storage, ...ram]) {
+  if (!byRetailer.has(item.retailer)) byRetailer.set(item.retailer, []);
+  byRetailer.get(item.retailer).push(item);
+}
+
+const entries = [];
+for (const src of sources) {
+  entries.push({ key: `source:${src.slug}`, value: JSON.stringify(src) });
+  entries.push({ key: `retailer:${src.slug}`, value: JSON.stringify(byRetailer.get(src.slug) || []) });
+}
+
+entries.push({
+  key: 'catalog:storage',
+  value: JSON.stringify({
+    category: 'storage',
+    locale: 'all',
+    generatedAt,
+    liveApi: false,
+    edgeSync: true,
+    count: storage.length,
+    items: storage,
+    sources,
+  }),
+});
+entries.push({
+  key: 'catalog:ram',
+  value: JSON.stringify({
+    category: 'ram',
+    locale: 'all',
+    generatedAt,
+    liveApi: false,
+    edgeSync: true,
+    count: ram.length,
+    items: ram,
+    sources,
+  }),
+});
+entries.push({
+  key: 'catalog:sources',
+  value: JSON.stringify({
+    generatedAt,
+    edgeSync: true,
+    syncing: false,
+    sources,
+  }),
+});
+
+const outPath = path.resolve(process.cwd(), 'data', 'kv-seed.json');
+fs.writeFileSync(outPath, JSON.stringify(entries), 'utf8');
+db.close();
+console.log(`[seed-kv] Wrote ${entries.length} KV entries (${storage.length} storage, ${ram.length} ram) to ${outPath}`);

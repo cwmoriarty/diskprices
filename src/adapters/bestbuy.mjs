@@ -32,20 +32,21 @@ export function normalizeBestBuyItem(item, { category }) {
   return category === 'ram' ? parseRamListing(raw) : parseStorageListing(raw);
 }
 
-export function createBestBuyAdapter() {
+export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
   return {
     slug: 'bestbuy',
     name: 'Best Buy',
     kind: 'official_api',
     categories: 'storage,ram',
     locale: 'us',
+    batch: 1,
     website: 'https://www.bestbuy.com',
     requiresKeys: 'BESTBUY_API_KEY',
     isConfigured() {
-      return Boolean(process.env.BESTBUY_API_KEY);
+      return Boolean(runtimeEnv.BESTBUY_API_KEY);
     },
     async sync() {
-      const apiKey = process.env.BESTBUY_API_KEY;
+      const apiKey = runtimeEnv.BESTBUY_API_KEY;
       if (!apiKey) return { listings: [], skipped: true };
 
       const seen = new Set();

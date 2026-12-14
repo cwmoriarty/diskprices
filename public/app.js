@@ -119,6 +119,9 @@ const state = {
   maxPrice: '',
   conditions: new Set(CONDITION_OPTIONS.map((c) => c.id)),
   retailers: null,
+  brand: 'all',
+  iface: 'all',
+  cmrOnly: false,
   diskTypes: new Set(ALL_DISK_TYPE_IDS),
   ramTypes: new Set(RAM_TYPE_OPTIONS.map((r) => r.id)),
   ramFormFactors: new Set(RAM_FF_OPTIONS.map((r) => r.id)),
@@ -126,6 +129,7 @@ const state = {
   minSpeed: 0,
   kit: 'all',
   buyingOptions: new Set(['buy_now', 'best_offer', 'auction']),
+  pinned: new Set(),
   sortKey: 'price_per_tb',
   sortDir: 'ascending',
   showAll: false,
@@ -133,6 +137,7 @@ const state = {
   sources: [],
   generatedAt: null,
   liveApiAvailable: false,
+  edgeSync: false,
 };
 
 const els = {
@@ -163,6 +168,10 @@ const els = {
   conditionList: document.getElementById('condition-list'),
   retailerList: document.getElementById('retailer-list'),
   unconfiguredRetailers: document.getElementById('unconfigured-retailers'),
+  brandSelect: document.getElementById('brand-select'),
+  interfaceSelect: document.getElementById('interface-select'),
+  cmrOnly: document.getElementById('cmr-only'),
+  cmrCount: document.getElementById('cmr-count'),
   storageOnlyFilters: document.getElementById('storage-only-filters'),
   diskTypeGroups: document.getElementById('disk-type-groups'),
   ramOnlyFilters: document.getElementById('ram-only-filters'),
@@ -174,6 +183,8 @@ const els = {
   buyingOptionGroup: document.getElementById('buying-option-group'),
   buyingOptionList: document.getElementById('buying-option-list'),
   bestDealBanner: document.getElementById('best-deal-banner'),
+  copyLinkBtn: document.getElementById('copy-link-btn'),
+  exportCsvBtn: document.getElementById('export-csv-btn'),
   jumpEbay: document.getElementById('jump-ebay'),
   jumpAmazon: document.getElementById('jump-amazon'),
   jumpBestbuy: document.getElementById('jump-bestbuy'),
@@ -193,6 +204,13 @@ const els = {
   legalBtn: document.getElementById('legal-btn'),
   footerLegalBtn: document.getElementById('footer-legal-btn'),
   legalDialog: document.getElementById('legal-dialog'),
+  compareDock: document.getElementById('compare-dock'),
+  compareDockCount: document.getElementById('compare-dock-count'),
+  openCompareBtn: document.getElementById('open-compare-btn'),
+  clearCompareBtn: document.getElementById('clear-compare-btn'),
+  compareDialog: document.getElementById('compare-dialog'),
+  compareGrid: document.getElementById('compare-grid'),
+  modalClearCompareBtn: document.getElementById('modal-clear-compare-btn'),
   themeButtons: [...document.querySelectorAll('.theme-btn[data-theme-value]')],
 };
 
@@ -336,6 +354,9 @@ function readStateFromUrl() {
   if (params.has('ram_ff')) {
     state.ramFormFactors = new Set(params.get('ram_ff').split(',').filter(Boolean));
   }
+  state.brand = params.get('brand') || 'all';
+  state.iface = params.get('iface') || 'all';
+  state.cmrOnly = params.get('cmr') === '1';
   state.ecc = params.get('ecc') || 'all';
   state.minSpeed = Number(params.get('min_speed') || 0);
   state.kit = params.get('kit') || 'all';
@@ -363,6 +384,11 @@ function writeStateToUrl() {
     if (state.retailers.size !== activeSlugs.length) {
       params.set('retailers', [...state.retailers].join(','));
     }
+  }
+  if (state.brand !== 'all') params.set('brand', state.brand);
+  if (state.category === 'storage') {
+    if (state.iface !== 'all') params.set('iface', state.iface);
+    if (state.cmrOnly) params.set('cmr', '1');
   }
   if (state.category === 'storage' && state.diskTypes.size !== ALL_DISK_TYPE_IDS.length) {
     params.set('disk_types', [...state.diskTypes].join(','));
@@ -397,6 +423,7 @@ async function fetchCatalogJson(category) {
     if (res.ok && ct.includes('application/json')) {
       const json = await res.json();
       state.liveApiAvailable = Boolean(json.liveApi);
+      state.edgeSync = Boolean(json.edgeSync);
       return json;
     }
   } catch {}
@@ -404,6 +431,7 @@ async function fetchCatalogJson(category) {
   if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
   const json = await staticRes.json();
   state.liveApiAvailable = Boolean(json.liveApi);
+  state.edgeSync = Boolean(json.edgeSync);
   return json;
 }
 
@@ -462,10 +490,13 @@ function getFilteredItems() {
     if (maxCapGb != null && item.capacity_gb > maxCapGb) return false;
     if (minPriceVal != null && Number.isFinite(minPriceVal) && item.total_price < minPriceVal) return false;
     if (maxPriceVal != null && Number.isFinite(maxPriceVal) && item.total_price > maxPriceVal) return false;
+    if (state.brand !== 'all' && item.brand !== state.brand) return false;
     if (!state.buyingOptions.has(item.buying_option || 'buy_now')) return false;
 
     if (state.category === 'storage') {
       if (!state.diskTypes.has(item.disk_type)) return false;
+      if (state.iface !== 'all' && item.interface !== state.iface) return false;
+      if (state.cmrOnly && item.recording_tech !== 'CMR') return false;
     } else {
       if (!state.ramTypes.has(item.ram_type)) return false;
       if (!state.ramFormFactors.has(item.ram_form_factor)) return false;
@@ -681,10 +712,37 @@ function renderFilterControls() {
     })
   );
 
+  // Brand dropdown
+  const brandCounts = new Map();
+  for (const item of items) {
+    if (item.brand) brandCounts.set(item.brand, (brandCounts.get(item.brand) || 0) + 1);
+  }
+  const brandOptions = [new Option(`All brands (${brandCounts.size})`, 'all')];
+  for (const [b, cnt] of [...brandCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+    brandOptions.push(new Option(`${b} (${cnt})`, b));
+  }
+  els.brandSelect.replaceChildren(...brandOptions);
+  els.brandSelect.value = brandCounts.has(state.brand) ? state.brand : 'all';
+
   els.storageOnlyFilters.hidden = state.category !== 'storage';
   els.ramOnlyFilters.hidden = state.category !== 'ram';
 
   if (state.category === 'storage') {
+    const ifaceCounts = new Map();
+    let cmrTotal = 0;
+    for (const item of items) {
+      if (item.interface) ifaceCounts.set(item.interface, (ifaceCounts.get(item.interface) || 0) + 1);
+      if (item.recording_tech === 'CMR') cmrTotal++;
+    }
+    const ifaceOptions = [new Option('Interface: Any', 'all')];
+    for (const [ifName, cnt] of [...ifaceCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+      ifaceOptions.push(new Option(`${ifName} (${cnt})`, ifName));
+    }
+    els.interfaceSelect.replaceChildren(...ifaceOptions);
+    els.interfaceSelect.value = ifaceCounts.has(state.iface) ? state.iface : 'all';
+    els.cmrOnly.checked = state.cmrOnly;
+    els.cmrCount.textContent = String(cmrTotal);
+
     const dtCounts = new Map();
     for (const item of items) {
       dtCounts.set(item.disk_type, (dtCounts.get(item.disk_type) || 0) + 1);
@@ -822,6 +880,16 @@ function renderTableHeader() {
     : 'Storage drives sorted by price per TB';
 
   const tr = document.createElement('tr');
+  // Non-sortable Pin column (plain <th>, no button, per sortable-table guidance)
+  const thPin = document.createElement('th');
+  thPin.scope = 'col';
+  thPin.className = 'pin-cell';
+  const srPin = document.createElement('span');
+  srPin.className = 'visually-hidden';
+  srPin.textContent = 'Compare';
+  thPin.append(srPin);
+  tr.append(thPin);
+
   for (const col of cols) {
     const th = document.createElement('th');
     th.scope = 'col';
@@ -861,6 +929,22 @@ function buildRowElement(item) {
   const tr = document.createElement('tr');
   tr.dataset.id = item.id;
 
+  // Pin to compare cell
+  const pinTd = document.createElement('td');
+  pinTd.className = 'pin-cell';
+  pinTd.dataset.label = 'Compare';
+  const pinBtn = document.createElement('button');
+  pinBtn.type = 'button';
+  pinBtn.className = 'pin-btn';
+  const isPinned = state.pinned.has(item.id);
+  pinBtn.setAttribute('aria-pressed', String(isPinned));
+  pinBtn.setAttribute('aria-label', `${isPinned ? 'Unpin' : 'Pin'} ${item.title} for comparison`);
+  pinBtn.title = isPinned ? 'Remove from comparison' : 'Pin to compare (up to 4)';
+  pinBtn.textContent = isPinned ? '✓' : '+';
+  pinBtn.addEventListener('click', () => togglePin(item.id, pinBtn, item.title));
+  pinTd.append(pinBtn);
+  tr.append(pinTd);
+
   const addCell = ({ text, label, numeric = false, primary = false, rawValue = null, className = '', build = null }) => {
     const td = document.createElement('td');
     td.dataset.label = label;
@@ -884,6 +968,13 @@ function buildRowElement(item) {
       rawValue: item.total_price,
       build: (td) => {
         td.textContent = fmtMoney(item.total_price, item.currency, 2);
+        if (item.prev_price && item.prev_price - item.total_price >= 1) {
+          const drop = document.createElement('span');
+          drop.className = 'price-drop-tag';
+          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
+          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
+          td.append(drop);
+        }
         if (item.shipping > 0) {
           const ship = document.createElement('span');
           ship.className = 'ship-note';
@@ -908,6 +999,13 @@ function buildRowElement(item) {
       rawValue: item.total_price,
       build: (td) => {
         td.textContent = fmtMoney(item.total_price, item.currency, 2);
+        if (item.prev_price && item.prev_price - item.total_price >= 1) {
+          const drop = document.createElement('span');
+          drop.className = 'price-drop-tag';
+          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
+          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
+          td.append(drop);
+        }
         if (item.shipping > 0) {
           const ship = document.createElement('span');
           ship.className = 'ship-note';
@@ -1049,7 +1147,7 @@ function renderTableBody(filtered) {
   if (visible.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = (state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS).length;
+    td.colSpan = (state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS).length + 1;
     td.className = 'empty-cell';
     td.textContent = 'No matching listings. Broaden filters or cross-check on eBay, Amazon, Best Buy, or Newegg above.';
     tr.append(td);
@@ -1120,8 +1218,13 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   const changed = state.category !== nextCat;
   state.category = nextCat;
   state.retailers = null;
+  state.brand = 'all';
+  state.iface = 'all';
+  state.cmrOnly = false;
   state.minCap = '';
   state.maxCap = '';
+  state.pinned.clear();
+  updateCompareDock();
   state.showAll = false;
   state.sortKey = nextCat === 'ram' ? 'price_per_gb' : 'price_per_tb';
   state.sortDir = 'ascending';
@@ -1216,7 +1319,9 @@ async function openSourcesDialog() {
   els.syncNowBtn.hidden = !state.liveApiAvailable;
   els.syncStatus.textContent = state.liveApiAvailable
     ? (state.generatedAt ? `Last refreshed ${fmtRelativeTime(state.generatedAt)}` : '')
-    : (state.generatedAt ? `Snapshot updated ${fmtRelativeTime(state.generatedAt)} · Refreshes on schedule` : '');
+    : (state.generatedAt
+      ? `${state.edgeSync ? 'Edge cron sync' : 'Catalog snapshot'} · Updated ${fmtRelativeTime(state.generatedAt)}`
+      : '');
   if (typeof els.sourcesDialog.showModal === 'function') {
     els.sourcesDialog.showModal();
   }
@@ -1226,6 +1331,149 @@ function openLegalDialog() {
   if (typeof els.legalDialog.showModal === 'function') {
     els.legalDialog.showModal();
   }
+}
+
+/* ---------------- Side-by-Side Compare & CSV Export ---------------- */
+function togglePin(id, btn, title) {
+  if (state.pinned.has(id)) {
+    state.pinned.delete(id);
+  } else {
+    if (state.pinned.size >= 4) {
+      els.srStatus.textContent = 'Maximum 4 items pinned for comparison.';
+      return;
+    }
+    state.pinned.add(id);
+  }
+  const pinnedNow = state.pinned.has(id);
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(pinnedNow));
+    btn.setAttribute('aria-label', `${pinnedNow ? 'Unpin' : 'Pin'} ${title} for comparison`);
+    btn.textContent = pinnedNow ? '✓' : '+';
+  }
+  updateCompareDock();
+}
+
+function updateCompareDock() {
+  const count = state.pinned.size;
+  els.compareDock.hidden = count === 0;
+  els.compareDockCount.textContent = `${count} pinned`;
+}
+
+function clearPins() {
+  state.pinned.clear();
+  updateCompareDock();
+  for (const btn of els.tableBody.querySelectorAll('.pin-btn[aria-pressed="true"]')) {
+    btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = '+';
+  }
+}
+
+function openCompareDialog() {
+  const items = getCurrentItems().filter((i) => state.pinned.has(i.id));
+  if (items.length === 0) return;
+  const bestPpgb = Math.min(...items.map((i) => i.price_per_gb));
+
+  const cards = items.map((item) => {
+    const card = document.createElement('article');
+    card.className = 'compare-card' + (item.price_per_gb === bestPpgb ? ' is-best' : '');
+
+    const metric = document.createElement('div');
+    metric.className = 'compare-metric';
+    metric.textContent = state.category === 'storage'
+      ? `${fmtMoney(item.price_per_tb, item.currency, 2)}/TB`
+      : `${fmtMoney(item.price_per_gb, item.currency, 2)}/GB`;
+
+    const title = document.createElement('div');
+    title.className = 'compare-title';
+    title.textContent = item.title;
+
+    const dl = document.createElement('dl');
+    dl.className = 'compare-dl';
+    const specs = state.category === 'storage'
+      ? [
+          ['Total Price', fmtMoney(item.total_price, item.currency, 2)],
+          ['Price / GB', fmtMoney(item.price_per_gb, item.currency, 3)],
+          ['Capacity', fmtStorageCap(item.capacity_gb)],
+          ['Form Factor', item.form_factor || '—'],
+          ['Tech / Bus', item.interface ? `${item.technology} · ${item.interface}` : item.technology || '—'],
+          ['Warranty', item.warranty || '—'],
+          ['Condition', CONDITION_LABELS[item.condition] || item.condition],
+          ['Retailer', item.retailer_name],
+        ]
+      : [
+          ['Total Price', fmtMoney(item.total_price, item.currency, 2)],
+          ['Capacity', fmtRamCap(item.capacity_gb)],
+          ['Kit', item.kit_label || '—'],
+          ['Gen', (item.ram_type || '').toUpperCase() || '—'],
+          ['Speed', item.speed_mts ? `${item.speed_mts}${item.cas_latency ? ` CL${item.cas_latency}` : ''}` : '—'],
+          ['Form / ECC', `${RAM_FF_LABELS[item.ram_form_factor] || item.ram_form_factor}${item.ecc ? ' · ECC' : ''}`],
+          ['Condition', CONDITION_LABELS[item.condition] || item.condition],
+          ['Retailer', item.retailer_name],
+        ];
+    for (const [k, v] of specs) {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      dd.textContent = v;
+      dl.append(dt, dd);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'compare-card-actions';
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'link-btn';
+    removeBtn.textContent = 'Remove';
+    removeBtn.addEventListener('click', () => {
+      state.pinned.delete(item.id);
+      updateCompareDock();
+      if (state.pinned.size === 0) els.compareDialog.close();
+      else openCompareDialog();
+      renderTableBody(getFilteredItems());
+    });
+    const buy = document.createElement('a');
+    buy.className = 'btn btn-primary btn-xs';
+    buy.href = safeUrl(item.url);
+    buy.target = '_blank';
+    buy.rel = 'noopener noreferrer';
+    buy.textContent = 'View listing';
+    actions.append(removeBtn, buy);
+
+    card.append(metric, title, dl, actions);
+    return card;
+  });
+
+  els.compareGrid.replaceChildren(...cards);
+  if (typeof els.compareDialog.showModal === 'function' && !els.compareDialog.open) {
+    els.compareDialog.showModal();
+  }
+}
+
+function csvEscape(val) {
+  const s = String(val ?? '');
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportFilteredCsv() {
+  const sorted = [...getFilteredItems()].sort((a, b) => compareItems(a, b, state.sortKey, state.sortDir));
+  const headers = state.category === 'storage'
+    ? ['price_per_tb', 'price_per_gb', 'total_price', 'currency', 'capacity_gb', 'warranty', 'form_factor', 'technology', 'interface', 'recording_tech', 'condition', 'brand', 'retailer', 'title', 'url']
+    : ['price_per_gb', 'total_price', 'currency', 'capacity_gb', 'kit_label', 'ram_type', 'speed_mts', 'cas_latency', 'ram_form_factor', 'ecc', 'condition', 'brand', 'retailer', 'title', 'url'];
+  const lines = [headers.join(',')];
+  for (const row of sorted) {
+    lines.push(headers.map((h) => csvEscape(h === 'retailer' ? row.retailer_name : row[h])).join(','));
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `diskprices-${state.category}-${stamp}.csv`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  els.srStatus.textContent = `Exported ${sorted.length} rows to CSV.`;
 }
 
 /* ---------------- Wire Events ---------------- */
@@ -1250,7 +1498,7 @@ function wireEvents() {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     const active = document.activeElement;
     if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
-    if (els.sourcesDialog.open || els.legalDialog.open) return;
+    if (els.sourcesDialog.open || els.legalDialog.open || els.compareDialog.open) return;
     e.preventDefault();
     els.searchInput.focus();
     els.searchInput.select();
@@ -1289,6 +1537,47 @@ function wireEvents() {
     applyAndRender();
   });
 
+  els.brandSelect.addEventListener('change', () => {
+    state.brand = els.brandSelect.value;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.interfaceSelect.addEventListener('change', () => {
+    state.iface = els.interfaceSelect.value;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.cmrOnly.addEventListener('change', () => {
+    state.cmrOnly = els.cmrOnly.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.copyLinkBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      els.copyLinkBtn.textContent = 'Copied!';
+      els.copyLinkBtn.classList.add('is-copied');
+      els.srStatus.textContent = 'Filtered link copied to clipboard.';
+      setTimeout(() => {
+        els.copyLinkBtn.textContent = 'Copy link';
+        els.copyLinkBtn.classList.remove('is-copied');
+      }, 1500);
+    } catch {
+      els.srStatus.textContent = 'Copy URL from address bar.';
+    }
+  });
+
+  els.exportCsvBtn.addEventListener('click', () => exportFilteredCsv());
+  els.openCompareBtn.addEventListener('click', () => openCompareDialog());
+  els.clearCompareBtn.addEventListener('click', () => clearPins());
+  els.modalClearCompareBtn.addEventListener('click', () => {
+    clearPins();
+    els.compareDialog.close();
+  });
+
   els.eccSelect.addEventListener('change', () => {
     state.ecc = els.eccSelect.value;
     state.showAll = false;
@@ -1316,6 +1605,9 @@ function wireEvents() {
     state.maxPrice = '';
     state.conditions = new Set(CONDITION_OPTIONS.map((c) => c.id));
     state.retailers = null;
+    state.brand = 'all';
+    state.iface = 'all';
+    state.cmrOnly = false;
     state.diskTypes = new Set(ALL_DISK_TYPE_IDS);
     state.ramTypes = new Set(RAM_TYPE_OPTIONS.map((r) => r.id));
     state.ramFormFactors = new Set(RAM_FF_OPTIONS.map((r) => r.id));

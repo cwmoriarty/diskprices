@@ -76,7 +76,7 @@ export function normalizeEbayItem(item, { category, locale = 'us', currency = 'U
 
 async function getEbayAccessToken({ clientId, clientSecret, env }) {
   const host = env === 'sandbox' ? 'api.sandbox.ebay.com' : 'api.ebay.com';
-  const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  const basic = btoa(`${clientId}:${clientSecret}`);
   const res = await fetch(`https://${host}/identity/v1/oauth2/token`, {
     method: 'POST',
     headers: {
@@ -97,32 +97,33 @@ async function getEbayAccessToken({ clientId, clientSecret, env }) {
   return data.access_token;
 }
 
-export function createEbayAdapter() {
+export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
   return {
     slug: 'ebay',
     name: 'eBay',
     kind: 'official_api',
     categories: 'storage,ram',
     locale: 'us',
+    batch: 0,
     website: 'https://www.ebay.com',
     requiresKeys: 'EBAY_CLIENT_ID,EBAY_CLIENT_SECRET',
     isConfigured() {
-      return Boolean(process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET);
+      return Boolean(runtimeEnv.EBAY_CLIENT_ID && runtimeEnv.EBAY_CLIENT_SECRET);
     },
     async sync() {
-      const clientId = process.env.EBAY_CLIENT_ID;
-      const clientSecret = process.env.EBAY_CLIENT_SECRET;
+      const clientId = runtimeEnv.EBAY_CLIENT_ID;
+      const clientSecret = runtimeEnv.EBAY_CLIENT_SECRET;
       if (!clientId || !clientSecret) {
         return { listings: [], skipped: true };
       }
 
-      const env = (process.env.EBAY_ENV || 'production').toLowerCase();
+      const env = (runtimeEnv.EBAY_ENV || 'production').toLowerCase();
       const apiHost = env === 'sandbox' ? 'api.sandbox.ebay.com' : 'api.ebay.com';
-      const marketplaces = (process.env.EBAY_MARKETPLACE_ID || 'EBAY_US')
+      const marketplaces = (runtimeEnv.EBAY_MARKETPLACE_ID || 'EBAY_US')
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const campaignId = process.env.EBAY_CAMPAIGN_ID || '';
+      const campaignId = runtimeEnv.EBAY_CAMPAIGN_ID || '';
 
       const token = await getEbayAccessToken({ clientId, clientSecret, env });
       const seen = new Set();

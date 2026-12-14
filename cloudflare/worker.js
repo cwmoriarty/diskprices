@@ -1,14 +1,276 @@
-// Cloudflare Edge Worker fronting Firebase Hosting origin for https://diskprices.app
+// Cloudflare Edge Worker for https://diskprices.app
+// Serves live KV-backed catalog APIs refreshed on a 2-hour alternating cron schedule,
+// and streams static UI assets from Firebase Hosting origin (https://diskprices-app.web.app).
+import { getAllAdapters } from "../src/adapters/index.mjs";
+
 const ORIGIN = "https://diskprices-app.web.app";
 
+function securityHeaders(extra = {}) {
+  return {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    ...extra,
+  };
+}
+
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: securityHeaders({
+      "Content-Type": "application/json; charset=utf-8",
+      ...extraHeaders,
+    }),
+  });
+}
+
+async function constantTimeEqual(a, b) {
+  const enc = new TextEncoder();
+  const ab = enc.encode(String(a || ""));
+  const bb = enc.encode(String(b || ""));
+  if (ab.byteLength !== bb.byteLength || ab.byteLength === 0) return false;
+  return crypto.subtle.timingSafeEqual(ab, bb);
+}
+
+function attachPrevPrices(newListings, prevListings) {
+  const prevMap = new Map();
+  for (const item of prevListings || []) {
+    prevMap.set(item.id, { total_price: item.total_price, prev_price: item.prev_price ?? null });
+  }
+  return newListings.map((row) => {
+    const old = prevMap.get(row.id);
+    let prevPrice = row.prev_price ?? null;
+    if (old) {
+      if (Math.abs(old.total_price - row.total_price) >= 0.01) {
+        prevPrice = old.total_price;
+      } else {
+        prevPrice = old.prev_price ?? null;
+      }
+    }
+    return { ...row, prev_price: prevPrice };
+  });
+}
+
+async function rebuildUnifiedCatalog(kv, allAdapters) {
+  const allStorage = [];
+  const allRam = [];
+  const allSources = [];
+
+  for (const adapter of allAdapters) {
+    const [rawItems, rawSource] = await Promise.all([
+      kv.get(`retailer:${adapter.slug}`, "json"),
+      kv.get(`source:${adapter.slug}`, "json"),
+    ]);
+
+    const items = Array.isArray(rawItems) ? rawItems : [];
+    for (const item of items) {
+      if (item.category === "ram") allRam.push(item);
+      else allStorage.push(item);
+    }
+
+    if (rawSource) {
+      allSources.push(rawSource);
+    } else {
+      allSources.push({
+        slug: adapter.slug,
+        name: adapter.name,
+        kind: adapter.kind,
+        categories: adapter.categories,
+        locale: adapter.locale,
+        website: adapter.website,
+        enabled: 1,
+        configured: adapter.isConfigured() ? 1 : 0,
+        requires_keys: adapter.requiresKeys,
+        status: adapter.isConfigured() ? "pending" : "needs_key",
+        item_count: items.length,
+        storage_count: items.filter((i) => i.category === "storage").length,
+        ram_count: items.filter((i) => i.category === "ram").length,
+        last_sync_at: null,
+        last_error: null,
+      });
+    }
+  }
+
+  const byBestValue = (a, b) => a.price_per_gb - b.price_per_gb || a.total_price - b.total_price;
+  allStorage.sort(byBestValue);
+  allRam.sort(byBestValue);
+  allSources.sort((a, b) => (b.configured - a.configured) || (b.item_count - a.item_count) || a.name.localeCompare(b.name));
+
+  const generatedAt = new Date().toISOString();
+  await Promise.all([
+    kv.put(
+      "catalog:storage",
+      JSON.stringify({
+        category: "storage",
+        locale: "all",
+        generatedAt,
+        liveApi: false,
+        edgeSync: true,
+        count: allStorage.length,
+        items: allStorage,
+        sources: allSources,
+      })
+    ),
+    kv.put(
+      "catalog:ram",
+      JSON.stringify({
+        category: "ram",
+        locale: "all",
+        generatedAt,
+        liveApi: false,
+        edgeSync: true,
+        count: allRam.length,
+        items: allRam,
+        sources: allSources,
+      })
+    ),
+    kv.put(
+      "catalog:sources",
+      JSON.stringify({
+        generatedAt,
+        edgeSync: true,
+        syncing: false,
+        sources: allSources,
+      })
+    ),
+  ]);
+
+  return { generatedAt, storageCount: allStorage.length, ramCount: allRam.length };
+}
+
+async function runEdgeSync(env, batchFilter) {
+  const kv = env.CATALOG_KV;
+  if (!kv) throw new Error("CATALOG_KV binding is not configured");
+
+  const allAdapters = getAllAdapters(env);
+  const selected = batchFilter === "all"
+    ? allAdapters
+    : allAdapters.filter((a) => (a.batch ?? 0) === Number(batchFilter));
+
+  const results = [];
+
+  for (const adapter of selected) {
+    const configured = adapter.isConfigured();
+    if (!configured) {
+      await kv.put(
+        `source:${adapter.slug}`,
+        JSON.stringify({
+          slug: adapter.slug,
+          name: adapter.name,
+          kind: adapter.kind,
+          categories: adapter.categories,
+          locale: adapter.locale,
+          website: adapter.website,
+          enabled: 1,
+          configured: 0,
+          requires_keys: adapter.requiresKeys,
+          status: "needs_key",
+          item_count: 0,
+          storage_count: 0,
+          ram_count: 0,
+          last_sync_at: null,
+          last_error: null,
+        })
+      );
+      results.push({ slug: adapter.slug, status: "needs_key" });
+      continue;
+    }
+
+    try {
+      const prevItems = await kv.get(`retailer:${adapter.slug}`, "json");
+      const { listings = [], warnings = [] } = await adapter.sync();
+      const enriched = attachPrevPrices(listings, prevItems);
+      const now = new Date().toISOString();
+      const storageCount = enriched.filter((x) => x.category === "storage").length;
+      const ramCount = enriched.filter((x) => x.category === "ram").length;
+
+      await Promise.all([
+        kv.put(`retailer:${adapter.slug}`, JSON.stringify(enriched)),
+        kv.put(
+          `source:${adapter.slug}`,
+          JSON.stringify({
+            slug: adapter.slug,
+            name: adapter.name,
+            kind: adapter.kind,
+            categories: adapter.categories,
+            locale: adapter.locale,
+            website: adapter.website,
+            enabled: 1,
+            configured: 1,
+            requires_keys: adapter.requiresKeys,
+            status: "ok",
+            item_count: enriched.length,
+            storage_count: storageCount,
+            ram_count: ramCount,
+            last_sync_at: now,
+            last_error: warnings.length ? warnings.slice(0, 2).join("; ") : null,
+          })
+        ),
+      ]);
+      results.push({ slug: adapter.slug, status: "ok", count: enriched.length });
+    } catch (err) {
+      console.error(JSON.stringify({ event: "adapter_sync_error", slug: adapter.slug, error: String(err) }));
+      const prevSource = await kv.get(`source:${adapter.slug}`, "json");
+      await kv.put(
+        `source:${adapter.slug}`,
+        JSON.stringify({
+          ...(prevSource || {
+            slug: adapter.slug,
+            name: adapter.name,
+            kind: adapter.kind,
+            categories: adapter.categories,
+            locale: adapter.locale,
+            website: adapter.website,
+            enabled: 1,
+            configured: 1,
+            requires_keys: adapter.requiresKeys,
+            item_count: 0,
+            storage_count: 0,
+            ram_count: 0,
+          }),
+          status: "error",
+          last_error: String(err?.message || err),
+        })
+      );
+      results.push({ slug: adapter.slug, status: "error", error: String(err?.message || err) });
+    }
+  }
+
+  const rebuilt = await rebuildUnifiedCatalog(kv, allAdapters);
+  return { batch: batchFilter, ...rebuilt, results };
+}
+
 export default {
-  async fetch(request) {
+  async scheduled(controller, env) {
+    const hour = new Date(controller.scheduledTime || Date.now()).getUTCHours();
+    const batch = Math.floor(hour / 2) % 2;
+    const summary = await runEdgeSync(env, batch);
+    console.log(JSON.stringify({ event: "scheduled_sync_complete", ...summary }));
+  },
+
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     // Canonical apex redirect: www.diskprices.app -> diskprices.app
     if (url.hostname === "www.diskprices.app") {
       url.hostname = "diskprices.app";
       return Response.redirect(url.toString(), 301);
+    }
+
+    // Authenticated manual sync trigger (only active when SYNC_TOKEN secret is set)
+    if (url.pathname === "/api/sync" && request.method === "POST") {
+      if (!env.SYNC_TOKEN) {
+        return jsonResponse({ error: "Manual edge sync is disabled" }, 403);
+      }
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!(await constantTimeEqual(token, env.SYNC_TOKEN))) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const batch = url.searchParams.get("batch") ?? "0";
+      const summary = await runEdgeSync(env, batch);
+      return jsonResponse({ ok: true, summary }, 200, { "Cache-Control": "no-store" });
     }
 
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -18,6 +280,46 @@ export default {
       });
     }
 
+    // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots
+    if (env.CATALOG_KV && url.pathname === "/api/health") {
+      const src = await env.CATALOG_KV.get("catalog:sources", "json");
+      const storage = await env.CATALOG_KV.get("catalog:storage", "json");
+      const ram = await env.CATALOG_KV.get("catalog:ram", "json");
+      return jsonResponse(
+        {
+          ok: true,
+          source: storage ? "cloudflare-kv" : "firebase-fallback",
+          generatedAt: src?.generatedAt || null,
+          counts: {
+            storage: storage?.count ?? 0,
+            ram: ram?.count ?? 0,
+          },
+        },
+        200,
+        { "Cache-Control": "no-cache" }
+      );
+    }
+
+    if (env.CATALOG_KV && (url.pathname === "/api/listings/storage" || url.pathname === "/api/listings/ram" || url.pathname === "/api/sources")) {
+      const key = url.pathname === "/api/listings/ram"
+        ? "catalog:ram"
+        : url.pathname === "/api/sources"
+          ? "catalog:sources"
+          : "catalog:storage";
+      const cached = await env.CATALOG_KV.get(key, "text");
+      if (cached) {
+        return new Response(request.method === "HEAD" ? null : cached, {
+          status: 200,
+          headers: securityHeaders({
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+            "X-Catalog-Source": "cloudflare-kv",
+          }),
+        });
+      }
+    }
+
+    // Stream static UI assets & fallback snapshots from Firebase Hosting origin
     const upstreamUrl = new URL(url.pathname + url.search, ORIGIN);
     const upstreamReq = new Request(upstreamUrl.toString(), {
       method: request.method,
@@ -38,10 +340,9 @@ export default {
       });
 
       const headers = new Headers(upstream.headers);
-      headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-      headers.set("X-Content-Type-Options", "nosniff");
-      headers.set("X-Frame-Options", "DENY");
-      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      for (const [k, v] of Object.entries(securityHeaders())) {
+        headers.set(k, v);
+      }
       headers.delete("x-served-by");
 
       return new Response(upstream.body, {
