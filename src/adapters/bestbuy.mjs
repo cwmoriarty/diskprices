@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { parseGpuListing } from '../parsers/gpu.mjs';
 import { buildBestBuyAffiliateUrl, extractPublicAffiliateConfig } from '../../public/affiliate.mjs';
 
 const BESTBUY_QUERIES = [
@@ -9,6 +10,7 @@ const BESTBUY_QUERIES = [
   { category: 'storage', filter: 'search=external+SSD&onlineAvailability=true' },
   { category: 'ram', filter: 'categoryPath.id=abcat0506000&onlineAvailability=true' }, // Computer Memory (RAM)
   { category: 'cpu', filter: 'categoryPath.id=abcat0507010&onlineAvailability=true' }, // CPUs / Processors
+  { category: 'gpu', filter: 'categoryPath.id=abcat0507002&onlineAvailability=true' }, // Graphics Cards
 ];
 
 export function normalizeBestBuyItem(item, { category, affiliateConfig } = {}) {
@@ -43,7 +45,9 @@ export function normalizeBestBuyItem(item, { category, affiliateConfig } = {}) {
     ? parseRamListing(raw)
     : category === 'cpu'
       ? parseCpuListing(raw)
-      : parseStorageListing(raw);
+      : category === 'gpu'
+        ? parseGpuListing(raw)
+        : parseStorageListing(raw);
 }
 
 export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
@@ -51,7 +55,7 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
     slug: 'bestbuy',
     name: 'Best Buy',
     kind: 'official_api',
-    categories: 'storage,ram,cpu',
+    categories: 'storage,ram,cpu,gpu',
     locale: 'us',
     batch: 2,
     website: 'https://www.bestbuy.com',

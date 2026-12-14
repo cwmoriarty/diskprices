@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseGpuListing } from '../src/parsers/gpu.mjs';
+import { buildPeerMedians, computeMarketBreakdown, getGpuMetricValue, getPeerDiscountPct } from '../public/planner.mjs';
+
+test('GPU parser extracts desktop RTX/Radeon/Arc specs and computes $/1k G3D, GB6, and $/GB VRAM', () => {
+  const rtx = parseGpuListing({
+    retailer: 'aaawave',
+    retailerName: 'AAAWave',
+    externalId: 'gpu-1',
+    title: 'GIGABYTE GeForce RTX 5080 Gaming OC 16G Graphics Card | 16GB GDDR7 | PCIe 5.0',
+    vendor: 'Gigabyte',
+    sku: 'GV-N5080GAMING',
+    price: 1199.99,
+    url: 'https://aaawave.com/products/rtx-5080',
+  });
+  assert.ok(rtx);
+  assert.equal(rtx.category, 'gpu');
+  assert.equal(rtx.gpu_model, 'NVIDIA GeForce RTX 5080');
+  assert.equal(rtx.gpu_vendor, 'NVIDIA');
+  assert.equal(rtx.gpu_tier, 'desktop');
+  assert.equal(rtx.vram_gb, 16);
+  assert.equal(rtx.vram_type, 'GDDR7');
+  assert.equal(rtx.interface, 'PCIe 5.0');
+  assert.ok(rtx.g3d_score > 30000);
+  assert.ok(rtx.gb6_vulkan > 200000);
+  assert.equal(rtx.price_per_vram_gb, 75);
+  assert.equal(rtx.price_per_g3d_1k, Number(((1199.99 / rtx.g3d_score) * 1000).toFixed(2)));
+
+  const rx = parseGpuListing({
+    retailer: 'aaawave',
+    retailerName: 'AAAWave',
+    externalId: 'gpu-2',
+    title: 'Sapphire PULSE AMD Radeon RX 9060 XT Gaming OC 16GB GDDR6 PCIe 5.0 Graphics Card',
+    vendor: 'Sapphire',
+    price: 399.99,
+    url: 'https://aaawave.com/products/rx-9060-xt',
+  });
+  assert.ok(rx);
+  assert.equal(rx.gpu_model, 'AMD Radeon RX 9060 XT 16GB');
+  assert.equal(rx.gpu_vendor, 'AMD');
+  assert.equal(rx.vram_gb, 16);
+  assert.ok(rx.g3d_score > 18000);
+});
+
+test('GPU parser handles workstation and datacenter accelerators including Cisco UCSC SKUs', () => {
+  const a5000 = parseGpuListing({
+    retailer: 'serverpartdeals',
+    retailerName: 'ServerPartDeals',
+    externalId: 'gpu-3',
+    title: 'PNY Nvidia RTX A5000 VCNRTXA5000 24GB GDDR6 PCIe Gen 4.0 x16 Refurbished Workstation Graphics Card',
+    price: 2499,
+    url: 'https://serverpartdeals.com/products/rtx-a5000',
+  });
+  assert.ok(a5000);
+  assert.equal(a5000.gpu_model, 'NVIDIA RTX A5000');
+  assert.equal(a5000.gpu_tier, 'workstation');
+  assert.equal(a5000.vram_gb, 24);
+  assert.equal(a5000.condition, 'refurbished');
+
+  const t4 = parseGpuListing({
+    retailer: 'core4solutions',
+    retailerName: 'Core 4 Solutions',
+    externalId: 'gpu-4',
+    title: 'CISCO UCSC-GPU-T4-16 699-2G183-0200-212',
+    price: 599,
+    url: 'https://core4solutions.com/products/t4',
+  });
+  assert.ok(t4);
+  assert.equal(t4.gpu_model, 'NVIDIA Tesla T4');
+  assert.equal(t4.gpu_tier, 'datacenter');
+  assert.equal(t4.vram_gb, 16);
+  assert.ok(t4.g3d_score > 9000);
+});
+
+test('GPU parser rejects multi-GPU racks, baseboards, waterblocks, risers, and adapters', () => {
+  const badTitles = [
+    { title: 'NVIDIA A100 40GB GPU Rack: 4 Compute Nodes, 32x A100 SXM4 GPUs', price: 199999 },
+    { title: 'NVIDIA 699-24612-100-301 8x A100 SXM4 GPU BASEBOARD', price: 10995 },
+    { title: 'HP 786055-002 NVIDIA MXM TYPE-B PCIE MEZZANINE GPU ADAPTER', price: 49.99 },
+    { title: 'EK-Quantum Vector2 RTX 4090 Water Block Backplate', price: 189.99 },
+    { title: 'PCIe 4.0 x16 Vertical GPU Riser Cable Bracket', price: 39.99 },
+    { title: 'Custom Gaming PC with NVIDIA RTX 5080 and Ryzen 7 9800X3D', price: 2999 },
+  ];
+  for (const item of badTitles) {
+    assert.equal(
+      parseGpuListing({
+        retailer: 'test',
+        retailerName: 'Test',
+        externalId: item.title,
+        title: item.title,
+        price: item.price,
+        url: 'https://example.com/item',
+      }),
+      null,
+      `Expected reject: ${item.title}`
+    );
+  }
+});
+
+test('GPU peer medians and market breakdown compute per-class discounts', () => {
+  const items = [
+    { gpu_tier: 'desktop', price_per_g3d_1k: 15, price_per_vram_gb: 25 },
+    { gpu_tier: 'desktop', price_per_g3d_1k: 22, price_per_vram_gb: 40 },
+    { gpu_tier: 'desktop', price_per_g3d_1k: 24, price_per_vram_gb: 45 },
+    { gpu_tier: 'desktop', price_per_g3d_1k: 28, price_per_vram_gb: 55 },
+    { gpu_tier: 'workstation', price_per_g3d_1k: 60, price_per_vram_gb: 80 },
+  ];
+  const medians = buildPeerMedians(items, 'gpu', 'g3d');
+  assert.equal(medians.get('desktop'), 23);
+  assert.equal(getPeerDiscountPct(items[0], 'gpu', medians, 'g3d'), 35);
+  assert.equal(getGpuMetricValue(items[0], 'vram'), 25);
+
+  const breakdown = computeMarketBreakdown(items, 'gpu', { desktop: 'Desktop', workstation: 'Workstation' }, 'g3d');
+  assert.equal(breakdown[0].key, 'desktop');
+  assert.equal(breakdown[0].min, 15);
+});

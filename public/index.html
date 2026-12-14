@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>diskprices.app — Disk, RAM &amp; CPU Prices</title>
-  <meta name="description" content="Disk, RAM, and CPU prices sorted by price per TB, GB, and benchmark score.">
+  <title>diskprices.app — Disk, RAM, CPU &amp; GPU Prices</title>
+  <meta name="description" content="Disk, RAM, CPU, and GPU prices sorted by price per TB, GB, and benchmark score.">
   <link rel="canonical" href="https://diskprices.app/">
-  <meta property="og:title" content="diskprices.app — Disk, RAM &amp; CPU Prices">
-  <meta property="og:description" content="Disk, RAM, and CPU prices sorted by price per TB, GB, and benchmark score.">
+  <meta property="og:title" content="diskprices.app — Disk, RAM, CPU &amp; GPU Prices">
+  <meta property="og:description" content="Disk, RAM, CPU, and GPU prices sorted by price per TB, GB, and benchmark score.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://diskprices.app/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -248,6 +248,40 @@
           </div>
         </div>
 
+        <div id="gpu-only-filters" hidden>
+          <div class="filter-section">
+            <div class="filter-head">
+              <label class="nav-group-label" for="gpu-metric-select">Score metric</label>
+            </div>
+            <div class="select-stack">
+              <select id="gpu-metric-select" aria-label="GPU benchmark score metric">
+                <option value="g3d">videocardbenchmark.net (G3D)</option>
+                <option value="gb6_vulkan">Geekbench 6 Vulkan</option>
+                <option value="gb6_opencl">Geekbench 6 OpenCL</option>
+                <option value="vram">Price / GB VRAM</option>
+              </select>
+              <label class="filter-check-row" for="gpu-bench-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-bench-only">
+                  <span class="check-row-label">Benchmarked only</span>
+                </span>
+                <span class="check-row-count tabular" id="gpu-bench-count">0</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-section">
+            <div class="filter-head">
+              <span class="nav-group-label">GPU class</span>
+              <span class="mini-actions">
+                <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="all">All</button>
+                <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="none">None</button>
+              </span>
+            </div>
+            <div class="check-list" id="gpu-tier-list"></div>
+          </div>
+        </div>
+
         <div class="filter-section" id="buying-option-group" hidden>
           <div class="filter-head">
             <span class="nav-group-label">Listing format</span>
@@ -282,7 +316,7 @@
       <header class="page-header">
         <div class="header-top-row">
           <div class="title-block">
-            <h1 id="main-title" tabindex="-1">Disk, RAM &amp; CPU Prices</h1>
+            <h1 id="main-title" tabindex="-1">Disk, RAM, CPU &amp; GPU Prices</h1>
             <p class="lead" id="page-lead">Disk prices sorted by price-per-GB.</p>
           </div>
 
@@ -330,6 +364,10 @@
             <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
               <span>CPUs</span>
               <span class="meta-pill tabular" id="tab-cpu-count">—</span>
+            </button>
+            <button type="button" role="tab" id="tab-gpu" data-category="gpu" aria-selected="false">
+              <span>GPUs</span>
+              <span class="meta-pill tabular" id="tab-gpu-count">—</span>
             </button>
           </div>
           <span class="header-meta tabular" id="result-summary">Loading…</span>
@@ -470,6 +508,37 @@
           </details>
         </div>
 
+        <details class="tool-disclosure xy-disclosure" id="xy-details" open>
+          <summary class="tool-disclosure-summary">
+            <span id="xy-summary-label">XY Value Graph</span>
+            <span class="meta-pill tabular" id="xy-pill">Click any dot</span>
+          </summary>
+          <div class="disclosure-body xy-body">
+            <div class="xy-toolbar">
+              <div class="xy-controls">
+                <label class="xy-select-wrap">
+                  <span>Y-axis</span>
+                  <select id="xy-y-select" aria-label="XY chart Y-axis metric"></select>
+                </label>
+                <label class="xy-toggle" for="xy-log-x">
+                  <input type="checkbox" class="chk" id="xy-log-x">
+                  <span>Log price</span>
+                </label>
+                <label class="xy-toggle" id="xy-clip-wrap" for="xy-clip-outliers">
+                  <input type="checkbox" class="chk" id="xy-clip-outliers" checked>
+                  <span id="xy-clip-label">Trim outliers</span>
+                </label>
+              </div>
+              <div class="xy-legend" id="xy-legend" aria-label="Toggle chart series"></div>
+            </div>
+            <div class="xy-stage" id="xy-stage">
+              <svg id="xy-svg" class="xy-svg" role="img" aria-label="Price versus value scatter graph"></svg>
+              <div id="xy-tooltip" class="xy-tooltip" role="tooltip" hidden></div>
+            </div>
+            <div class="xy-selected-card" id="xy-selected-card" hidden aria-live="polite"></div>
+          </div>
+        </details>
+
         <div class="table-card">
           <div tabindex="0" role="region" aria-labelledby="table-caption" class="table-wrapper" id="table-wrapper">
             <table class="price-table" id="listings-table">
@@ -548,6 +617,7 @@
             <th>Drives</th>
             <th>RAM</th>
             <th>CPUs</th>
+            <th>GPUs</th>
             <th>Updated</th>
           </tr>
         </thead>
@@ -580,7 +650,7 @@
       </section>
       <section>
         <h3>Shortcuts</h3>
-        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
+        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">4</kbd> GPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
       </section>
       <section>
         <h3>Retailers</h3>

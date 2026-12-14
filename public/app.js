@@ -4,6 +4,7 @@ import {
   calcRamBuild,
   computeMarketBreakdown,
   getCpuMetricValue,
+  getGpuMetricValue,
   getPeerDiscountPct,
 } from './planner.mjs';
 import {
@@ -13,6 +14,11 @@ import {
   decorateOutboundListingUrl,
   normalizeAffiliateConfig,
 } from './affiliate.mjs';
+import {
+  buildScatterModel,
+  getScatterYOptions,
+  renderScatterSvg,
+} from './scatter.mjs';
 
 const STORAGE_DISK_GROUPS = [
   {
@@ -156,11 +162,59 @@ function getCpuColumns(metric = state.cpuMetric) {
   ];
 }
 
+function getGpuPrimarySortKey(metric = state.gpuMetric) {
+  if (metric === 'gb6_vulkan') return 'price_per_gb6_vulkan_1k';
+  if (metric === 'gb6_opencl') return 'price_per_gb6_opencl_1k';
+  if (metric === 'vram') return 'price_per_vram_gb';
+  return 'price_per_g3d_1k';
+}
+
+function getGpuColumns(metric = state.gpuMetric) {
+  const primaryCol = metric === 'gb6_vulkan'
+    ? { key: 'price_per_gb6_vulkan_1k', label: '$/1k Vulkan', type: 'number', numeric: true, primary: true }
+    : metric === 'gb6_opencl'
+      ? { key: 'price_per_gb6_opencl_1k', label: '$/1k OpenCL', type: 'number', numeric: true, primary: true }
+      : metric === 'vram'
+        ? { key: 'price_per_vram_gb', label: '$/GB VRAM', type: 'number', numeric: true, primary: true }
+        : { key: 'price_per_g3d_1k', label: '$/1k G3D', type: 'number', numeric: true, primary: true };
+  const secondaryCol = metric === 'vram'
+    ? { key: 'price_per_g3d_1k', label: '$/1k G3D', type: 'number', numeric: true }
+    : { key: 'price_per_vram_gb', label: '$/GB VRAM', type: 'number', numeric: true };
+  return [
+    primaryCol,
+    secondaryCol,
+    { key: 'total_price', label: 'Price', type: 'number', numeric: true },
+    { key: 'g3d_score', label: 'G3D', type: 'number', numeric: true },
+    { key: 'gb6_vulkan', label: 'GB6', type: 'number', numeric: true },
+    { key: 'vram_gb', label: 'VRAM', type: 'number', numeric: true },
+    { key: 'gpu_tier', label: 'Class', type: 'text' },
+    { key: 'condition', label: 'Condition', type: 'text' },
+    { key: 'retailer_name', label: 'Retailer', type: 'text' },
+    { key: 'title', label: 'GPU', type: 'text' },
+  ];
+}
+
 function getActiveColumns() {
   if (state.category === 'ram') return RAM_COLUMNS;
   if (state.category === 'cpu') return getCpuColumns(state.cpuMetric);
+  if (state.category === 'gpu') return getGpuColumns(state.gpuMetric);
   return STORAGE_COLUMNS;
 }
+
+const GPU_TIER_OPTIONS = [
+  { id: 'desktop', label: 'Desktop' },
+  { id: 'workstation', label: 'Workstation' },
+  { id: 'datacenter', label: 'Datacenter / AI' },
+];
+const GPU_TIER_LABELS = Object.fromEntries(GPU_TIER_OPTIONS.map((t) => [t.id, t.label]));
+
+const GPU_VRAM_PRESETS = [
+  { label: '≥8 GB', min: 8 },
+  { label: '≥12 GB', min: 12 },
+  { label: '≥16 GB', min: 16 },
+  { label: '≥24 GB', min: 24 },
+  { label: '≥48 GB', min: 48 },
+];
 
 const CPU_CORE_PRESETS = [
   { label: '≥6C', min: 6 },
@@ -217,6 +271,14 @@ const state = {
   cpuMetric: 'passmark',
   cpuBenchOnly: false,
   cpuSockets: null,
+  gpuMetric: 'g3d',
+  gpuBenchOnly: false,
+  gpuTiers: new Set(GPU_TIER_OPTIONS.map((t) => t.id)),
+  xyYMode: null,
+  xyLogX: false,
+  xyClipOutliers: true,
+  xyHiddenSeries: new Set(),
+  xySelectedId: null,
   buyingOptions: new Set(['buy_now', 'best_offer', 'auction']),
   pinned: new Set(),
   savedMap: {},
@@ -224,7 +286,7 @@ const state = {
   sortKey: 'price_per_tb',
   sortDir: 'ascending',
   showAll: false,
-  itemsByCategory: { storage: [], ram: [], cpu: [] },
+  itemsByCategory: { storage: [], ram: [], cpu: [], gpu: [] },
   sources: [],
   generatedAt: null,
   liveApiAvailable: false,
@@ -238,6 +300,7 @@ const els = {
   tabStorageCount: document.getElementById('tab-storage-count'),
   tabRamCount: document.getElementById('tab-ram-count'),
   tabCpuCount: document.getElementById('tab-cpu-count'),
+  tabGpuCount: document.getElementById('tab-gpu-count'),
   pageLead: document.getElementById('page-lead'),
   resultsPane: document.getElementById('results-pane'),
   resultSummary: document.getElementById('result-summary'),
@@ -279,6 +342,24 @@ const els = {
   cpuBenchOnly: document.getElementById('cpu-bench-only'),
   cpuBenchCount: document.getElementById('cpu-bench-count'),
   cpuSocketGroups: document.getElementById('cpu-socket-groups'),
+  gpuOnlyFilters: document.getElementById('gpu-only-filters'),
+  gpuMetricSelect: document.getElementById('gpu-metric-select'),
+  gpuBenchOnly: document.getElementById('gpu-bench-only'),
+  gpuBenchCount: document.getElementById('gpu-bench-count'),
+  gpuTierList: document.getElementById('gpu-tier-list'),
+  xyDetails: document.getElementById('xy-details'),
+  xySummaryLabel: document.getElementById('xy-summary-label'),
+  xyPill: document.getElementById('xy-pill'),
+  xyYSelect: document.getElementById('xy-y-select'),
+  xyLogX: document.getElementById('xy-log-x'),
+  xyClipWrap: document.getElementById('xy-clip-wrap'),
+  xyClipOutliers: document.getElementById('xy-clip-outliers'),
+  xyClipLabel: document.getElementById('xy-clip-label'),
+  xyLegend: document.getElementById('xy-legend'),
+  xyStage: document.getElementById('xy-stage'),
+  xySvg: document.getElementById('xy-svg'),
+  xyTooltip: document.getElementById('xy-tooltip'),
+  xySelectedCard: document.getElementById('xy-selected-card'),
   extrasStrip: document.querySelector('.extras-strip'),
   buyingOptionGroup: document.getElementById('buying-option-group'),
   buyingOptionList: document.getElementById('buying-option-list'),
@@ -490,7 +571,7 @@ function toggleSaved(item, btn) {
 function readStateFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const rawCat = params.get('category');
-  const cat = rawCat === 'ram' || rawCat === 'cpu' ? rawCat : 'storage';
+  const cat = rawCat === 'ram' || rawCat === 'cpu' || rawCat === 'gpu' ? rawCat : 'storage';
   state.category = cat;
   state.locale = params.get('locale') || 'all';
   state.q = params.get('q') || '';
@@ -520,6 +601,12 @@ function readStateFromUrl() {
   const metric = params.get('metric');
   state.cpuMetric = (metric === 'gb6_multi' || metric === 'gb6_single') ? metric : 'passmark';
   state.cpuBenchOnly = params.get('bench') === '1';
+  const gpuMetric = params.get('gpu_metric');
+  state.gpuMetric = (gpuMetric === 'gb6_vulkan' || gpuMetric === 'gb6_opencl' || gpuMetric === 'vram') ? gpuMetric : 'g3d';
+  state.gpuBenchOnly = params.get('gpu_bench') === '1';
+  if (params.has('gpu_tiers')) {
+    state.gpuTiers = new Set(params.get('gpu_tiers').split(',').filter(Boolean));
+  }
   state.brand = params.get('brand') || 'all';
   state.iface = params.get('iface') || 'all';
   state.cmrOnly = params.get('cmr') === '1';
@@ -541,7 +628,9 @@ function readStateFromUrl() {
     ? 'price_per_gb'
     : cat === 'cpu'
       ? getCpuPrimarySortKey(state.cpuMetric)
-      : 'price_per_tb';
+      : cat === 'gpu'
+        ? getGpuPrimarySortKey(state.gpuMetric)
+        : 'price_per_tb';
   state.sortKey = params.get('sort') || defaultSort;
   state.sortDir = params.get('dir') === 'descending' ? 'descending' : 'ascending';
 }
@@ -601,12 +690,21 @@ function writeStateToUrl() {
       params.set('sockets', [...state.cpuSockets].join(','));
     }
   }
+  if (state.category === 'gpu') {
+    if (state.gpuMetric !== 'g3d') params.set('gpu_metric', state.gpuMetric);
+    if (state.gpuBenchOnly) params.set('gpu_bench', '1');
+    if (state.gpuTiers.size !== GPU_TIER_OPTIONS.length) {
+      params.set('gpu_tiers', [...state.gpuTiers].join(','));
+    }
+  }
 
   const defaultSort = state.category === 'ram'
     ? 'price_per_gb'
     : state.category === 'cpu'
       ? getCpuPrimarySortKey(state.cpuMetric)
-      : 'price_per_tb';
+      : state.category === 'gpu'
+        ? getGpuPrimarySortKey(state.gpuMetric)
+        : 'price_per_tb';
   if (state.sortKey !== defaultSort) params.set('sort', state.sortKey);
   if (state.sortDir !== 'ascending') params.set('dir', state.sortDir);
 
@@ -668,9 +766,11 @@ function updateTabCountBadges() {
   const sCount = state.itemsByCategory.storage.length;
   const rCount = state.itemsByCategory.ram.length;
   const cCount = state.itemsByCategory.cpu.length;
+  const gCount = state.itemsByCategory.gpu.length;
   if (sCount > 0) els.tabStorageCount.textContent = sCount.toLocaleString();
   if (rCount > 0) els.tabRamCount.textContent = rCount.toLocaleString();
   if (cCount > 0) els.tabCpuCount.textContent = cCount.toLocaleString();
+  if (gCount > 0) els.tabGpuCount.textContent = gCount.toLocaleString();
 }
 
 function getCurrentItems() {
@@ -736,6 +836,9 @@ function getFilteredItems() {
     if (state.category === 'cpu') {
       if (minCapGb != null && (!item.cpu_cores || item.cpu_cores < minCapGb)) return false;
       if (maxCapGb != null && (!item.cpu_cores || item.cpu_cores > maxCapGb)) return false;
+    } else if (state.category === 'gpu') {
+      if (minCapGb != null && (!item.vram_gb || item.vram_gb < minCapGb)) return false;
+      if (maxCapGb != null && (!item.vram_gb || item.vram_gb > maxCapGb)) return false;
     } else {
       if (minCapGb != null && item.capacity_gb < minCapGb) return false;
       if (maxCapGb != null && item.capacity_gb > maxCapGb) return false;
@@ -745,7 +848,8 @@ function getFilteredItems() {
     if (state.brand !== 'all' && item.brand !== state.brand) return false;
     if (!state.buyingOptions.has(item.buying_option || 'buy_now')) return false;
     if (state.savedOnly && !state.savedMap[item.id]) return false;
-    if (state.dealsOnly && getPeerDiscountPct(item, state.category, state.peerMedians, state.cpuMetric) < 12) return false;
+    const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+    if (state.dealsOnly && getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric) < 12) return false;
     if (plannerOn && !getBuildForItem(item)) return false;
 
     if (state.category === 'storage') {
@@ -762,16 +866,22 @@ function getFilteredItems() {
         if (state.kit === '8+' && (!item.modules || item.modules < 8)) return false;
         if (state.kit !== '8+' && item.modules !== Number(state.kit)) return false;
       }
-    } else {
+    } else if (state.category === 'cpu') {
       if (state.cpuSockets !== null && !state.cpuSockets.has(item.cpu_socket)) return false;
       if (state.cpuBenchOnly) {
         const scoreVal = getCpuMetricValue(item, state.cpuMetric);
         if (!Number.isFinite(scoreVal) || scoreVal <= 0) return false;
       }
+    } else {
+      if (!state.gpuTiers.has(item.gpu_tier)) return false;
+      if (state.gpuBenchOnly) {
+        const scoreVal = getGpuMetricValue(item, state.gpuMetric);
+        if (!Number.isFinite(scoreVal) || scoreVal <= 0) return false;
+      }
     }
 
     if (qTokens.length > 0) {
-      const hay = `${item.title} ${item.brand} ${item.sku} ${item.retailer_name} ${item.interface} ${item.ram_type} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.seller}`.toLowerCase();
+      const hay = `${item.title} ${item.brand} ${item.sku} ${item.retailer_name} ${item.interface} ${item.ram_type} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.gpu_model || ''} ${item.gpu_partner || ''} ${item.vram_type || ''} ${item.gpu_tier || ''} ${item.seller}`.toLowerCase();
       for (const tok of qTokens) {
         if (!hay.includes(tok)) return false;
       }
@@ -836,12 +946,17 @@ function updateExternalSearchLinks() {
     } else {
       parts.push('RAM');
     }
-  } else {
+  } else if (state.category === 'cpu') {
     if (state.brand !== 'all') parts.push(state.brand);
     if (state.cpuSockets && state.cpuSockets.size === 1) parts.push([...state.cpuSockets][0]);
     if (state.minCap !== '') parts.push(`${state.minCap} core`);
     if (parts.length === 0) parts.push('desktop CPU processor');
     else parts.push('CPU');
+  } else {
+    if (state.brand !== 'all') parts.push(state.brand);
+    if (state.minCap !== '') parts.push(`${state.minCap}GB`);
+    if (parts.length === 0) parts.push('graphics card GPU');
+    else parts.push('GPU');
   }
 
   const query = parts.join(' ').trim();
@@ -901,6 +1016,8 @@ function renderFilterControls() {
   els.maxPrice.value = state.maxPrice;
   if (state.category === 'cpu') {
     els.capFilterLabel.textContent = 'Cores';
+  } else if (state.category === 'gpu') {
+    els.capFilterLabel.textContent = 'VRAM (GB)';
   } else {
     els.capFilterLabel.innerHTML = `Capacity (<span id="cap-unit-label">${state.category === 'storage' ? 'TB' : 'GB'}</span>)`;
   }
@@ -909,7 +1026,9 @@ function renderFilterControls() {
     ? STORAGE_CAP_PRESETS
     : state.category === 'ram'
       ? RAM_CAP_PRESETS
-      : CPU_CORE_PRESETS;
+      : state.category === 'gpu'
+        ? GPU_VRAM_PRESETS
+        : CPU_CORE_PRESETS;
   els.capPresets.replaceChildren(
     ...presets.map((p) => {
       const btn = document.createElement('button');
@@ -993,6 +1112,7 @@ function renderFilterControls() {
   els.storageOnlyFilters.hidden = state.category !== 'storage';
   els.ramOnlyFilters.hidden = state.category !== 'ram';
   els.cpuOnlyFilters.hidden = state.category !== 'cpu';
+  els.gpuOnlyFilters.hidden = state.category !== 'gpu';
 
   if (state.category === 'storage') {
     const ifaceCounts = new Map();
@@ -1104,7 +1224,7 @@ function renderFilterControls() {
     els.eccSelect.value = state.ecc;
     els.minSpeedSelect.value = String(state.minSpeed);
     els.kitSelect.value = state.kit;
-  } else {
+  } else if (state.category === 'cpu') {
     els.cpuMetricSelect.value = state.cpuMetric;
     els.cpuBenchOnly.checked = state.cpuBenchOnly;
     let benchCount = 0;
@@ -1164,6 +1284,35 @@ function renderFilterControls() {
       frag.append(list);
     }
     els.cpuSocketGroups.replaceChildren(frag);
+  } else {
+    els.gpuMetricSelect.value = state.gpuMetric;
+    els.gpuBenchOnly.checked = state.gpuBenchOnly;
+    let benchCount = 0;
+    const tierCounts = new Map();
+    for (const item of items) {
+      const mVal = getGpuMetricValue(item, state.gpuMetric);
+      if (Number.isFinite(mVal) && mVal > 0) benchCount++;
+      if (item.gpu_tier) tierCounts.set(item.gpu_tier, (tierCounts.get(item.gpu_tier) || 0) + 1);
+    }
+    els.gpuBenchCount.textContent = String(benchCount);
+    els.gpuTierList.replaceChildren(
+      ...GPU_TIER_OPTIONS.map((t) =>
+        makeCheckboxRow({
+          id: `gtier-${t.id}`,
+          name: 'gpu_tier',
+          value: t.id,
+          label: t.label,
+          count: tierCounts.get(t.id) || 0,
+          checked: state.gpuTiers.has(t.id),
+          onChange: (checked) => {
+            if (checked) state.gpuTiers.add(t.id);
+            else state.gpuTiers.delete(t.id);
+            state.showAll = false;
+            applyAndRender();
+          },
+        })
+      )
+    );
   }
 
   const hasAuctions = items.some((i) => i.buying_option === 'auction' || i.buying_option === 'best_offer');
@@ -1223,6 +1372,8 @@ function resetCategoryFilters() {
   state.kit = 'all';
   state.cpuSockets = null;
   state.cpuBenchOnly = false;
+  state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
+  state.gpuBenchOnly = false;
   state.buyingOptions = new Set(['buy_now', 'best_offer', 'auction']);
 }
 
@@ -1307,46 +1458,87 @@ function getQuickPresets() {
       },
     ];
   }
+  if (state.category === 'cpu') {
+    return [
+      {
+        id: 'desk_am5',
+        label: 'AM5 Desktop',
+        apply: () => {
+          state.cpuSockets = new Set(['AM5']);
+          state.cpuBenchOnly = true;
+        },
+      },
+      {
+        id: 'desk_intel',
+        label: 'Intel LGA1700/1851',
+        apply: () => {
+          state.cpuSockets = new Set(['LGA1700', 'LGA1851']);
+          state.cpuBenchOnly = true;
+        },
+      },
+      {
+        id: 'desk_new',
+        label: 'New Desktop',
+        apply: () => {
+          state.cpuSockets = new Set(['AM5', 'AM4', 'LGA1851', 'LGA1700']);
+          state.conditions = new Set(['new']);
+          state.cpuBenchOnly = true;
+        },
+      },
+      {
+        id: 'srv_epyc',
+        label: 'EPYC SP3/SP5',
+        apply: () => {
+          state.cpuSockets = new Set(['SP3', 'SP5']);
+          state.cpuBenchOnly = true;
+        },
+      },
+      {
+        id: 'srv_xeon',
+        label: 'Xeon Server',
+        apply: () => {
+          state.cpuSockets = new Set(['LGA3647', 'LGA4189', 'LGA4677', 'LGA2011-3']);
+          state.cpuBenchOnly = true;
+        },
+      },
+    ];
+  }
   return [
     {
-      id: 'desk_am5',
-      label: 'AM5 Desktop',
+      id: 'gpu_desktop',
+      label: 'Desktop Gaming',
       apply: () => {
-        state.cpuSockets = new Set(['AM5']);
-        state.cpuBenchOnly = true;
+        state.gpuTiers = new Set(['desktop']);
+        state.gpuBenchOnly = true;
       },
     },
     {
-      id: 'desk_intel',
-      label: 'Intel LGA1700/1851',
+      id: 'gpu_nvidia',
+      label: 'NVIDIA',
       apply: () => {
-        state.cpuSockets = new Set(['LGA1700', 'LGA1851']);
-        state.cpuBenchOnly = true;
+        state.brand = 'NVIDIA';
+        state.gpuBenchOnly = true;
       },
     },
     {
-      id: 'desk_new',
-      label: 'New Desktop',
+      id: 'gpu_amd',
+      label: 'AMD Radeon',
       apply: () => {
-        state.cpuSockets = new Set(['AM5', 'AM4', 'LGA1851', 'LGA1700']);
-        state.conditions = new Set(['new']);
-        state.cpuBenchOnly = true;
+        state.brand = 'AMD';
       },
     },
     {
-      id: 'srv_epyc',
-      label: 'EPYC SP3/SP5',
+      id: 'gpu_vram16',
+      label: 'AI ≥16 GB VRAM',
       apply: () => {
-        state.cpuSockets = new Set(['SP3', 'SP5']);
-        state.cpuBenchOnly = true;
+        state.minCap = '16';
       },
     },
     {
-      id: 'srv_xeon',
-      label: 'Xeon Server',
+      id: 'gpu_workstation',
+      label: 'Workstation / AI',
       apply: () => {
-        state.cpuSockets = new Set(['LGA3647', 'LGA4189', 'LGA4677', 'LGA2011-3']);
-        state.cpuBenchOnly = true;
+        state.gpuTiers = new Set(['workstation', 'datacenter']);
       },
     },
   ];
@@ -1355,7 +1547,8 @@ function getQuickPresets() {
 function renderQuickPresets() {
   const items = getCurrentItems();
   const savedInCat = items.filter((i) => Boolean(state.savedMap[i.id])).length;
-  const dealsInCat = items.filter((i) => getPeerDiscountPct(i, state.category, state.peerMedians, state.cpuMetric) >= 12).length;
+  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  const dealsInCat = items.filter((i) => getPeerDiscountPct(i, state.category, state.peerMedians, activeMetric) >= 12).length;
   const nodes = [];
 
   for (const preset of getQuickPresets()) {
@@ -1417,10 +1610,10 @@ function renderQuickPresets() {
 }
 
 function renderPlannerControls() {
-  const isCpu = state.category === 'cpu';
-  els.plannerDetails.hidden = isCpu;
-  els.extrasStrip.classList.toggle('is-single', isCpu);
-  if (isCpu) return;
+  const hidePlanner = state.category === 'cpu' || state.category === 'gpu';
+  els.plannerDetails.hidden = hidePlanner;
+  els.extrasStrip.classList.toggle('is-single', hidePlanner);
+  if (hidePlanner) return;
 
   const isStorage = state.category === 'storage';
   els.plannerSummaryLabel.textContent = isStorage ? 'RAID Planner' : 'RAM Planner';
@@ -1479,18 +1672,24 @@ function renderPriceBreakdown() {
   const items = getCurrentItems();
   const isStorage = state.category === 'storage';
   const isCpu = state.category === 'cpu';
+  const isGpu = state.category === 'gpu';
   els.breakdownSummaryLabel.textContent = isStorage
     ? 'Price by Type'
     : isCpu
       ? `Price by Socket (${state.cpuMetric === 'gb6_multi' ? 'GB6' : state.cpuMetric === 'gb6_single' ? 'GB6 1T' : 'PassMark'})`
-      : 'Price by DDR';
+      : isGpu
+        ? `Price by Class (${state.gpuMetric === 'vram' ? '$/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? 'Vulkan' : state.gpuMetric === 'gb6_opencl' ? 'OpenCL' : 'G3D'})`
+        : 'Price by DDR';
   const labels = isStorage
     ? DISK_TYPE_LABELS
     : isCpu
       ? Object.fromEntries(ALL_CPU_SOCKETS.map((s) => [s, s]))
-      : Object.fromEntries(RAM_TYPE_OPTIONS.map((r) => [r.id, r.label]));
+      : isGpu
+        ? GPU_TIER_LABELS
+        : Object.fromEntries(RAM_TYPE_OPTIONS.map((r) => [r.id, r.label]));
 
-  const rows = computeMarketBreakdown(items, state.category, labels, state.cpuMetric).slice(0, 10);
+  const activeMetric = isGpu ? state.gpuMetric : state.cpuMetric;
+  const rows = computeMarketBreakdown(items, state.category, labels, activeMetric).slice(0, 10);
   if (rows.length === 0) {
     els.breakdownList.replaceChildren();
     return;
@@ -1501,7 +1700,9 @@ function renderPriceBreakdown() {
     ? '/TB'
     : isCpu
       ? '/1k'
-      : '/GB';
+      : isGpu
+        ? (state.gpuMetric === 'vram' ? '/GB' : '/1k')
+        : '/GB';
 
   els.breakdownList.replaceChildren(
     ...rows.map((r) => {
@@ -1511,7 +1712,9 @@ function renderPriceBreakdown() {
         ? (state.diskTypes.size === 1 && state.diskTypes.has(r.key))
         : isCpu
           ? (state.cpuSockets !== null && state.cpuSockets.size === 1 && state.cpuSockets.has(r.key))
-          : (state.ramTypes.size === 1 && state.ramTypes.has(r.key));
+          : isGpu
+            ? (state.gpuTiers.size === 1 && state.gpuTiers.has(r.key))
+            : (state.ramTypes.size === 1 && state.ramTypes.has(r.key));
       btn.className = 'breakdown-row' + (isSelected ? ' is-selected' : '');
       btn.setAttribute('aria-pressed', String(isSelected));
       btn.title = `Filter to ${r.label} (${r.count} listings)`;
@@ -1543,6 +1746,8 @@ function renderPriceBreakdown() {
           state.diskTypes = isSelected ? new Set(ALL_DISK_TYPE_IDS) : new Set([r.key]);
         } else if (isCpu) {
           state.cpuSockets = isSelected ? null : new Set([r.key]);
+        } else if (isGpu) {
+          state.gpuTiers = isSelected ? new Set(GPU_TIER_OPTIONS.map((x) => x.id)) : new Set([r.key]);
         } else {
           state.ramTypes = isSelected ? new Set(RAM_TYPE_OPTIONS.map((x) => x.id)) : new Set([r.key]);
         }
@@ -1645,7 +1850,8 @@ function buildRowElement(item) {
   pinTd.append(actionWrap);
   tr.append(pinTd);
 
-  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, state.cpuMetric);
+  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
   const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
   const savedEntry = state.savedMap[item.id];
 
@@ -1798,7 +2004,7 @@ function buildRowElement(item) {
       label: 'Form / ECC',
       rawValue: item.ram_form_factor || '',
     });
-  } else {
+  } else if (state.category === 'cpu') {
     const primaryVal = getCpuMetricValue(item, state.cpuMetric);
     const primaryLabel = state.cpuMetric === 'gb6_multi' ? '$/1k GB6' : state.cpuMetric === 'gb6_single' ? '$/1k 1T' : '$/1k PM';
     const secondaryVal = state.cpuMetric === 'passmark' ? item.price_per_gb6_1k : item.price_per_passmark_1k;
@@ -1886,6 +2092,106 @@ function buildRowElement(item) {
       rawValue: item.cpu_cores ?? '',
     });
     addCell({ text: item.cpu_socket || '—', label: 'Socket', rawValue: item.cpu_socket || '' });
+  } else {
+    const primaryVal = getGpuMetricValue(item, state.gpuMetric);
+    const primaryLabel = state.gpuMetric === 'gb6_vulkan'
+      ? '$/1k Vulkan'
+      : state.gpuMetric === 'gb6_opencl'
+        ? '$/1k OpenCL'
+        : state.gpuMetric === 'vram'
+          ? '$/GB VRAM'
+          : '$/1k G3D';
+    const secondaryVal = state.gpuMetric === 'vram' ? item.price_per_g3d_1k : item.price_per_vram_gb;
+    const secondaryLabel = state.gpuMetric === 'vram' ? '$/1k G3D' : '$/GB VRAM';
+
+    addCell({
+      label: primaryLabel,
+      numeric: true,
+      primary: true,
+      rawValue: primaryVal ?? '',
+      build: (td) => {
+        td.textContent = Number.isFinite(primaryVal) ? fmtMoney(primaryVal, item.currency, 2) : '—';
+        if (discountPct >= 12) {
+          const v = document.createElement('span');
+          v.className = 'value-tag';
+          v.title = `${discountPct}% below ${GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier} median`;
+          v.textContent = `-${discountPct}%`;
+          td.append(v);
+        }
+      },
+    });
+    addCell({
+      text: Number.isFinite(secondaryVal) ? fmtMoney(secondaryVal, item.currency, 2) : '—',
+      label: secondaryLabel,
+      numeric: true,
+      rawValue: secondaryVal ?? '',
+    });
+    addCell({
+      label: 'Price',
+      numeric: true,
+      rawValue: item.total_price,
+      build: (td) => {
+        td.textContent = fmtMoney(item.total_price, item.currency, 2);
+        if (item.prev_price && item.prev_price - item.total_price >= 1) {
+          const drop = document.createElement('span');
+          drop.className = 'price-drop-tag';
+          drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
+          drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
+          td.append(drop);
+        } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
+          const drop = document.createElement('span');
+          drop.className = 'price-drop-tag';
+          drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
+          drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
+          td.append(drop);
+        }
+        if (item.shipping > 0) {
+          const ship = document.createElement('span');
+          ship.className = 'ship-note';
+          ship.textContent = `incl. ${fmtMoney(item.shipping, item.currency, 2)} ship`;
+          td.append(ship);
+        }
+      },
+    });
+    addCell({
+      label: 'G3D',
+      numeric: true,
+      rawValue: item.g3d_score ?? '',
+      build: (td) => {
+        td.textContent = item.g3d_score ? item.g3d_score.toLocaleString() : '—';
+        if (item.g3d_score) {
+          td.title = `videocardbenchmark.net PassMark G3D Mark: ${item.g3d_score.toLocaleString()}`;
+        }
+      },
+    });
+    addCell({
+      label: 'GB6',
+      numeric: true,
+      rawValue: item.gb6_vulkan ?? item.gb6_opencl ?? '',
+      build: (td) => {
+        const score = state.gpuMetric === 'gb6_opencl' ? item.gb6_opencl : (item.gb6_vulkan || item.gb6_opencl);
+        td.textContent = score ? score.toLocaleString() : '—';
+        if (item.gb6_vulkan || item.gb6_opencl) {
+          td.title = `Geekbench 6: ${item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} Vulkan` : ''}${item.gb6_vulkan && item.gb6_opencl ? ' · ' : ''}${item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} OpenCL` : ''}`;
+        }
+      },
+    });
+    addCell({
+      text: item.vram_gb ? `${item.vram_gb} GB` : '—',
+      label: 'VRAM',
+      numeric: true,
+      rawValue: item.vram_gb ?? '',
+      build: (td) => {
+        td.textContent = item.vram_gb ? `${item.vram_gb} GB` : '—';
+        if (item.vram_type) {
+          const s = document.createElement('span');
+          s.className = 'ship-note';
+          s.textContent = item.vram_type;
+          td.append(s);
+        }
+      },
+    });
+    addCell({ text: GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || '—', label: 'Class', rawValue: item.gpu_tier || '' });
   }
 
   addCell({
@@ -1938,6 +2244,8 @@ function buildRowElement(item) {
       if (item.cpu_base_ghz) extras.push(`${item.cpu_base_ghz} GHz`);
       if (item.cpu_tdp) extras.push(`${item.cpu_tdp}W`);
       if (item.price_per_core) extras.push(`${fmtMoney(item.price_per_core, item.currency, 2)}/core`);
+      if (item.gpu_tdp) extras.push(`${item.gpu_tdp}W`);
+      if (state.category === 'gpu' && item.interface && item.interface !== 'PCIe') extras.push(item.interface);
       if (item.buying_option === 'auction') extras.push('Auction');
       if (item.buying_option === 'best_offer') extras.push('Best Offer');
 
@@ -2073,7 +2381,7 @@ function renderTableBody(filtered) {
     els.tableBody.replaceChildren(frag);
   }
 
-  const noun = state.category === 'ram' ? 'kits' : state.category === 'cpu' ? 'CPUs' : 'drives';
+  const noun = state.category === 'ram' ? 'kits' : state.category === 'cpu' ? 'CPUs' : state.category === 'gpu' ? 'GPUs' : 'drives';
   const totalInCat = getCurrentItems().length;
   const countStr = `${sorted.length.toLocaleString()} / ${totalInCat.toLocaleString()}`;
   els.resultSummary.textContent = `${countStr} ${noun}`;
@@ -2083,11 +2391,19 @@ function renderTableBody(filtered) {
     ? 'Lowest $/TB'
     : state.category === 'ram'
       ? 'Lowest $/GB'
-      : state.cpuMetric === 'gb6_multi'
-        ? 'Lowest $/1k GB6'
-        : state.cpuMetric === 'gb6_single'
-          ? 'Lowest $/1k 1T'
-          : 'Lowest $/1k PM';
+      : state.category === 'gpu'
+        ? (state.gpuMetric === 'gb6_vulkan'
+          ? 'Lowest $/1k Vulkan'
+          : state.gpuMetric === 'gb6_opencl'
+            ? 'Lowest $/1k OpenCL'
+            : state.gpuMetric === 'vram'
+              ? 'Lowest $/GB VRAM'
+              : 'Lowest $/1k G3D')
+        : state.cpuMetric === 'gb6_multi'
+          ? 'Lowest $/1k GB6'
+          : state.cpuMetric === 'gb6_single'
+            ? 'Lowest $/1k 1T'
+            : 'Lowest $/1k PM';
 
   els.shownCount.textContent = sorted.length === 0
     ? `0 ${noun}`
@@ -2146,6 +2462,36 @@ function renderTableBody(filtered) {
         }),
         document.createTextNode(` · ${labelStr} (${fmtMoney(best.total_price, best.currency, 0)}) · ${best.retailer_name}`)
       );
+    } else if (state.category === 'gpu') {
+      const scored = sorted.filter((x) => Number.isFinite(getGpuMetricValue(x, state.gpuMetric)));
+      const best = scored.length > 0
+        ? [...scored].sort((a, b) => getGpuMetricValue(a, state.gpuMetric) - getGpuMetricValue(b, state.gpuMetric))[0]
+        : sorted[0];
+      const metricVal = getGpuMetricValue(best, state.gpuMetric);
+      const unit = state.gpuMetric === 'gb6_vulkan'
+        ? '/1k Vulkan'
+        : state.gpuMetric === 'gb6_opencl'
+          ? '/1k OpenCL'
+          : state.gpuMetric === 'vram'
+            ? '/GB VRAM'
+            : '/1k G3D';
+      const labelStr = best.gpu_model || best.title;
+
+      els.postureBest.textContent = Number.isFinite(metricVal)
+        ? fmtMoney(metricVal, best.currency, 2)
+        : fmtMoney(best.total_price, best.currency, 2);
+      els.postureSub.textContent = `${labelStr} · ${best.retailer_name}`;
+
+      els.bestDealBanner.replaceChildren();
+      els.bestDealBanner.append(
+        document.createTextNode('Best: '),
+        Object.assign(document.createElement('strong'), {
+          textContent: Number.isFinite(metricVal)
+            ? `${fmtMoney(metricVal, best.currency, 2)}${unit}`
+            : fmtMoney(best.total_price, best.currency, 2),
+        }),
+        document.createTextNode(` · ${labelStr} (${fmtMoney(best.total_price, best.currency, 0)}) · ${best.retailer_name}`)
+      );
     } else {
       const best = [...sorted].sort((a, b) => a.price_per_gb - b.price_per_gb)[0];
       const bestPrice = state.category === 'storage'
@@ -2171,14 +2517,242 @@ function renderTableBody(filtered) {
   }
 }
 
+/* ---------------- XY Value Scatter Graph ---------------- */
+let lastScatterFiltered = [];
+
+function getDefaultXyYMode() {
+  if (state.category === 'gpu') return state.gpuMetric;
+  if (state.category === 'cpu') return state.cpuMetric;
+  return 'capacity';
+}
+
+function jumpToTableRow(id) {
+  const findRow = () => els.tableBody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+  let row = findRow();
+  if (!row && !state.showAll) {
+    state.showAll = true;
+    renderTableBody(getFilteredItems());
+    row = findRow();
+  }
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('is-jump-highlight');
+  void row.offsetWidth;
+  row.classList.add('is-jump-highlight');
+  setTimeout(() => row.classList.remove('is-jump-highlight'), 1900);
+}
+
+function renderXySelectedCard(point) {
+  if (!point || !point.item) {
+    els.xySelectedCard.hidden = true;
+    els.xySelectedCard.replaceChildren();
+    return;
+  }
+  const item = point.item;
+  els.xySelectedCard.hidden = false;
+
+  const info = document.createElement('div');
+  info.className = 'xy-selected-info';
+
+  const title = document.createElement('div');
+  title.className = 'xy-selected-title';
+  title.textContent = item.title;
+
+  const meta = document.createElement('div');
+  meta.className = 'xy-selected-meta';
+  const metricSpan = document.createElement('span');
+  metricSpan.className = 'xy-selected-metric';
+  metricSpan.textContent = point.valueText;
+  const priceSpan = document.createElement('span');
+  priceSpan.textContent = fmtMoney(item.total_price, item.currency, 2);
+  const retailerSpan = document.createElement('span');
+  retailerSpan.textContent = `${item.retailer_name} · ${CONDITION_LABELS[item.condition] || item.condition}`;
+  meta.append(metricSpan, priceSpan, retailerSpan);
+
+  const specBits = [];
+  if (state.category === 'gpu') {
+    if (item.g3d_score) specBits.push(`G3D ${item.g3d_score.toLocaleString()}`);
+    if (item.gb6_vulkan) specBits.push(`GB6 ${item.gb6_vulkan.toLocaleString()}`);
+    if (item.vram_gb) specBits.push(`${item.vram_gb}GB ${item.vram_type || ''}`.trim());
+  } else if (state.category === 'cpu') {
+    if (item.passmark_score) specBits.push(`PM ${item.passmark_score.toLocaleString()}`);
+    if (item.gb6_multi) specBits.push(`GB6 ${item.gb6_multi.toLocaleString()}`);
+    if (item.cpu_cores) specBits.push(`${item.cpu_cores}C`);
+    if (item.cpu_socket) specBits.push(item.cpu_socket);
+  } else if (state.category === 'ram') {
+    specBits.push(fmtRamCap(item.capacity_gb));
+    if (item.ram_type) specBits.push(item.ram_type.toUpperCase());
+    if (item.speed_mts) specBits.push(`${item.speed_mts} MT/s`);
+  } else {
+    specBits.push(fmtStorageCap(item.capacity_gb));
+    if (item.form_factor) specBits.push(item.form_factor);
+    if (item.recording_tech) specBits.push(item.recording_tech);
+  }
+  if (specBits.length > 0) {
+    const specEl = document.createElement('span');
+    specEl.textContent = specBits.join(' · ');
+    meta.append(specEl);
+  }
+  info.append(title, meta);
+
+  const actions = document.createElement('div');
+  actions.className = 'xy-selected-actions';
+
+  const buyInfo = decorateOutboundListingUrl(item, state.affiliate, { placement: 'xy' });
+  const buy = document.createElement('a');
+  buy.className = 'btn btn-primary btn-xs';
+  buy.href = safeUrl(buyInfo.url);
+  buy.target = '_blank';
+  buy.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+  buy.append(document.createTextNode('Open listing'), makeExtIcon(12));
+  actions.append(buy);
+
+  const jumpBtn = document.createElement('button');
+  jumpBtn.type = 'button';
+  jumpBtn.className = 'btn btn-secondary btn-xs';
+  jumpBtn.textContent = 'Jump to row';
+  jumpBtn.addEventListener('click', () => jumpToTableRow(item.id));
+  actions.append(jumpBtn);
+
+  const isPinned = state.pinned.has(item.id);
+  const pinBtn = document.createElement('button');
+  pinBtn.type = 'button';
+  pinBtn.className = 'btn btn-secondary btn-xs';
+  pinBtn.textContent = isPinned ? 'Pinned ✓' : '+ Compare';
+  pinBtn.addEventListener('click', () => {
+    togglePin(item.id, null, item.title);
+    renderTableBody(getFilteredItems());
+    renderXyScatter(lastScatterFiltered);
+  });
+  actions.append(pinBtn);
+
+  const isSaved = Boolean(state.savedMap[item.id]);
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn btn-secondary btn-xs';
+  saveBtn.textContent = isSaved ? '★ Saved' : '☆ Save';
+  saveBtn.addEventListener('click', () => {
+    toggleSaved(item, null);
+    renderTableBody(getFilteredItems());
+    renderXyScatter(lastScatterFiltered);
+  });
+  actions.append(saveBtn);
+
+  const checks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'xy' });
+  for (const lnk of checks) {
+    const a = document.createElement('a');
+    a.className = 'compare-check-link';
+    a.href = safeUrl(lnk.url);
+    a.target = '_blank';
+    a.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+    a.setAttribute('aria-label', lnk.ariaLabel);
+    a.append(document.createTextNode(lnk.label), makeExtIcon(11));
+    actions.append(a);
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'link-btn';
+  closeBtn.setAttribute('aria-label', 'Close selected item');
+  closeBtn.textContent = '✕';
+  closeBtn.addEventListener('click', () => {
+    state.xySelectedId = null;
+    renderXySelectedCard(null);
+    renderXyScatter(lastScatterFiltered);
+  });
+  actions.append(closeBtn);
+
+  els.xySelectedCard.replaceChildren(info, actions);
+}
+
+function renderXyScatter(filtered) {
+  lastScatterFiltered = filtered || [];
+  const options = getScatterYOptions(state.category);
+  const validIds = new Set(options.map((o) => o.id));
+  if (!state.xyYMode || !validIds.has(state.xyYMode)) {
+    state.xyYMode = validIds.has(getDefaultXyYMode()) ? getDefaultXyYMode() : options[0].id;
+  }
+
+  els.xyYSelect.replaceChildren(...options.map((o) => new Option(o.label, o.id)));
+  els.xyYSelect.value = state.xyYMode;
+  els.xyLogX.checked = state.xyLogX;
+  els.xyClipOutliers.checked = state.xyClipOutliers;
+
+  const model = buildScatterModel(lastScatterFiltered, {
+    category: state.category,
+    yMode: state.xyYMode,
+    logX: state.xyLogX,
+    clipOutliers: state.xyClipOutliers,
+    hiddenSeries: state.xyHiddenSeries,
+  });
+
+  els.xySummaryLabel.textContent = `XY Value Graph · Price vs ${model.yLabel}`;
+  els.xyPill.textContent = model.points.length > 0
+    ? `${model.points.length} plotted · click any dot`
+    : 'No plottable points';
+
+  els.xyClipWrap.hidden = !model.hasExtremeOutliers || state.xyLogX;
+  els.xyClipLabel.textContent = model.clippedCount > 0
+    ? `Trim ${model.clippedCount} outlier${model.clippedCount === 1 ? '' : 's'}`
+    : 'Trim outliers';
+
+  els.xyLegend.replaceChildren(
+    ...model.seriesList.map((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'xy-legend-btn';
+      btn.setAttribute('aria-pressed', String(!s.hidden));
+      const dot = document.createElement('span');
+      dot.className = 'xy-legend-swatch';
+      dot.style.backgroundColor = `var(${s.cssVar})`;
+      const txt = document.createElement('span');
+      txt.textContent = `${s.label} (${s.count})`;
+      btn.append(dot, txt);
+      btn.addEventListener('click', () => {
+        if (state.xyHiddenSeries.has(s.id)) state.xyHiddenSeries.delete(s.id);
+        else state.xyHiddenSeries.add(s.id);
+        renderXyScatter(lastScatterFiltered);
+      });
+      return btn;
+    })
+  );
+
+  const selectedPt = state.xySelectedId
+    ? model.points.find((p) => p.id === state.xySelectedId) || null
+    : null;
+  if (!selectedPt && state.xySelectedId) {
+    state.xySelectedId = null;
+  }
+  renderXySelectedCard(selectedPt);
+
+  if (!els.xyDetails.open) return;
+
+  renderScatterSvg({
+    svg: els.xySvg,
+    tooltip: els.xyTooltip,
+    model,
+    category: state.category,
+    yMode: state.xyYMode,
+    selectedId: state.xySelectedId,
+    pinnedIds: state.pinned,
+    savedMap: state.savedMap,
+    onSelect: (pt) => {
+      state.xySelectedId = state.xySelectedId === pt.id ? null : pt.id;
+      renderXyScatter(lastScatterFiltered);
+    },
+  });
+}
+
 function applyAndRender() {
-  state.peerMedians = buildPeerMedians(getCurrentItems(), state.category);
+  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  state.peerMedians = buildPeerMedians(getCurrentItems(), state.category, activeMetric);
   renderFilterControls();
   renderQuickPresets();
   renderPlannerControls();
   renderPriceBreakdown();
   renderTableHeader();
   const filtered = getFilteredItems();
+  renderXyScatter(filtered);
   renderTableBody(filtered);
   updateExternalSearchLinks();
   writeStateToUrl();
@@ -2186,7 +2760,7 @@ function applyAndRender() {
 
 /* ---------------- Tabs ---------------- */
 async function selectCategory(nextCat, { focusTab = false } = {}) {
-  if (nextCat !== 'storage' && nextCat !== 'ram' && nextCat !== 'cpu') return;
+  if (nextCat !== 'storage' && nextCat !== 'ram' && nextCat !== 'cpu' && nextCat !== 'gpu') return;
   const changed = state.category !== nextCat;
   state.category = nextCat;
   state.retailers = null;
@@ -2195,6 +2769,11 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.cmrOnly = false;
   state.cpuSockets = null;
   state.cpuBenchOnly = false;
+  state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
+  state.gpuBenchOnly = false;
+  state.xyYMode = null;
+  state.xyHiddenSeries.clear();
+  state.xySelectedId = null;
   state.activePreset = null;
   state.dealsOnly = false;
   state.savedOnly = false;
@@ -2207,7 +2786,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
     ? 'price_per_gb'
     : nextCat === 'cpu'
       ? getCpuPrimarySortKey(state.cpuMetric)
-      : 'price_per_tb';
+      : nextCat === 'gpu'
+        ? getGpuPrimarySortKey(state.gpuMetric)
+        : 'price_per_tb';
   state.sortDir = 'ascending';
 
   if (els.pageLead) {
@@ -2215,7 +2796,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
       ? 'RAM prices sorted by price-per-GB.'
       : nextCat === 'cpu'
         ? 'CPU prices sorted by cpubenchmark.net and Geekbench 6 score.'
-        : 'Disk prices sorted by price-per-GB.';
+        : nextCat === 'gpu'
+          ? 'GPU prices sorted by videocardbenchmark.net and Geekbench 6 score.'
+          : 'Disk prices sorted by price-per-GB.';
   }
 
   for (const tab of els.tabs) {
@@ -2285,10 +2868,12 @@ function renderSourcesTable() {
     tdRam.textContent = String(s.ram_count || 0);
     const tdCpu = document.createElement('td');
     tdCpu.textContent = String(s.cpu_count || 0);
+    const tdGpu = document.createElement('td');
+    tdGpu.textContent = String(s.gpu_count || 0);
     const tdSync = document.createElement('td');
     tdSync.textContent = fmtRelativeTime(s.last_sync_at);
 
-    tr.append(tdName, tdKind, tdStatus, tdStorage, tdRam, tdCpu, tdSync);
+    tr.append(tdName, tdKind, tdStatus, tdStorage, tdRam, tdCpu, tdGpu, tdSync);
     return tr;
   });
   els.sourcesTbody.replaceChildren(...rows);
@@ -2361,13 +2946,21 @@ function openCompareDialog() {
   if (items.length === 0) return;
   const bestMetric = Math.min(
     ...items.map((i) => {
-      const v = state.category === 'cpu' ? getCpuMetricValue(i, state.cpuMetric) : i.price_per_gb;
+      const v = state.category === 'cpu'
+        ? getCpuMetricValue(i, state.cpuMetric)
+        : state.category === 'gpu'
+          ? getGpuMetricValue(i, state.gpuMetric)
+          : i.price_per_gb;
       return Number.isFinite(v) ? v : Number.POSITIVE_INFINITY;
     })
   );
 
   const cards = items.map((item) => {
-    const itemMetric = state.category === 'cpu' ? getCpuMetricValue(item, state.cpuMetric) : item.price_per_gb;
+    const itemMetric = state.category === 'cpu'
+      ? getCpuMetricValue(item, state.cpuMetric)
+      : state.category === 'gpu'
+        ? getGpuMetricValue(item, state.gpuMetric)
+        : item.price_per_gb;
     const card = document.createElement('article');
     card.className = 'compare-card' + (Number.isFinite(itemMetric) && itemMetric === bestMetric ? ' is-best' : '');
 
@@ -2377,9 +2970,13 @@ function openCompareDialog() {
       ? `${fmtMoney(item.price_per_tb, item.currency, 2)}/TB`
       : state.category === 'ram'
         ? `${fmtMoney(item.price_per_gb, item.currency, 2)}/GB`
-        : Number.isFinite(itemMetric)
-          ? `${fmtMoney(itemMetric, item.currency, 2)}/1k ${state.cpuMetric === 'gb6_multi' ? 'GB6' : state.cpuMetric === 'gb6_single' ? '1T' : 'PM'}`
-          : fmtMoney(item.total_price, item.currency, 2);
+        : state.category === 'gpu'
+          ? (Number.isFinite(itemMetric)
+            ? `${fmtMoney(itemMetric, item.currency, 2)}${state.gpuMetric === 'vram' ? '/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? '/1k Vulkan' : state.gpuMetric === 'gb6_opencl' ? '/1k OpenCL' : '/1k G3D'}`
+            : fmtMoney(item.total_price, item.currency, 2))
+          : Number.isFinite(itemMetric)
+            ? `${fmtMoney(itemMetric, item.currency, 2)}/1k ${state.cpuMetric === 'gb6_multi' ? 'GB6' : state.cpuMetric === 'gb6_single' ? '1T' : 'PM'}`
+            : fmtMoney(item.total_price, item.currency, 2);
 
     const title = document.createElement('div');
     title.className = 'compare-title';
@@ -2409,17 +3006,30 @@ function openCompareDialog() {
             ['Condition', CONDITION_LABELS[item.condition] || item.condition],
             ['Retailer', item.retailer_name],
           ]
-        : [
-            ['Price', fmtMoney(item.total_price, item.currency, 2)],
-            ['PassMark', item.passmark_score ? `${item.passmark_score.toLocaleString()} (${fmtMoney(item.price_per_passmark_1k, item.currency, 2)}/1k)` : '—'],
-            ['GB6 Multi', item.gb6_multi ? `${item.gb6_multi.toLocaleString()} (${fmtMoney(item.price_per_gb6_1k, item.currency, 2)}/1k)` : '—'],
-            ['GB6 Single', item.gb6_single ? `${item.gb6_single.toLocaleString()} (${fmtMoney(item.price_per_gb6_single_1k, item.currency, 2)}/1k)` : '—'],
-            ['Cores', item.cpu_cores ? (item.cpu_threads ? `${item.cpu_cores}C / ${item.cpu_threads}T` : `${item.cpu_cores}C`) : '—'],
-            ['Socket', item.cpu_socket || '—'],
-            ['TDP', item.cpu_tdp ? `${item.cpu_tdp}W` : '—'],
-            ['Condition', CONDITION_LABELS[item.condition] || item.condition],
-            ['Retailer', item.retailer_name],
-          ];
+        : state.category === 'cpu'
+          ? [
+              ['Price', fmtMoney(item.total_price, item.currency, 2)],
+              ['PassMark', item.passmark_score ? `${item.passmark_score.toLocaleString()} (${fmtMoney(item.price_per_passmark_1k, item.currency, 2)}/1k)` : '—'],
+              ['GB6 Multi', item.gb6_multi ? `${item.gb6_multi.toLocaleString()} (${fmtMoney(item.price_per_gb6_1k, item.currency, 2)}/1k)` : '—'],
+              ['GB6 Single', item.gb6_single ? `${item.gb6_single.toLocaleString()} (${fmtMoney(item.price_per_gb6_single_1k, item.currency, 2)}/1k)` : '—'],
+              ['Cores', item.cpu_cores ? (item.cpu_threads ? `${item.cpu_cores}C / ${item.cpu_threads}T` : `${item.cpu_cores}C`) : '—'],
+              ['Socket', item.cpu_socket || '—'],
+              ['TDP', item.cpu_tdp ? `${item.cpu_tdp}W` : '—'],
+              ['Condition', CONDITION_LABELS[item.condition] || item.condition],
+              ['Retailer', item.retailer_name],
+            ]
+          : [
+              ['Price', fmtMoney(item.total_price, item.currency, 2)],
+              ['PassMark G3D', item.g3d_score ? `${item.g3d_score.toLocaleString()} (${fmtMoney(item.price_per_g3d_1k, item.currency, 2)}/1k)` : '—'],
+              ['GB6 Vulkan', item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} (${fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2)}/1k)` : '—'],
+              ['GB6 OpenCL', item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} (${fmtMoney(item.price_per_gb6_opencl_1k, item.currency, 2)}/1k)` : '—'],
+              ['VRAM', item.vram_gb ? `${item.vram_gb} GB ${item.vram_type || ''}`.trim() : '—'],
+              ['$/GB VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '—'],
+              ['TDP', item.gpu_tdp ? `${item.gpu_tdp}W` : '—'],
+              ['Class', GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || '—'],
+              ['Condition', CONDITION_LABELS[item.condition] || item.condition],
+              ['Retailer', item.retailer_name],
+            ];
     for (const [k, v] of specs) {
       const dt = document.createElement('dt');
       dt.textContent = k;
@@ -2493,7 +3103,9 @@ function exportFilteredCsv() {
     ? ['price_per_tb', 'price_per_gb', 'total_price', 'currency', 'capacity_gb', 'warranty', 'form_factor', 'technology', 'interface', 'recording_tech', 'condition', 'brand', 'retailer', 'title', 'url']
     : state.category === 'ram'
       ? ['price_per_gb', 'total_price', 'currency', 'capacity_gb', 'kit_label', 'ram_type', 'speed_mts', 'cas_latency', 'ram_form_factor', 'ecc', 'condition', 'brand', 'retailer', 'title', 'url']
-      : ['price_per_passmark_1k', 'price_per_gb6_1k', 'price_per_gb6_single_1k', 'total_price', 'currency', 'passmark_score', 'gb6_multi', 'gb6_single', 'cpu_model', 'cpu_socket', 'cpu_cores', 'cpu_threads', 'cpu_tdp', 'condition', 'brand', 'retailer', 'title', 'url'];
+      : state.category === 'gpu'
+        ? ['price_per_g3d_1k', 'price_per_gb6_vulkan_1k', 'price_per_gb6_opencl_1k', 'price_per_vram_gb', 'total_price', 'currency', 'g3d_score', 'gb6_vulkan', 'gb6_opencl', 'gpu_model', 'gpu_vendor', 'gpu_tier', 'vram_gb', 'vram_type', 'gpu_tdp', 'condition', 'retailer', 'title', 'url']
+        : ['price_per_passmark_1k', 'price_per_gb6_1k', 'price_per_gb6_single_1k', 'total_price', 'currency', 'passmark_score', 'gb6_multi', 'gb6_single', 'cpu_model', 'cpu_socket', 'cpu_cores', 'cpu_threads', 'cpu_tdp', 'condition', 'brand', 'retailer', 'title', 'url'];
   const lines = [headers.join(',')];
   for (const row of sorted) {
     lines.push(headers.map((h) => csvEscape(h === 'retailer' ? row.retailer_name : row[h])).join(','));
@@ -2534,6 +3146,10 @@ function wireEvents() {
     const active = document.activeElement;
     const inField = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable);
 
+    if (e.key === 'Escape' && els.xyTooltip && !els.xyTooltip.hidden) {
+      els.xyTooltip.hidden = true;
+    }
+
     if (e.key === 'Escape' && active === els.searchInput && els.searchInput.value) {
       e.preventDefault();
       state.q = '';
@@ -2554,6 +3170,8 @@ function wireEvents() {
       selectCategory('ram');
     } else if (e.key === '3') {
       selectCategory('cpu');
+    } else if (e.key === '4') {
+      selectCategory('gpu');
     } else if (e.key === 'c' && state.pinned.size > 0) {
       e.preventDefault();
       openCompareDialog();
@@ -2702,6 +3320,7 @@ function wireEvents() {
 
   els.cpuMetricSelect.addEventListener('change', () => {
     state.cpuMetric = els.cpuMetricSelect.value;
+    state.xyYMode = state.cpuMetric;
     state.sortKey = getCpuPrimarySortKey(state.cpuMetric);
     state.sortDir = 'ascending';
     state.showAll = false;
@@ -2713,6 +3332,57 @@ function wireEvents() {
     state.showAll = false;
     applyAndRender();
   });
+
+  els.gpuMetricSelect.addEventListener('change', () => {
+    state.gpuMetric = els.gpuMetricSelect.value;
+    state.xyYMode = state.gpuMetric;
+    state.sortKey = getGpuPrimarySortKey(state.gpuMetric);
+    state.sortDir = 'ascending';
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.gpuBenchOnly.addEventListener('change', () => {
+    state.gpuBenchOnly = els.gpuBenchOnly.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.xyYSelect.addEventListener('change', () => {
+    state.xyYMode = els.xyYSelect.value;
+    renderXyScatter(lastScatterFiltered);
+  });
+
+  els.xyLogX.addEventListener('change', () => {
+    state.xyLogX = els.xyLogX.checked;
+    renderXyScatter(lastScatterFiltered);
+  });
+
+  els.xyClipOutliers.addEventListener('change', () => {
+    state.xyClipOutliers = els.xyClipOutliers.checked;
+    renderXyScatter(lastScatterFiltered);
+  });
+
+  els.xyDetails.addEventListener('toggle', () => {
+    if (els.xyDetails.open) renderXyScatter(lastScatterFiltered);
+  });
+
+  els.xySvg.addEventListener('click', () => {
+    if (state.xySelectedId) {
+      state.xySelectedId = null;
+      renderXyScatter(lastScatterFiltered);
+    }
+  });
+
+  if (typeof ResizeObserver === 'function' && els.xyStage) {
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (!els.xyDetails.open) return;
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => renderXyScatter(lastScatterFiltered));
+    });
+    ro.observe(els.xyStage);
+  }
 
   els.resetFiltersBtn.addEventListener('click', () => {
     resetCategoryFilters();
@@ -2741,6 +3411,8 @@ function wireEvents() {
       state.ramFormFactors = mode === 'all' ? new Set(RAM_FF_OPTIONS.map((r) => r.id)) : new Set();
     } else if (grp === 'cpu_socket') {
       state.cpuSockets = mode === 'all' ? null : new Set();
+    } else if (grp === 'gpu_tier') {
+      state.gpuTiers = mode === 'all' ? new Set(GPU_TIER_OPTIONS.map((t) => t.id)) : new Set();
     }
     state.showAll = false;
     applyAndRender();
@@ -2769,7 +3441,7 @@ function wireEvents() {
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       state.sources = data.sources || [];
       renderSourcesTable();
-      await Promise.all([loadCategoryData('storage'), loadCategoryData('ram'), loadCategoryData('cpu')]);
+      await Promise.all([loadCategoryData('storage'), loadCategoryData('ram'), loadCategoryData('cpu'), loadCategoryData('gpu')]);
       applyAndRender();
       els.syncStatus.textContent = `Updated ${data.summary?.totalListings ?? 0} listings.`;
     } catch (err) {
@@ -2801,13 +3473,15 @@ async function boot() {
       ? 'RAM prices sorted by price-per-GB.'
       : state.category === 'cpu'
         ? 'CPU prices sorted by cpubenchmark.net and Geekbench 6 score.'
-        : 'Disk prices sorted by price-per-GB.';
+        : state.category === 'gpu'
+          ? 'GPU prices sorted by videocardbenchmark.net and Geekbench 6 score.'
+          : 'Disk prices sorted by price-per-GB.';
   }
 
   try {
     await Promise.all([loadCategoryData(state.category), loadAffiliateConfig()]);
     applyAndRender();
-    for (const cat of ['storage', 'ram', 'cpu']) {
+    for (const cat of ['storage', 'ram', 'cpu', 'gpu']) {
       if (cat !== state.category) loadCategoryData(cat).catch(() => {});
     }
   } catch (err) {

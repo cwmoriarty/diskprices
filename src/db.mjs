@@ -19,7 +19,7 @@ export function openDb(dbPath = DEFAULT_DB_PATH) {
 const LISTINGS_DDL = `
   CREATE TABLE IF NOT EXISTS listings (
     id TEXT PRIMARY KEY,
-    category TEXT NOT NULL CHECK(category IN ('storage', 'ram', 'cpu')),
+    category TEXT NOT NULL CHECK(category IN ('storage', 'ram', 'cpu', 'gpu')),
     retailer TEXT NOT NULL,
     retailer_name TEXT NOT NULL,
     locale TEXT NOT NULL DEFAULT 'us',
@@ -77,6 +77,22 @@ const LISTINGS_DDL = `
     price_per_gb6_single_1k REAL,
     price_per_core REAL,
 
+    -- GPU-specific metadata
+    gpu_model TEXT NOT NULL DEFAULT '',
+    gpu_vendor TEXT NOT NULL DEFAULT '',
+    gpu_partner TEXT NOT NULL DEFAULT '',
+    gpu_tier TEXT NOT NULL DEFAULT '',
+    vram_gb REAL,
+    vram_type TEXT NOT NULL DEFAULT '',
+    gpu_tdp INTEGER,
+    g3d_score INTEGER,
+    gb6_opencl INTEGER,
+    gb6_vulkan INTEGER,
+    price_per_g3d_1k REAL,
+    price_per_gb6_opencl_1k REAL,
+    price_per_gb6_vulkan_1k REAL,
+    price_per_vram_gb REAL,
+
     updated_at TEXT NOT NULL
   );
 
@@ -94,7 +110,7 @@ export function initSchema(db) {
       slug TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       kind TEXT NOT NULL,
-      categories TEXT NOT NULL DEFAULT 'storage,ram,cpu',
+      categories TEXT NOT NULL DEFAULT 'storage,ram,cpu,gpu',
       locale TEXT NOT NULL DEFAULT 'us',
       website TEXT NOT NULL DEFAULT '',
       enabled INTEGER NOT NULL DEFAULT 1,
@@ -105,6 +121,7 @@ export function initSchema(db) {
       storage_count INTEGER NOT NULL DEFAULT 0,
       ram_count INTEGER NOT NULL DEFAULT 0,
       cpu_count INTEGER NOT NULL DEFAULT 0,
+      gpu_count INTEGER NOT NULL DEFAULT 0,
       last_sync_at TEXT,
       last_error TEXT
     );
@@ -114,10 +131,13 @@ export function initSchema(db) {
   if (!srcCols.some((c) => c.name === 'cpu_count')) {
     db.exec('ALTER TABLE sources ADD COLUMN cpu_count INTEGER NOT NULL DEFAULT 0;');
   }
+  if (!srcCols.some((c) => c.name === 'gpu_count')) {
+    db.exec('ALTER TABLE sources ADD COLUMN gpu_count INTEGER NOT NULL DEFAULT 0;');
+  }
 
-  // Detect existing listings table with legacy CHECK constraint lacking 'cpu'
+  // Detect existing listings table with legacy CHECK constraint lacking 'gpu'
   const existing = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='listings'").get();
-  if (existing && !existing.sql.includes("'cpu'")) {
+  if (existing && !existing.sql.includes("'gpu'")) {
     const oldCols = db.prepare('PRAGMA table_info(listings)').all().map((c) => c.name);
     const keepCols = oldCols.join(', ');
     db.exec('BEGIN');
@@ -154,6 +174,20 @@ export function initSchema(db) {
     ['price_per_gb6_1k', 'REAL'],
     ['price_per_gb6_single_1k', 'REAL'],
     ['price_per_core', 'REAL'],
+    ['gpu_model', "TEXT NOT NULL DEFAULT ''"],
+    ['gpu_vendor', "TEXT NOT NULL DEFAULT ''"],
+    ['gpu_partner', "TEXT NOT NULL DEFAULT ''"],
+    ['gpu_tier', "TEXT NOT NULL DEFAULT ''"],
+    ['vram_gb', 'REAL'],
+    ['vram_type', "TEXT NOT NULL DEFAULT ''"],
+    ['gpu_tdp', 'INTEGER'],
+    ['g3d_score', 'INTEGER'],
+    ['gb6_opencl', 'INTEGER'],
+    ['gb6_vulkan', 'INTEGER'],
+    ['price_per_g3d_1k', 'REAL'],
+    ['price_per_gb6_opencl_1k', 'REAL'],
+    ['price_per_gb6_vulkan_1k', 'REAL'],
+    ['price_per_vram_gb', 'REAL'],
   ];
   for (const [name, typeDef] of migrations) {
     if (!cols.has(name)) {
@@ -167,11 +201,11 @@ export function upsertSource(db, source) {
     INSERT INTO sources (
       slug, name, kind, categories, locale, website,
       enabled, configured, requires_keys, status,
-      item_count, storage_count, ram_count, cpu_count, last_sync_at, last_error
+      item_count, storage_count, ram_count, cpu_count, gpu_count, last_sync_at, last_error
     ) VALUES (
       @slug, @name, @kind, @categories, @locale, @website,
       @enabled, @configured, @requires_keys, @status,
-      @item_count, @storage_count, @ram_count, @cpu_count, @last_sync_at, @last_error
+      @item_count, @storage_count, @ram_count, @cpu_count, @gpu_count, @last_sync_at, @last_error
     )
     ON CONFLICT(slug) DO UPDATE SET
       name = excluded.name,
@@ -187,6 +221,7 @@ export function upsertSource(db, source) {
       storage_count = excluded.storage_count,
       ram_count = excluded.ram_count,
       cpu_count = excluded.cpu_count,
+      gpu_count = excluded.gpu_count,
       last_sync_at = excluded.last_sync_at,
       last_error = excluded.last_error
   `);
@@ -195,7 +230,7 @@ export function upsertSource(db, source) {
     slug: source.slug,
     name: source.name,
     kind: source.kind,
-    categories: source.categories ?? 'storage,ram,cpu',
+    categories: source.categories ?? 'storage,ram,cpu,gpu',
     locale: source.locale ?? 'us',
     website: source.website ?? '',
     enabled: source.enabled ? 1 : 0,
@@ -206,6 +241,7 @@ export function upsertSource(db, source) {
     storage_count: source.storage_count ?? 0,
     ram_count: source.ram_count ?? 0,
     cpu_count: source.cpu_count ?? 0,
+    gpu_count: source.gpu_count ?? 0,
     last_sync_at: source.last_sync_at ?? null,
     last_error: source.last_error ?? null,
   });
@@ -230,6 +266,9 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       cpu_model, cpu_socket, cpu_cores, cpu_threads, cpu_base_ghz, cpu_tdp,
       passmark_score, passmark_single, gb6_multi, gb6_single,
       price_per_passmark_1k, price_per_gb6_1k, price_per_gb6_single_1k, price_per_core,
+      gpu_model, gpu_vendor, gpu_partner, gpu_tier, vram_gb, vram_type, gpu_tdp,
+      g3d_score, gb6_opencl, gb6_vulkan,
+      price_per_g3d_1k, price_per_gb6_opencl_1k, price_per_gb6_vulkan_1k, price_per_vram_gb,
       updated_at
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
@@ -241,6 +280,9 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       @cpu_model, @cpu_socket, @cpu_cores, @cpu_threads, @cpu_base_ghz, @cpu_tdp,
       @passmark_score, @passmark_single, @gb6_multi, @gb6_single,
       @price_per_passmark_1k, @price_per_gb6_1k, @price_per_gb6_single_1k, @price_per_core,
+      @gpu_model, @gpu_vendor, @gpu_partner, @gpu_tier, @vram_gb, @vram_type, @gpu_tdp,
+      @g3d_score, @gb6_opencl, @gb6_vulkan,
+      @price_per_g3d_1k, @price_per_gb6_opencl_1k, @price_per_gb6_vulkan_1k, @price_per_vram_gb,
       @updated_at
     )
   `);
@@ -312,6 +354,20 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         price_per_gb6_1k: row.price_per_gb6_1k ?? null,
         price_per_gb6_single_1k: row.price_per_gb6_single_1k ?? null,
         price_per_core: row.price_per_core ?? null,
+        gpu_model: row.gpu_model ?? '',
+        gpu_vendor: row.gpu_vendor ?? '',
+        gpu_partner: row.gpu_partner ?? '',
+        gpu_tier: row.gpu_tier ?? '',
+        vram_gb: row.vram_gb ?? null,
+        vram_type: row.vram_type ?? '',
+        gpu_tdp: row.gpu_tdp ?? null,
+        g3d_score: row.g3d_score ?? null,
+        gb6_opencl: row.gb6_opencl ?? null,
+        gb6_vulkan: row.gb6_vulkan ?? null,
+        price_per_g3d_1k: row.price_per_g3d_1k ?? null,
+        price_per_gb6_opencl_1k: row.price_per_gb6_opencl_1k ?? null,
+        price_per_gb6_vulkan_1k: row.price_per_gb6_vulkan_1k ?? null,
+        price_per_vram_gb: row.price_per_vram_gb ?? null,
         updated_at: row.updated_at ?? new Date().toISOString(),
       });
     }

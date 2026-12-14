@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { parseGpuListing } from '../parsers/gpu.mjs';
 
 const USER_AGENT = 'diskprices.app/1.0 (+https://diskprices.app; contact: diskprices@cwmoriarty.com)';
 
@@ -107,7 +108,9 @@ export function createShopifyAdapter(config) {
               ? parseRamListing(raw)
               : col.category === 'cpu'
                 ? parseCpuListing(raw)
-                : parseStorageListing(raw);
+                : col.category === 'gpu'
+                  ? parseGpuListing(raw)
+                  : parseStorageListing(raw);
 
             if (parsed) {
               if (config.dedupeBySpec) {
@@ -115,7 +118,9 @@ export function createShopifyAdapter(config) {
                   ? `${parsed.ram_type}|${parsed.ram_form_factor}|${parsed.capacity_gb}|${parsed.modules}|${parsed.speed_mts}|${parsed.total_price}`
                   : parsed.category === 'cpu'
                     ? `${parsed.cpu_model}|${parsed.cpu_socket}|${parsed.condition}|${parsed.total_price}`
-                    : `${parsed.disk_type}|${parsed.capacity_gb}|${parsed.interface}|${parsed.condition}|${parsed.total_price}`;
+                    : parsed.category === 'gpu'
+                      ? `${parsed.gpu_model}|${parsed.vram_gb}|${parsed.condition}|${parsed.total_price}`
+                      : `${parsed.disk_type}|${parsed.capacity_gb}|${parsed.interface}|${parsed.condition}|${parsed.total_price}`;
                 if (seenSpecs.has(specKey)) continue;
                 seenSpecs.add(specKey);
               }
@@ -141,7 +146,7 @@ export const SHOPIFY_RETAILERS = [
     name: 'ServerPartDeals',
     host: 'serverpartdeals.com',
     batch: 0,
-    categories: ['storage', 'ram', 'cpu'],
+    categories: ['storage', 'ram', 'cpu', 'gpu'],
     collections: [
       { handle: 'all-hard-drives', category: 'storage', maxPages: 3 },
       { handle: 'solid-state-drives', category: 'storage', maxPages: 3 },
@@ -151,6 +156,7 @@ export const SHOPIFY_RETAILERS = [
       { handle: 'u-2-nvme-enterprise-data-center-ssds', category: 'storage', maxPages: 2 },
       { handle: 'enterprise-ram', category: 'ram', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 2 },
       { handle: 'server-cpus', category: 'cpu', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 1 },
+      { handle: 'gpus', category: 'gpu', defaultCondition: 'refurbished', defaultWarranty: '90 days', maxPages: 1 },
     ],
   },
   {
@@ -305,9 +311,10 @@ export const SHOPIFY_RETAILERS = [
     host: 'aaawave.com',
     batch: 1,
     defaultCondition: 'new',
-    categories: ['cpu'],
+    categories: ['cpu', 'gpu'],
     collections: [
       { handle: 'computer-processors', category: 'cpu', maxPages: 1 },
+      { handle: 'graphic-cards', category: 'gpu', maxPages: 1 },
     ],
   },
   {
@@ -316,9 +323,10 @@ export const SHOPIFY_RETAILERS = [
     host: 'computerciti.com',
     batch: 1,
     defaultCondition: 'new',
-    categories: ['cpu'],
+    categories: ['cpu', 'gpu'],
     collections: [
       { handle: 'cpus', category: 'cpu', maxPages: 1 },
+      { handle: 'gpus', category: 'gpu', maxPages: 1 },
     ],
   },
   {
@@ -329,10 +337,11 @@ export const SHOPIFY_RETAILERS = [
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     dedupeBySpec: true,
-    categories: ['cpu'],
+    categories: ['cpu', 'gpu'],
     collections: [
       { handle: 'cpus-processors', category: 'cpu', maxPages: 2 },
       { handle: 'amd-cpus-processors', category: 'cpu', maxPages: 1 },
+      { handle: 'gpus', category: 'gpu', maxPages: 1 },
     ],
   },
   {
@@ -343,9 +352,23 @@ export const SHOPIFY_RETAILERS = [
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     dedupeBySpec: true,
-    categories: ['cpu'],
+    categories: ['cpu', 'gpu'],
     collections: [
       { handle: 'processors-cpu-kits', category: 'cpu', maxPages: 2 },
+      { handle: 'gpus', category: 'gpu', maxPages: 1 },
+    ],
+  },
+  {
+    slug: 'altatechnologies',
+    name: 'Alta Technologies',
+    host: 'www.altatechnologies.com',
+    batch: 0,
+    defaultCondition: 'used',
+    defaultWarranty: '90 days',
+    dedupeBySpec: true,
+    categories: ['gpu'],
+    collections: [
+      { handle: 'used-nvidia-gpus', category: 'gpu', maxPages: 1 },
     ],
   },
 ];

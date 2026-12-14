@@ -19,10 +19,11 @@ export function exportStaticData(db, outDir = path.resolve(process.cwd(), 'publi
       storage_count: s.storage_count || 0,
       ram_count: s.ram_count || 0,
       cpu_count: s.cpu_count || 0,
+      gpu_count: s.gpu_count || 0,
       last_sync_at: s.last_sync_at || null,
     }));
 
-  for (const category of ['storage', 'ram', 'cpu']) {
+  for (const category of ['storage', 'ram', 'cpu', 'gpu']) {
     const items = queryListings(db, { category });
     const payload = {
       category,

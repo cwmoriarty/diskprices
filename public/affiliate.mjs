@@ -239,6 +239,10 @@ export function buildItemSearchQuery(item, category = item?.category || 'storage
   if (category === 'cpu' && item.cpu_model) {
     return item.cpu_model;
   }
+  if (category === 'gpu' && item.gpu_model) {
+    const vram = item.vram_gb && !String(item.gpu_model).includes(`${item.vram_gb}GB`) ? `${item.vram_gb}GB` : '';
+    return [item.gpu_model, vram].filter(Boolean).join(' ');
+  }
 
   const brand = String(item.brand || '').trim();
   const partSku = normalizePartSku(item.sku);
@@ -288,7 +292,7 @@ export function buildItemSearchQuery(item, category = item?.category || 'storage
 
 export function buildToolbarJumpLinks({ category, query, conditionNewOnly = false }, rawCfg = DEFAULT_AFFILIATE_CONFIG) {
   const qEnc = encodeURIComponent(String(query || '').trim());
-  const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : '56083';
+  const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : category === 'gpu' ? '27386' : '56083';
   const ebayCond = conditionNewOnly ? '&LH_ItemCondition=1000' : '';
 
   const ebayRaw = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
@@ -342,7 +346,7 @@ export function buildRetailerCheckLinks(
   }
 
   if (item.retailer !== 'ebay' && placement === 'compare') {
-    const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : '56083';
+    const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : category === 'gpu' ? '27386' : '56083';
     const eb = buildEbayAffiliateUrl(
       `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15`,
       rawCfg,

@@ -68,6 +68,7 @@ function publicSources(sources) {
       storage_count: s.storage_count || 0,
       ram_count: s.ram_count || 0,
       cpu_count: s.cpu_count || 0,
+      gpu_count: s.gpu_count || 0,
       last_sync_at: s.last_sync_at || null,
     }));
 }
@@ -117,13 +118,15 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         });
       }
 
-      if ((pathname === '/api/listings' || pathname === '/api/listings/storage' || pathname === '/api/listings/ram' || pathname === '/api/listings/cpu') && req.method === 'GET') {
+      if ((pathname === '/api/listings' || pathname === '/api/listings/storage' || pathname === '/api/listings/ram' || pathname === '/api/listings/cpu' || pathname === '/api/listings/gpu') && req.method === 'GET') {
         const qCat = url.searchParams.get('category');
         const category = pathname === '/api/listings/ram' || qCat === 'ram'
           ? 'ram'
           : pathname === '/api/listings/cpu' || qCat === 'cpu'
             ? 'cpu'
-            : 'storage';
+            : pathname === '/api/listings/gpu' || qCat === 'gpu'
+              ? 'gpu'
+              : 'storage';
         const locale = (url.searchParams.get('locale') || '').toLowerCase();
         const includeOos = url.searchParams.get('oos') === '1';
         const items = queryListings(db, { category, locale, includeOutOfStock: includeOos });

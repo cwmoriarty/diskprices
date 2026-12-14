@@ -19,14 +19,16 @@ const sources = allSources
     storage_count: s.storage_count || 0,
     ram_count: s.ram_count || 0,
     cpu_count: s.cpu_count || 0,
+    gpu_count: s.gpu_count || 0,
     last_sync_at: s.last_sync_at || null,
   }));
 const storage = queryListings(db, { category: 'storage' });
 const ram = queryListings(db, { category: 'ram' });
 const cpu = queryListings(db, { category: 'cpu' });
+const gpu = queryListings(db, { category: 'gpu' });
 
 const byRetailer = new Map();
-for (const item of [...storage, ...ram, ...cpu]) {
+for (const item of [...storage, ...ram, ...cpu, ...gpu]) {
   if (!byRetailer.has(item.retailer)) byRetailer.set(item.retailer, []);
   byRetailer.get(item.retailer).push(item);
 }
@@ -77,6 +79,19 @@ entries.push({
   }),
 });
 entries.push({
+  key: 'catalog:gpu',
+  value: JSON.stringify({
+    category: 'gpu',
+    locale: 'all',
+    generatedAt,
+    liveApi: false,
+    edgeSync: true,
+    count: gpu.length,
+    items: gpu,
+    sources,
+  }),
+});
+entries.push({
   key: 'catalog:sources',
   value: JSON.stringify({
     generatedAt,
@@ -89,4 +104,4 @@ entries.push({
 const outPath = path.resolve(process.cwd(), 'data', 'kv-seed.json');
 fs.writeFileSync(outPath, JSON.stringify(entries), 'utf8');
 db.close();
-console.log(`[seed-kv] Wrote ${entries.length} KV entries (${storage.length} storage, ${ram.length} ram, ${cpu.length} cpu) to ${outPath}`);
+console.log(`[seed-kv] Wrote ${entries.length} KV entries (${storage.length} storage, ${ram.length} ram, ${cpu.length} cpu, ${gpu.length} gpu) to ${outPath}`);

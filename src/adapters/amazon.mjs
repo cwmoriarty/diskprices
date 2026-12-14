@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { parseGpuListing } from '../parsers/gpu.mjs';
 import { buildAmazonAffiliateUrl } from '../../public/affiliate.mjs';
 
 const REGION_TOKEN_URL = {
@@ -35,6 +36,8 @@ const AMAZON_QUERIES = [
   { category: 'ram', keywords: 'ECC RDIMM server memory DDR4 DDR5' },
   { category: 'cpu', keywords: 'AMD Ryzen desktop processor AM5 AM4' },
   { category: 'cpu', keywords: 'Intel Core desktop processor LGA1700 LGA1851' },
+  { category: 'gpu', keywords: 'NVIDIA GeForce RTX graphics card GPU' },
+  { category: 'gpu', keywords: 'AMD Radeon RX graphics card GPU' },
 ];
 
 export function normalizeAmazonItem(item, { category, locale = 'us', currency = 'USD', partnerTag = '' }) {
@@ -68,7 +71,9 @@ export function normalizeAmazonItem(item, { category, locale = 'us', currency = 
     ? parseRamListing(raw)
     : category === 'cpu'
       ? parseCpuListing(raw)
-      : parseStorageListing(raw);
+      : category === 'gpu'
+        ? parseGpuListing(raw)
+        : parseStorageListing(raw);
 }
 
 async function getAmazonAccessToken({ clientId, clientSecret, region }) {
@@ -97,7 +102,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
     slug: 'amazon',
     name: 'Amazon',
     kind: 'official_api',
-    categories: 'storage,ram,cpu',
+    categories: 'storage,ram,cpu,gpu',
     locale: 'us',
     batch: 2,
     website: 'https://www.amazon.com',

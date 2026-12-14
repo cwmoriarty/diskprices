@@ -14,16 +14,29 @@ export function getCpuMetricValue(item, cpuMetric = 'passmark') {
   return item.price_per_passmark_1k;
 }
 
-export function buildPeerMedians(items, category, cpuMetric = 'passmark') {
+export function getGpuMetricValue(item, gpuMetric = 'g3d') {
+  if (gpuMetric === 'gb6_vulkan') return item.price_per_gb6_vulkan_1k;
+  if (gpuMetric === 'gb6_opencl') return item.price_per_gb6_opencl_1k;
+  if (gpuMetric === 'vram') return item.price_per_vram_gb;
+  return item.price_per_g3d_1k;
+}
+
+export function buildPeerMedians(items, category, metricKey = 'passmark') {
   const buckets = new Map();
   for (const item of items) {
     const key = category === 'ram'
       ? `${item.ram_type}|${item.ram_form_factor}`
       : category === 'cpu'
         ? item.cpu_socket
-        : item.disk_type;
+        : category === 'gpu'
+          ? item.gpu_tier
+          : item.disk_type;
     if (!key) continue;
-    const val = category === 'cpu' ? getCpuMetricValue(item, cpuMetric) : item.price_per_gb;
+    const val = category === 'cpu'
+      ? getCpuMetricValue(item, metricKey)
+      : category === 'gpu'
+        ? getGpuMetricValue(item, metricKey)
+        : item.price_per_gb;
     if (!Number.isFinite(val) || val <= 0 || val >= 99999) continue;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(val);
@@ -37,14 +50,20 @@ export function buildPeerMedians(items, category, cpuMetric = 'passmark') {
   return medians;
 }
 
-export function getPeerDiscountPct(item, category, medians, cpuMetric = 'passmark') {
+export function getPeerDiscountPct(item, category, medians, metricKey = 'passmark') {
   const key = category === 'ram'
     ? `${item.ram_type}|${item.ram_form_factor}`
     : category === 'cpu'
       ? item.cpu_socket
-      : item.disk_type;
+      : category === 'gpu'
+        ? item.gpu_tier
+        : item.disk_type;
   const median = medians.get(key);
-  const val = category === 'cpu' ? getCpuMetricValue(item, cpuMetric) : item.price_per_gb;
+  const val = category === 'cpu'
+    ? getCpuMetricValue(item, metricKey)
+    : category === 'gpu'
+      ? getGpuMetricValue(item, metricKey)
+      : item.price_per_gb;
   if (!median || median <= 0 || !Number.isFinite(val) || val <= 0 || val >= 99999) return 0;
   const pct = Math.round(((median - val) / median) * 100);
   return pct;
@@ -124,20 +143,24 @@ export function calcRamBuild(item, { targetRamGb = 0, maxSlots = 0 }) {
   };
 }
 
-export function computeMarketBreakdown(items, category, labelLookup, cpuMetric = 'passmark') {
+export function computeMarketBreakdown(items, category, labelLookup, metricKey = 'passmark') {
   const groups = new Map();
   for (const item of items) {
     const key = category === 'ram'
       ? item.ram_type
       : category === 'cpu'
         ? item.cpu_socket
-        : item.disk_type;
+        : category === 'gpu'
+          ? item.gpu_tier
+          : item.disk_type;
     if (!key) continue;
     const metric = category === 'ram'
       ? item.price_per_gb
       : category === 'cpu'
-        ? getCpuMetricValue(item, cpuMetric)
-        : item.price_per_tb;
+        ? getCpuMetricValue(item, metricKey)
+        : category === 'gpu'
+          ? getGpuMetricValue(item, metricKey)
+          : item.price_per_tb;
     if (!Number.isFinite(metric) || metric <= 0 || metric >= 99999) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(metric);

@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { parseGpuListing } from '../parsers/gpu.mjs';
 import { buildEbayAffiliateUrl } from '../../public/affiliate.mjs';
 
 const MARKETPLACE_TO_LOCALE = {
@@ -28,6 +29,8 @@ const EBAY_QUERIES = [
   { category: 'cpu', categoryId: '164', q: 'AMD Ryzen processor', limit: 100 },
   { category: 'cpu', categoryId: '164', q: 'Intel Core processor', limit: 100 },
   { category: 'cpu', categoryId: '164', q: 'AMD EPYC Intel Xeon processor', limit: 100 },
+  { category: 'gpu', categoryId: '27386', q: 'NVIDIA RTX graphics card GPU', limit: 100 },
+  { category: 'gpu', categoryId: '27386', q: 'AMD Radeon RX Intel Arc GPU', limit: 100 },
 ];
 
 function extractShippingCost(item) {
@@ -83,7 +86,9 @@ export function normalizeEbayItem(item, { category, locale = 'us', currency = 'U
     ? parseRamListing(raw)
     : category === 'cpu'
       ? parseCpuListing(raw)
-      : parseStorageListing(raw);
+      : category === 'gpu'
+        ? parseGpuListing(raw)
+        : parseStorageListing(raw);
 }
 
 async function getEbayAccessToken({ clientId, clientSecret, env }) {
@@ -114,7 +119,7 @@ export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? 
     slug: 'ebay',
     name: 'eBay',
     kind: 'official_api',
-    categories: 'storage,ram,cpu',
+    categories: 'storage,ram,cpu,gpu',
     locale: 'us',
     batch: 2,
     website: 'https://www.ebay.com',

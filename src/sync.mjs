@@ -32,6 +32,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           storage_count: 0,
           ram_count: 0,
           cpu_count: 0,
+          gpu_count: 0,
           last_sync_at: null,
           last_error: null,
         });
@@ -46,6 +47,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
         const storageCount = listings.filter((x) => x.category === 'storage').length;
         const ramCount = listings.filter((x) => x.category === 'ram').length;
         const cpuCount = listings.filter((x) => x.category === 'cpu').length;
+        const gpuCount = listings.filter((x) => x.category === 'gpu').length;
 
         upsertSource(db, {
           slug: adapter.slug,
@@ -62,6 +64,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           storage_count: storageCount,
           ram_count: ramCount,
           cpu_count: cpuCount,
+          gpu_count: gpuCount,
           last_sync_at: now,
           last_error: warnings.length ? warnings.slice(0, 2).join('; ') : null,
         });
@@ -74,9 +77,10 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           storageCount,
           ramCount,
           cpuCount,
+          gpuCount,
           warnings: warnings.length,
         });
-        logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram, ${cpuCount} cpu)`);
+        logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram, ${cpuCount} cpu, ${gpuCount} gpu)`);
       } catch (err) {
         const now = new Date().toISOString();
         upsertSource(db, {
@@ -94,6 +98,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           storage_count: 0,
           ram_count: 0,
           cpu_count: 0,
+          gpu_count: 0,
           last_sync_at: now,
           last_error: err.message,
         });
