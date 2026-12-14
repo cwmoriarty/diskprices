@@ -52,12 +52,30 @@ function attachPrevPrices(newListings, prevListings) {
   });
 }
 
+function toPublicSource(src) {
+  return {
+    slug: src.slug,
+    name: src.name,
+    kind: src.kind,
+    categories: src.categories,
+    locale: src.locale,
+    website: src.website,
+    status: src.status,
+    item_count: src.item_count || 0,
+    storage_count: src.storage_count || 0,
+    ram_count: src.ram_count || 0,
+    last_sync_at: src.last_sync_at || null,
+  };
+}
+
 async function rebuildUnifiedCatalog(kv, allAdapters) {
   const allStorage = [];
   const allRam = [];
   const allSources = [];
 
   for (const adapter of allAdapters) {
+    if (!adapter.isConfigured()) continue;
+
     const [rawItems, rawSource] = await Promise.all([
       kv.get(`retailer:${adapter.slug}`, "json"),
       kv.get(`source:${adapter.slug}`, "json"),
@@ -69,33 +87,31 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
       else allStorage.push(item);
     }
 
-    if (rawSource) {
-      allSources.push(rawSource);
+    if (rawSource && rawSource.status !== "needs_key") {
+      allSources.push(toPublicSource(rawSource));
     } else {
-      allSources.push({
-        slug: adapter.slug,
-        name: adapter.name,
-        kind: adapter.kind,
-        categories: adapter.categories,
-        locale: adapter.locale,
-        website: adapter.website,
-        enabled: 1,
-        configured: adapter.isConfigured() ? 1 : 0,
-        requires_keys: adapter.requiresKeys,
-        status: adapter.isConfigured() ? "pending" : "needs_key",
-        item_count: items.length,
-        storage_count: items.filter((i) => i.category === "storage").length,
-        ram_count: items.filter((i) => i.category === "ram").length,
-        last_sync_at: null,
-        last_error: null,
-      });
+      allSources.push(
+        toPublicSource({
+          slug: adapter.slug,
+          name: adapter.name,
+          kind: adapter.kind,
+          categories: adapter.categories,
+          locale: adapter.locale,
+          website: adapter.website,
+          status: "pending",
+          item_count: items.length,
+          storage_count: items.filter((i) => i.category === "storage").length,
+          ram_count: items.filter((i) => i.category === "ram").length,
+          last_sync_at: null,
+        })
+      );
     }
   }
 
   const byBestValue = (a, b) => a.price_per_gb - b.price_per_gb || a.total_price - b.total_price;
   allStorage.sort(byBestValue);
   allRam.sort(byBestValue);
-  allSources.sort((a, b) => (b.configured - a.configured) || (b.item_count - a.item_count) || a.name.localeCompare(b.name));
+  allSources.sort((a, b) => (b.item_count - a.item_count) || a.name.localeCompare(b.name));
 
   const generatedAt = new Date().toISOString();
   await Promise.all([

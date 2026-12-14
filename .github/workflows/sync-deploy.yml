@@ -43,7 +43,7 @@ jobs:
             local body
             body=$(curl -fsS -X POST "https://diskprices.app/api/sync?batch=${b}" \
               -H "Authorization: Bearer ${SYNC_TOKEN}")
-            echo "$body" | jq '{ok, batch: .summary.batch, storageCount: .summary.storageCount, ramCount: .summary.ramCount, results: [.summary.results[] | {retailer, status, count, error}]}'
+            echo "$body" | jq '{ok, batch: .summary.batch, storageCount: .summary.storageCount, ramCount: .summary.ramCount, results: [.summary.results[] | {slug, status, count, error}]}'
           }
 
           if [ "$BATCH" = "both" ]; then

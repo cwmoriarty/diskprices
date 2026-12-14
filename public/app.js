@@ -191,7 +191,6 @@ const els = {
   clearPriceBtn: document.getElementById('clear-price-btn'),
   conditionList: document.getElementById('condition-list'),
   retailerList: document.getElementById('retailer-list'),
-  unconfiguredRetailers: document.getElementById('unconfigured-retailers'),
   brandSelect: document.getElementById('brand-select'),
   interfaceSelect: document.getElementById('interface-select'),
   cmrOnly: document.getElementById('cmr-only'),
@@ -824,23 +823,6 @@ function renderFilterControls() {
         },
       })
     )
-  );
-
-  const needsKeySources = state.sources.filter((s) => !s.configured && s.categories.includes(state.category));
-  els.unconfiguredRetailers.replaceChildren(
-    ...needsKeySources.map((s) => {
-      const row = document.createElement('div');
-      row.className = 'api-hint-row';
-      const label = document.createElement('span');
-      label.textContent = s.name;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'api-key-pill';
-      btn.textContent = 'API key';
-      btn.addEventListener('click', () => openSourcesDialog());
-      row.append(label, btn);
-      return row;
-    })
   );
 
   // Brand dropdown
@@ -1819,7 +1801,8 @@ function initTabs() {
 
 /* ---------------- Sources & Legal Dialogs ---------------- */
 function renderSourcesTable() {
-  const rows = state.sources.map((s) => {
+  const activeSources = state.sources.filter((s) => s.status === 'ok' || s.status === 'error' || s.status === 'pending');
+  const rows = activeSources.map((s) => {
     const tr = document.createElement('tr');
     const tdName = document.createElement('td');
     const a = document.createElement('a');
@@ -1830,21 +1813,17 @@ function renderSourcesTable() {
     tdName.append(a);
 
     const tdKind = document.createElement('td');
-    tdKind.textContent = s.kind === 'official_api' ? 'Official API' : 'Public Catalog';
+    tdKind.textContent = s.kind === 'official_api' ? 'Official Feed' : 'Public Catalog';
 
     const tdStatus = document.createElement('td');
     if (s.status === 'ok') {
       tdStatus.className = 'status-ok';
       tdStatus.textContent = 'Live';
-    } else if (s.status === 'needs_key') {
-      tdStatus.className = 'status-key';
-      tdStatus.textContent = 'Needs API key';
     } else if (s.status === 'error') {
       tdStatus.className = 'status-err';
-      tdStatus.textContent = 'Error';
-      tdStatus.title = s.last_error || '';
+      tdStatus.textContent = 'Retrying';
     } else {
-      tdStatus.textContent = s.status;
+      tdStatus.textContent = 'Active';
     }
 
     const tdStorage = document.createElement('td');

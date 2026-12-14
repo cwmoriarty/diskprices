@@ -27,6 +27,15 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
   replaceRetailerListings(db, 'serverpartdeals', [drive]);
   replaceRetailerListings(db, 'timetec', [ram]);
   upsertSource(db, {
+    slug: 'serverpartdeals',
+    name: 'ServerPartDeals',
+    kind: 'storefront_json',
+    configured: true,
+    status: 'ok',
+    item_count: 1,
+    storage_count: 1,
+  });
+  upsertSource(db, {
     slug: 'ebay',
     name: 'eBay',
     kind: 'official_api',
@@ -63,7 +72,8 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     assert.equal(sourcesRes.status, 200);
     const sourcesJson = await sourcesRes.json();
     assert.equal(sourcesJson.sources.length, 1);
-    assert.equal(sourcesJson.sources[0].slug, 'ebay');
+    assert.equal(sourcesJson.sources[0].slug, 'serverpartdeals');
+    assert.equal('requires_keys' in sourcesJson.sources[0], false);
 
     // Path traversal blocked
     const badRes = await fetch(`${base}/..%2Fpackage.json`);

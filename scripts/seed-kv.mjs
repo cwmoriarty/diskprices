@@ -4,7 +4,22 @@ import { listSources, openDb, queryListings } from '../src/db.mjs';
 
 const db = openDb();
 const generatedAt = new Date().toISOString();
-const sources = listSources(db);
+const allSources = listSources(db);
+const sources = allSources
+  .filter((s) => s.configured && s.status !== 'needs_key')
+  .map((s) => ({
+    slug: s.slug,
+    name: s.name,
+    kind: s.kind,
+    categories: s.categories,
+    locale: s.locale,
+    website: s.website,
+    status: s.status,
+    item_count: s.item_count || 0,
+    storage_count: s.storage_count || 0,
+    ram_count: s.ram_count || 0,
+    last_sync_at: s.last_sync_at || null,
+  }));
 const storage = queryListings(db, { category: 'storage' });
 const ram = queryListings(db, { category: 'ram' });
 

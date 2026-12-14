@@ -118,7 +118,6 @@
             </span>
           </div>
           <div class="check-list" id="retailer-list"></div>
-          <div class="api-hint-list" id="unconfigured-retailers"></div>
         </div>
 
         <div class="filter-section">
@@ -467,9 +466,9 @@
   <div role="status" aria-live="polite" aria-atomic="true" class="visually-hidden" id="sr-status"></div>
 
   <dialog id="sources-dialog" class="modal modal-wide" closedby="any" aria-labelledby="sources-dialog-title">
-    <h2 id="sources-dialog-title" class="modal-title">Retailer Sources &amp; API Status</h2>
+    <h2 id="sources-dialog-title" class="modal-title">Retailer Sources</h2>
     <p class="modal-body">
-      Public storefront feeds refresh automatically. Add official credentials for eBay Buy Browse, Amazon Creators, or Best Buy Products to merge those marketplaces directly into this table.
+      Indexed retailer catalogs refresh automatically every few hours. Every listing links directly to the merchant's product page.
     </p>
     <div class="dialog-toolbar">
       <button type="button" class="btn btn-primary btn-sm" id="sync-now-btn">Refresh live prices</button>
@@ -490,19 +489,6 @@
         <tbody id="sources-tbody"></tbody>
       </table>
     </div>
-    <details class="env-details">
-      <summary>API credentials reference</summary>
-      <pre class="env-snippet"><code># Local .env or Firebase Functions secrets:
-EBAY_CLIENT_ID=...
-EBAY_CLIENT_SECRET=...
-EBAY_CAMPAIGN_ID=...            # Optional EPN campaign ID
-
-AMAZON_CREATORS_CREDENTIAL_ID=...
-AMAZON_CREATORS_CREDENTIAL_SECRET=...
-AMAZON_PARTNER_TAG=yourtag-20
-
-BESTBUY_API_KEY=...</code></pre>
-    </details>
     <form method="dialog" class="modal-actions">
       <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
     </form>

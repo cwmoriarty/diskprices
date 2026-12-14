@@ -5,7 +5,21 @@ import { listSources, openDb, queryListings } from '../src/db.mjs';
 export function exportStaticData(db, outDir = path.resolve(process.cwd(), 'public', 'data')) {
   fs.mkdirSync(outDir, { recursive: true });
   const generatedAt = new Date().toISOString();
-  const sources = listSources(db);
+  const sources = listSources(db)
+    .filter((s) => s.configured && s.status !== 'needs_key')
+    .map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      kind: s.kind,
+      categories: s.categories,
+      locale: s.locale,
+      website: s.website,
+      status: s.status,
+      item_count: s.item_count || 0,
+      storage_count: s.storage_count || 0,
+      ram_count: s.ram_count || 0,
+      last_sync_at: s.last_sync_at || null,
+    }));
 
   for (const category of ['storage', 'ram']) {
     const items = queryListings(db, { category });

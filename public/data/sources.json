@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:46:34.354Z",
+  "generatedAt": "2026-12-14T07:19:48.406Z",
   "syncing": false,
   "sources": [
     {
@@ -9,15 +9,11 @@
       "categories": "storage,ram",
       "locale": "us",
       "website": "https://serverpartdeals.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 369,
       "storage_count": 338,
       "ram_count": 31,
-      "last_sync_at": "2026-12-14T06:46:33.669Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:33.669Z"
     },
     {
       "slug": "timetec",
@@ -26,15 +22,11 @@
       "categories": "storage,ram",
       "locale": "us",
       "website": "https://timetecinc.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 215,
       "storage_count": 62,
       "ram_count": 153,
-      "last_sync_at": "2026-12-14T06:46:32.285Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.285Z"
     },
     {
       "slug": "atechmemory",
@@ -43,15 +35,11 @@
       "categories": "ram",
       "locale": "us",
       "website": "https://atechmemory.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 211,
       "storage_count": 0,
       "ram_count": 211,
-      "last_sync_at": "2026-12-14T06:46:32.551Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.551Z"
     },
     {
       "slug": "vcolor",
@@ -60,15 +48,11 @@
       "categories": "ram",
       "locale": "us",
       "website": "https://v-color.net",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 133,
       "storage_count": 0,
       "ram_count": 133,
-      "last_sync_at": "2026-12-14T06:46:32.418Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.418Z"
     },
     {
       "slug": "waterpanther",
@@ -77,15 +61,11 @@
       "categories": "storage",
       "locale": "us",
       "website": "https://waterpanther.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 110,
       "storage_count": 110,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.564Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.564Z"
     },
     {
       "slug": "siliconpower",
@@ -94,15 +74,11 @@
       "categories": "storage,ram",
       "locale": "us",
       "website": "https://sp-siliconpower.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 94,
       "storage_count": 54,
       "ram_count": 40,
-      "last_sync_at": "2026-12-14T06:46:34.231Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:34.231Z"
     },
     {
       "slug": "nemixram",
@@ -111,15 +87,11 @@
       "categories": "ram",
       "locale": "us",
       "website": "https://nemixram.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 86,
       "storage_count": 0,
       "ram_count": 86,
-      "last_sync_at": "2026-12-14T06:46:32.872Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.872Z"
     },
     {
       "slug": "oyendigital",
@@ -128,15 +100,11 @@
       "categories": "storage",
       "locale": "us",
       "website": "https://oyendigital.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 48,
       "storage_count": 48,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.391Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.391Z"
     },
     {
       "slug": "savemyserver",
@@ -145,15 +113,11 @@
       "categories": "storage,ram",
       "locale": "us",
       "website": "https://savemyserver.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 22,
       "storage_count": 14,
       "ram_count": 8,
-      "last_sync_at": "2026-12-14T06:46:32.590Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.590Z"
     },
     {
       "slug": "cloudninjas",
@@ -162,15 +126,11 @@
       "categories": "storage",
       "locale": "us",
       "website": "https://cloudninjas.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 18,
       "storage_count": 18,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.348Z",
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.348Z"
     },
     {
       "slug": "sabrent",
@@ -179,66 +139,11 @@
       "categories": "storage",
       "locale": "us",
       "website": "https://sabrent.com",
-      "enabled": 1,
-      "configured": 1,
-      "requires_keys": "",
       "status": "ok",
       "item_count": 1,
       "storage_count": 1,
       "ram_count": 0,
-      "last_sync_at": "2026-12-14T06:46:32.933Z",
-      "last_error": null
-    },
-    {
-      "slug": "amazon",
-      "name": "Amazon",
-      "kind": "official_api",
-      "categories": "storage,ram",
-      "locale": "us",
-      "website": "https://www.amazon.com",
-      "enabled": 1,
-      "configured": 0,
-      "requires_keys": "AMAZON_CREATORS_CREDENTIAL_ID,AMAZON_CREATORS_CREDENTIAL_SECRET,AMAZON_PARTNER_TAG",
-      "status": "needs_key",
-      "item_count": 0,
-      "storage_count": 0,
-      "ram_count": 0,
-      "last_sync_at": null,
-      "last_error": null
-    },
-    {
-      "slug": "bestbuy",
-      "name": "Best Buy",
-      "kind": "official_api",
-      "categories": "storage,ram",
-      "locale": "us",
-      "website": "https://www.bestbuy.com",
-      "enabled": 1,
-      "configured": 0,
-      "requires_keys": "BESTBUY_API_KEY",
-      "status": "needs_key",
-      "item_count": 0,
-      "storage_count": 0,
-      "ram_count": 0,
-      "last_sync_at": null,
-      "last_error": null
-    },
-    {
-      "slug": "ebay",
-      "name": "eBay",
-      "kind": "official_api",
-      "categories": "storage,ram",
-      "locale": "us",
-      "website": "https://www.ebay.com",
-      "enabled": 1,
-      "configured": 0,
-      "requires_keys": "EBAY_CLIENT_ID,EBAY_CLIENT_SECRET",
-      "status": "needs_key",
-      "item_count": 0,
-      "storage_count": 0,
-      "ram_count": 0,
-      "last_sync_at": null,
-      "last_error": null
+      "last_sync_at": "2026-12-14T06:46:32.933Z"
     }
   ]
 }

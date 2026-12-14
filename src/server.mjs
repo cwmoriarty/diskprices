@@ -52,6 +52,24 @@ function sendJson(req, res, statusCode, payload, cacheControl = 'no-cache') {
   });
 }
 
+function publicSources(sources) {
+  return sources
+    .filter((s) => s.configured && s.status !== 'needs_key')
+    .map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      kind: s.kind,
+      categories: s.categories,
+      locale: s.locale,
+      website: s.website,
+      status: s.status,
+      item_count: s.item_count || 0,
+      storage_count: s.storage_count || 0,
+      ram_count: s.ram_count || 0,
+      last_sync_at: s.last_sync_at || null,
+    }));
+}
+
 export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = runSync } = {}) {
   let syncInFlight = null;
   let lastSyncSummary = null;
@@ -86,7 +104,7 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         return sendJson(req, res, 200, {
           syncing: Boolean(syncInFlight),
           lastSyncSummary,
-          sources: listSources(db),
+          sources: publicSources(listSources(db)),
         });
       }
 
@@ -95,7 +113,7 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         const locale = (url.searchParams.get('locale') || '').toLowerCase();
         const includeOos = url.searchParams.get('oos') === '1';
         const items = queryListings(db, { category, locale, includeOutOfStock: includeOos });
-        const sources = listSources(db);
+        const sources = publicSources(listSources(db));
         return sendJson(
           req,
           res,
@@ -120,7 +138,7 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         return sendJson(req, res, 200, {
           ok: true,
           summary,
-          sources: listSources(db),
+          sources: publicSources(listSources(db)),
         });
       }
 
