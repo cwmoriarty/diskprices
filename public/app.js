@@ -392,6 +392,10 @@ const els = {
   jumpAmazon: document.getElementById('jump-amazon'),
   jumpBestbuy: document.getElementById('jump-bestbuy'),
   jumpNewegg: document.getElementById('jump-newegg'),
+  jumpBh: document.getElementById('jump-bh'),
+  jumpAdorama: document.getElementById('jump-adorama'),
+  jumpWalmart: document.getElementById('jump-walmart'),
+  jumpMicrocenter: document.getElementById('jump-microcenter'),
   table: document.getElementById('listings-table'),
   tableCaption: document.getElementById('table-caption'),
   tableHead: document.getElementById('table-head'),
@@ -1041,13 +1045,18 @@ function updateExternalSearchLinks() {
   const jumps = buildToolbarJumpLinks({ category: state.category, query, conditionNewOnly }, state.affiliate);
 
   const applyJump = (el, info) => {
+    if (!el || !info) return;
     el.href = safeUrl(info.url);
     el.rel = info.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
   };
-  applyJump(els.jumpEbay, jumps.ebay);
   applyJump(els.jumpAmazon, jumps.amazon);
-  applyJump(els.jumpBestbuy, jumps.bestbuy);
   applyJump(els.jumpNewegg, jumps.newegg);
+  applyJump(els.jumpBestbuy, jumps.bestbuy);
+  applyJump(els.jumpBh, jumps.bh);
+  applyJump(els.jumpAdorama, jumps.adorama);
+  applyJump(els.jumpWalmart, jumps.walmart);
+  applyJump(els.jumpMicrocenter, jumps.microcenter);
+  applyJump(els.jumpEbay, jumps.ebay);
 }
 
 /* ---------------- Sidebar Rendering ---------------- */
@@ -1844,7 +1853,9 @@ function renderTableHeader() {
     ? 'RAM kits sorted by price per GB'
     : state.category === 'cpu'
       ? 'CPUs sorted by price per benchmark score'
-      : 'Storage drives sorted by price per TB';
+      : state.category === 'gpu'
+        ? 'GPUs sorted by price per benchmark score'
+        : 'Storage drives sorted by price per TB';
 
   const tr = document.createElement('tr');
   // Non-sortable Save / Compare column (plain <th>, no button, per sortable-table guidance)

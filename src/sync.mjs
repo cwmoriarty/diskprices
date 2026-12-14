@@ -41,7 +41,30 @@ export async function runSync(db, { only = null, logger = console } = {}) {
       }
 
       try {
-        const { listings = [], warnings = [] } = await adapter.sync();
+        const { listings = [], warnings = [], skipped = false } = await adapter.sync();
+        if (skipped && listings.length === 0) {
+          upsertSource(db, {
+            slug: adapter.slug,
+            name: adapter.name,
+            kind: adapter.kind,
+            categories: adapter.categories,
+            locale: adapter.locale,
+            website: adapter.website,
+            enabled: true,
+            configured: false,
+            requires_keys: adapter.requiresKeys,
+            status: 'needs_key',
+            item_count: 0,
+            storage_count: 0,
+            ram_count: 0,
+            cpu_count: 0,
+            gpu_count: 0,
+            last_sync_at: null,
+            last_error: null,
+          });
+          summary.results.push({ slug: adapter.slug, status: 'needs_key', count: 0 });
+          return;
+        }
         const now = new Date().toISOString();
         replaceRetailerListings(db, adapter.slug, listings);
         const storageCount = listings.filter((x) => x.category === 'storage').length;

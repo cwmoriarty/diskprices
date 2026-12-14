@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       batch:
-        description: 'Retailer batch to sync (all, 0, 1, or 2)'
+        description: 'Retailer batch to sync (all, 0, 1, 2, or 3)'
         required: false
         default: 'all'
         type: choice
@@ -15,6 +15,7 @@ on:
           - '0'
           - '1'
           - '2'
+          - '3'
 
 permissions:
   contents: read
@@ -51,6 +52,7 @@ jobs:
             sync_batch 0
             sync_batch 1
             sync_batch 2
+            sync_batch 3
           else
             sync_batch "$BATCH"
           fi
@@ -86,6 +88,18 @@ jobs:
           BESTBUY_API_KEY: ${{ secrets.BESTBUY_API_KEY }}
           BESTBUY_IMPACT_BASE_URL: ${{ secrets.BESTBUY_IMPACT_BASE_URL }}
           BESTBUY_IMPACT_PARTNER_ID: ${{ secrets.BESTBUY_IMPACT_PARTNER_ID }}
+          RAKUTEN_CLIENT_ID: ${{ secrets.RAKUTEN_CLIENT_ID }}
+          RAKUTEN_CLIENT_SECRET: ${{ secrets.RAKUTEN_CLIENT_SECRET }}
+          RAKUTEN_SITE_ID: ${{ secrets.RAKUTEN_SITE_ID }}
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+          WALMART_IMPACT_CATALOG_ID: ${{ secrets.WALMART_IMPACT_CATALOG_ID }}
+          WALMART_IMPACT_BASE_URL: ${{ secrets.WALMART_IMPACT_BASE_URL }}
+          ADORAMA_IMPACT_CATALOG_ID: ${{ secrets.ADORAMA_IMPACT_CATALOG_ID }}
+          ADORAMA_IMPACT_BASE_URL: ${{ secrets.ADORAMA_IMPACT_BASE_URL }}
+          MONOPRICE_IMPACT_CATALOG_ID: ${{ secrets.MONOPRICE_IMPACT_CATALOG_ID }}
+          BH_BI: ${{ secrets.BH_BI }}
+          BH_KBID: ${{ secrets.BH_KBID }}
         run: npm run sync
 
       - name: Stamp libleft build metadata

@@ -9,6 +9,12 @@ export const DEFAULT_AFFILIATE_CONFIG = Object.freeze({
   bestbuyImpactPartnerId: '',
   bestbuyImpactAdId: '633495',
   bestbuyImpactCampaignId: '10014',
+  rakutenSiteId: '',
+  neweggMid: '44583',
+  walmartImpactUrl: '',
+  adoramaImpactUrl: '',
+  bhBi: '',
+  bhKbid: '',
 });
 
 const AMAZON_SITES = [
@@ -35,13 +41,44 @@ const EBAY_SITES = [
   ['https://www.ebay.es', 'ebay.es'],
 ];
 
-const IMPACT_DOMAINS = [
+const IMPACT_TRACKING_SITES = [
   ['https://bestbuy.7tiv.net', '7tiv.net'],
-  ['https://goto.bestbuy.com', 'bestbuy.com'],
+  ['https://adorama.rfvk.net', 'rfvk.net'],
+  ['https://imp.i125364.net', 'i125364.net'],
+  ['https://partner.pxf.io', 'pxf.io'],
+  ['https://partner.sjv.io', 'sjv.io'],
+  ['https://partner.evyy.net', 'evyy.net'],
+  ['https://partner.ojrq.net', 'ojrq.net'],
   ['https://shop-links.co', 'shop-links.co'],
   ['https://howl.me', 'howl.me'],
-  ['https://api.bestbuy.com', 'bestbuy.com'],
 ];
+
+const IMPACT_EXACT_ORIGINS = [
+  'https://goto.bestbuy.com',
+  'https://goto.walmart.com',
+  'https://api.bestbuy.com',
+];
+
+const RAKUTEN_EXACT_ORIGINS = [
+  'https://click.linksynergy.com',
+];
+
+export function isTrustedHttpsOrigin(candidateUrl, trustedOriginUrl) {
+  if (typeof candidateUrl !== 'string' || !candidateUrl) return false;
+  try {
+    if (typeof globalThis !== 'undefined' && 'Origin' in globalThis && typeof globalThis.Origin?.from === 'function') {
+      const candidateOrigin = globalThis.Origin.from(candidateUrl);
+      const trustedOrigin = globalThis.Origin.from(trustedOriginUrl);
+      if (candidateOrigin.opaque) return false;
+      return candidateOrigin.isSameOrigin(trustedOrigin);
+    }
+    const parsed = new URL(candidateUrl);
+    const trusted = new URL(trustedOriginUrl);
+    return parsed.origin !== 'null' && parsed.protocol === 'https:' && parsed.origin === trusted.origin;
+  } catch {
+    return false;
+  }
+}
 
 export function isTrustedHttpsSite(candidateUrl, trustedUrl, registrableDomain) {
   if (typeof candidateUrl !== 'string' || !candidateUrl) return false;
@@ -74,6 +111,12 @@ export function normalizeAffiliateConfig(raw = {}) {
     bestbuyImpactPartnerId: String(raw?.bestbuyImpactPartnerId ?? '').trim(),
     bestbuyImpactAdId: String(raw?.bestbuyImpactAdId || DEFAULT_AFFILIATE_CONFIG.bestbuyImpactAdId).trim(),
     bestbuyImpactCampaignId: String(raw?.bestbuyImpactCampaignId || DEFAULT_AFFILIATE_CONFIG.bestbuyImpactCampaignId).trim(),
+    rakutenSiteId: String(raw?.rakutenSiteId ?? '').trim(),
+    neweggMid: String(raw?.neweggMid || DEFAULT_AFFILIATE_CONFIG.neweggMid).trim(),
+    walmartImpactUrl: String(raw?.walmartImpactUrl ?? '').trim(),
+    adoramaImpactUrl: String(raw?.adoramaImpactUrl ?? '').trim(),
+    bhBi: String(raw?.bhBi ?? '').trim(),
+    bhKbid: String(raw?.bhKbid ?? '').trim(),
   };
 }
 
@@ -86,6 +129,12 @@ export function extractPublicAffiliateConfig(env = {}) {
     bestbuyImpactPartnerId: env.BESTBUY_IMPACT_PARTNER_ID || '',
     bestbuyImpactAdId: env.BESTBUY_IMPACT_AD_ID || DEFAULT_AFFILIATE_CONFIG.bestbuyImpactAdId,
     bestbuyImpactCampaignId: env.BESTBUY_IMPACT_CAMPAIGN_ID || DEFAULT_AFFILIATE_CONFIG.bestbuyImpactCampaignId,
+    rakutenSiteId: env.RAKUTEN_SITE_ID || '',
+    neweggMid: env.RAKUTEN_NEWEGG_MID || DEFAULT_AFFILIATE_CONFIG.neweggMid,
+    walmartImpactUrl: env.WALMART_IMPACT_BASE_URL || '',
+    adoramaImpactUrl: env.ADORAMA_IMPACT_BASE_URL || '',
+    bhBi: env.BH_BI || '',
+    bhKbid: env.BH_KBID || '',
   });
 }
 
@@ -101,8 +150,31 @@ function isBestBuyUrl(urlStr) {
   return isTrustedHttpsSite(urlStr, 'https://www.bestbuy.com', 'bestbuy.com');
 }
 
-function isBestBuyImpactHost(urlStr) {
-  return IMPACT_DOMAINS.some(([trusted, domain]) => isTrustedHttpsSite(urlStr, trusted, domain));
+function isNeweggUrl(urlStr) {
+  return isTrustedHttpsSite(urlStr, 'https://www.newegg.com', 'newegg.com');
+}
+
+function isWalmartUrl(urlStr) {
+  return isTrustedHttpsSite(urlStr, 'https://www.walmart.com', 'walmart.com');
+}
+
+function isAdoramaUrl(urlStr) {
+  return isTrustedHttpsSite(urlStr, 'https://www.adorama.com', 'adorama.com');
+}
+
+function isBhPhotoUrl(urlStr) {
+  return isTrustedHttpsSite(urlStr, 'https://www.bhphotovideo.com', 'bhphotovideo.com');
+}
+
+function isImpactTrackingHost(urlStr) {
+  return (
+    IMPACT_EXACT_ORIGINS.some((origin) => isTrustedHttpsOrigin(urlStr, origin)) ||
+    IMPACT_TRACKING_SITES.some(([trusted, domain]) => isTrustedHttpsSite(urlStr, trusted, domain))
+  );
+}
+
+function isRakutenTrackingHost(urlStr) {
+  return RAKUTEN_EXACT_ORIGINS.some((origin) => isTrustedHttpsOrigin(urlStr, origin));
 }
 
 export function buildAmazonAffiliateUrl(targetUrl, rawCfg = DEFAULT_AFFILIATE_CONFIG) {
@@ -139,6 +211,22 @@ export function buildEbayAffiliateUrl(targetUrl, rawCfg = DEFAULT_AFFILIATE_CONF
   }
 }
 
+export function buildImpactWrappedUrl(targetUrl, impactBaseUrl, { subId = '', sku = '' } = {}) {
+  if (typeof targetUrl !== 'string' || !targetUrl) return { url: targetUrl, sponsored: false };
+  if (!impactBaseUrl || !isImpactTrackingHost(impactBaseUrl)) {
+    return { url: targetUrl, sponsored: false };
+  }
+  try {
+    const wrapped = new URL(impactBaseUrl);
+    wrapped.searchParams.set('u', targetUrl);
+    if (subId) wrapped.searchParams.set('subId1', String(subId).slice(0, 64));
+    if (sku) wrapped.searchParams.set('prodsku', String(sku).slice(0, 32));
+    return { url: wrapped.toString(), sponsored: true };
+  } catch {
+    return { url: targetUrl, sponsored: false };
+  }
+}
+
 export function buildBestBuyAffiliateUrl(
   targetUrl,
   rawCfg = DEFAULT_AFFILIATE_CONFIG,
@@ -148,13 +236,13 @@ export function buildBestBuyAffiliateUrl(
   if (typeof targetUrl !== 'string' || !targetUrl) return { url: targetUrl, sponsored: false };
 
   // Already a Best Buy Click API or Impact tracking link
-  if (
-    isTrustedHttpsSite(targetUrl, 'https://api.bestbuy.com', 'bestbuy.com') &&
-    targetUrl.includes('/click/')
-  ) {
+  if (isTrustedHttpsOrigin(targetUrl, 'https://api.bestbuy.com') && targetUrl.includes('/click/')) {
     return { url: targetUrl, sponsored: true };
   }
-  if (isTrustedHttpsSite(targetUrl, 'https://bestbuy.7tiv.net', '7tiv.net')) {
+  if (
+    isTrustedHttpsSite(targetUrl, 'https://bestbuy.7tiv.net', '7tiv.net') ||
+    isTrustedHttpsOrigin(targetUrl, 'https://goto.bestbuy.com')
+  ) {
     try {
       const parsed = new URL(targetUrl);
       if (subId && !parsed.searchParams.has('subId1')) parsed.searchParams.set('subId1', String(subId).slice(0, 64));
@@ -167,7 +255,7 @@ export function buildBestBuyAffiliateUrl(
   if (!isBestBuyUrl(targetUrl)) return { url: targetUrl, sponsored: false };
 
   let impactBase = '';
-  if (cfg.bestbuyImpactUrl && isBestBuyImpactHost(cfg.bestbuyImpactUrl)) {
+  if (cfg.bestbuyImpactUrl && isImpactTrackingHost(cfg.bestbuyImpactUrl)) {
     impactBase = cfg.bestbuyImpactUrl;
   } else if (/^\d{4,12}$/.test(cfg.bestbuyImpactPartnerId)) {
     const adId = /^\d+$/.test(cfg.bestbuyImpactAdId) ? cfg.bestbuyImpactAdId : DEFAULT_AFFILIATE_CONFIG.bestbuyImpactAdId;
@@ -178,13 +266,96 @@ export function buildBestBuyAffiliateUrl(
   }
 
   if (!impactBase) return { url: targetUrl, sponsored: false };
+  return buildImpactWrappedUrl(targetUrl, impactBase, { subId, sku });
+}
 
+export function buildNeweggAffiliateUrl(
+  targetUrl,
+  rawCfg = DEFAULT_AFFILIATE_CONFIG,
+  { subId = '' } = {}
+) {
+  const cfg = normalizeAffiliateConfig(rawCfg);
+  if (typeof targetUrl !== 'string' || !targetUrl) return { url: targetUrl, sponsored: false };
+
+  // Already a Rakuten Advertising click URL (e.g. from Product Search API <linkurl>)
+  if (isRakutenTrackingHost(targetUrl)) {
+    try {
+      const parsed = new URL(targetUrl);
+      if (subId && !parsed.searchParams.has('u1')) parsed.searchParams.set('u1', String(subId).slice(0, 64));
+      return { url: parsed.toString(), sponsored: true };
+    } catch {
+      return { url: targetUrl, sponsored: true };
+    }
+  }
+
+  if (!isNeweggUrl(targetUrl)) return { url: targetUrl, sponsored: false };
+  if (!cfg.rakutenSiteId || !/^[A-Za-z0-9._-]{4,32}$/.test(cfg.rakutenSiteId)) {
+    return { url: targetUrl, sponsored: false };
+  }
+  const mid = /^\d{3,8}$/.test(cfg.neweggMid) ? cfg.neweggMid : DEFAULT_AFFILIATE_CONFIG.neweggMid;
   try {
-    const wrapped = new URL(impactBase);
-    wrapped.searchParams.set('u', targetUrl);
-    if (subId) wrapped.searchParams.set('subId1', String(subId).slice(0, 64));
-    if (sku) wrapped.searchParams.set('prodsku', String(sku).slice(0, 32));
+    const wrapped = new URL('https://click.linksynergy.com/deeplink');
+    wrapped.searchParams.set('id', cfg.rakutenSiteId);
+    wrapped.searchParams.set('mid', mid);
+    wrapped.searchParams.set('murl', targetUrl);
+    if (subId) wrapped.searchParams.set('u1', String(subId).slice(0, 64));
     return { url: wrapped.toString(), sponsored: true };
+  } catch {
+    return { url: targetUrl, sponsored: false };
+  }
+}
+
+export function buildWalmartAffiliateUrl(
+  targetUrl,
+  rawCfg = DEFAULT_AFFILIATE_CONFIG,
+  { subId = '', sku = '' } = {}
+) {
+  const cfg = normalizeAffiliateConfig(rawCfg);
+  if (typeof targetUrl !== 'string' || !targetUrl) return { url: targetUrl, sponsored: false };
+  if (isImpactTrackingHost(targetUrl) && !isBestBuyUrl(targetUrl)) {
+    try {
+      const parsed = new URL(targetUrl);
+      if (subId && !parsed.searchParams.has('subId1')) parsed.searchParams.set('subId1', String(subId).slice(0, 64));
+      return { url: parsed.toString(), sponsored: true };
+    } catch {
+      return { url: targetUrl, sponsored: true };
+    }
+  }
+  if (!isWalmartUrl(targetUrl)) return { url: targetUrl, sponsored: false };
+  return buildImpactWrappedUrl(targetUrl, cfg.walmartImpactUrl, { subId, sku });
+}
+
+export function buildAdoramaAffiliateUrl(
+  targetUrl,
+  rawCfg = DEFAULT_AFFILIATE_CONFIG,
+  { subId = '', sku = '' } = {}
+) {
+  const cfg = normalizeAffiliateConfig(rawCfg);
+  if (typeof targetUrl !== 'string' || !targetUrl) return { url: targetUrl, sponsored: false };
+  if (isImpactTrackingHost(targetUrl) && !isBestBuyUrl(targetUrl)) {
+    try {
+      const parsed = new URL(targetUrl);
+      if (subId && !parsed.searchParams.has('subId1')) parsed.searchParams.set('subId1', String(subId).slice(0, 64));
+      return { url: parsed.toString(), sponsored: true };
+    } catch {
+      return { url: targetUrl, sponsored: true };
+    }
+  }
+  if (!isAdoramaUrl(targetUrl)) return { url: targetUrl, sponsored: false };
+  return buildImpactWrappedUrl(targetUrl, cfg.adoramaImpactUrl, { subId, sku });
+}
+
+export function buildBhAffiliateUrl(targetUrl, rawCfg = DEFAULT_AFFILIATE_CONFIG) {
+  const cfg = normalizeAffiliateConfig(rawCfg);
+  if (!isBhPhotoUrl(targetUrl)) return { url: targetUrl, sponsored: false };
+  if (!/^\d{2,10}$/.test(cfg.bhBi) || !/^\d{2,10}$/.test(cfg.bhKbid)) {
+    return { url: targetUrl, sponsored: false };
+  }
+  try {
+    const parsed = new URL(targetUrl);
+    parsed.searchParams.set('BI', cfg.bhBi);
+    parsed.searchParams.set('KBID', cfg.bhKbid);
+    return { url: parsed.toString(), sponsored: true };
   } catch {
     return { url: targetUrl, sponsored: false };
   }
@@ -193,14 +364,32 @@ export function buildBestBuyAffiliateUrl(
 export function decorateOutboundListingUrl(item, rawCfg = DEFAULT_AFFILIATE_CONFIG, { placement = 'row' } = {}) {
   if (!item?.url) return { url: '#', sponsored: false };
   const cat = item.category || 'storage';
+  const subId = `dp-${placement}-${cat}`;
+
   if (item.retailer === 'amazon' || isAmazonUrl(item.url)) {
     return buildAmazonAffiliateUrl(item.url, rawCfg);
   }
+  if (item.retailer === 'newegg' || isNeweggUrl(item.url) || isRakutenTrackingHost(item.url)) {
+    return buildNeweggAffiliateUrl(item.url, rawCfg, { subId });
+  }
   if (item.retailer === 'bestbuy' || isBestBuyUrl(item.url) || isTrustedHttpsSite(item.url, 'https://bestbuy.7tiv.net', '7tiv.net')) {
-    return buildBestBuyAffiliateUrl(item.url, rawCfg, { subId: `dp-${placement}-${cat}`, sku: item.sku || '' });
+    return buildBestBuyAffiliateUrl(item.url, rawCfg, { subId, sku: item.sku || '' });
+  }
+  if (item.retailer === 'walmart' || isWalmartUrl(item.url)) {
+    return buildWalmartAffiliateUrl(item.url, rawCfg, { subId, sku: item.sku || '' });
+  }
+  if (item.retailer === 'adorama' || isAdoramaUrl(item.url)) {
+    return buildAdoramaAffiliateUrl(item.url, rawCfg, { subId, sku: item.sku || '' });
+  }
+  if (item.retailer === 'bhphoto' || isBhPhotoUrl(item.url)) {
+    return buildBhAffiliateUrl(item.url, rawCfg);
   }
   if (item.retailer === 'ebay' || isEbayUrl(item.url)) {
-    return buildEbayAffiliateUrl(item.url, rawCfg, { customId: `dp-${placement}-${cat}` });
+    return buildEbayAffiliateUrl(item.url, rawCfg, { customId: subId });
+  }
+  // Preserve already-tracked Impact partner links from catalog feeds (e.g. Monoprice, Corsair)
+  if (isImpactTrackingHost(item.url)) {
+    return { url: item.url, sponsored: true };
   }
   return { url: item.url, sponsored: false };
 }
@@ -294,17 +483,26 @@ export function buildToolbarJumpLinks({ category, query, conditionNewOnly = fals
   const qEnc = encodeURIComponent(String(query || '').trim());
   const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : category === 'gpu' ? '27386' : '56083';
   const ebayCond = conditionNewOnly ? '&LH_ItemCondition=1000' : '';
+  const subId = `dp-toolbar-${category}`;
 
-  const ebayRaw = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
   const amazonRaw = `https://www.amazon.com/s?k=${qEnc}&s=price-asc-rank`;
-  const bestbuyRaw = `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`;
   const neweggRaw = `https://www.newegg.com/p/pl?d=${qEnc}&Order=1`;
+  const bestbuyRaw = `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`;
+  const bhRaw = `https://www.bhphotovideo.com/c/search?Ntt=${qEnc}&srtclk=sort&sts=ma&sort=PRICE_LOW_TO_HIGH`;
+  const adoramaRaw = `https://www.adorama.com/l/?searchInfo=${qEnc}&sf=PriceLowToHigh`;
+  const walmartRaw = `https://www.walmart.com/search?q=${qEnc}&sort=price_low`;
+  const microcenterRaw = `https://www.microcenter.com/search/search_results.aspx?Ntt=${qEnc}&sortby=pricelow`;
+  const ebayRaw = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
 
   return {
-    ebay: buildEbayAffiliateUrl(ebayRaw, rawCfg, { customId: `dp-toolbar-${category}` }),
     amazon: buildAmazonAffiliateUrl(amazonRaw, rawCfg),
-    bestbuy: buildBestBuyAffiliateUrl(bestbuyRaw, rawCfg, { subId: `dp-toolbar-${category}` }),
-    newegg: { url: neweggRaw, sponsored: false },
+    newegg: buildNeweggAffiliateUrl(neweggRaw, rawCfg, { subId }),
+    bestbuy: buildBestBuyAffiliateUrl(bestbuyRaw, rawCfg, { subId }),
+    bh: buildBhAffiliateUrl(bhRaw, rawCfg),
+    adorama: buildAdoramaAffiliateUrl(adoramaRaw, rawCfg, { subId }),
+    walmart: buildWalmartAffiliateUrl(walmartRaw, rawCfg, { subId }),
+    microcenter: { url: microcenterRaw, sponsored: false },
+    ebay: buildEbayAffiliateUrl(ebayRaw, rawCfg, { customId: subId }),
   };
 }
 
@@ -317,49 +515,57 @@ export function buildRetailerCheckLinks(
   const query = buildItemSearchQuery(item, category);
   if (!query) return [];
   const qEnc = encodeURIComponent(query);
+  const subId = `dp-${placement}-${category}`;
+  const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : category === 'gpu' ? '27386' : '56083';
+
+  const builders = {
+    amazon: () => {
+      const res = buildAmazonAffiliateUrl(`https://www.amazon.com/s?k=${qEnc}`, rawCfg);
+      return { id: 'amazon', label: 'Amazon', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on Amazon` };
+    },
+    newegg: () => {
+      const res = buildNeweggAffiliateUrl(`https://www.newegg.com/p/pl?d=${qEnc}&Order=1`, rawCfg, { subId });
+      return { id: 'newegg', label: 'Newegg', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on Newegg` };
+    },
+    bestbuy: () => {
+      const res = buildBestBuyAffiliateUrl(`https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`, rawCfg, { subId });
+      return { id: 'bestbuy', label: 'Best Buy', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on Best Buy` };
+    },
+    bhphoto: () => {
+      const res = buildBhAffiliateUrl(`https://www.bhphotovideo.com/c/search?Ntt=${qEnc}&srtclk=sort&sts=ma&sort=PRICE_LOW_TO_HIGH`, rawCfg);
+      return { id: 'bhphoto', label: 'B&H', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on B&H` };
+    },
+    adorama: () => {
+      const res = buildAdoramaAffiliateUrl(`https://www.adorama.com/l/?searchInfo=${qEnc}&sf=PriceLowToHigh`, rawCfg, { subId });
+      return { id: 'adorama', label: 'Adorama', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on Adorama` };
+    },
+    walmart: () => {
+      const res = buildWalmartAffiliateUrl(`https://www.walmart.com/search?q=${qEnc}&sort=price_low`, rawCfg, { subId });
+      return { id: 'walmart', label: 'Walmart', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on Walmart` };
+    },
+    microcenter: () => ({
+      id: 'microcenter',
+      label: 'Micro Center',
+      url: `https://www.microcenter.com/search/search_results.aspx?Ntt=${qEnc}&sortby=pricelow`,
+      sponsored: false,
+      ariaLabel: `Check ${query} price on Micro Center`,
+    }),
+    ebay: () => {
+      const res = buildEbayAffiliateUrl(`https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15`, rawCfg, { customId: subId });
+      return { id: 'ebay', label: 'eBay', url: res.url, sponsored: res.sponsored, ariaLabel: `Check ${query} price on eBay` };
+    },
+  };
+
+  const order = placement === 'compare'
+    ? ['amazon', 'newegg', 'bestbuy', 'bhphoto', 'adorama', 'walmart', 'microcenter', 'ebay']
+    : placement === 'xy'
+      ? ['amazon', 'newegg', 'bestbuy', 'bhphoto']
+      : ['amazon', 'newegg', 'bestbuy'];
+
   const links = [];
-
-  if (item.retailer !== 'amazon') {
-    const amz = buildAmazonAffiliateUrl(`https://www.amazon.com/s?k=${qEnc}`, rawCfg);
-    links.push({
-      id: 'amazon',
-      label: 'Amazon',
-      url: amz.url,
-      sponsored: amz.sponsored,
-      ariaLabel: `Check ${query} price on Amazon`,
-    });
+  for (const key of order) {
+    if (item.retailer === key) continue;
+    links.push(builders[key]());
   }
-
-  if (item.retailer !== 'bestbuy') {
-    const bb = buildBestBuyAffiliateUrl(
-      `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`,
-      rawCfg,
-      { subId: `dp-${placement}-${category}`, sku: '' }
-    );
-    links.push({
-      id: 'bestbuy',
-      label: 'Best Buy',
-      url: bb.url,
-      sponsored: bb.sponsored,
-      ariaLabel: `Check ${query} price on Best Buy`,
-    });
-  }
-
-  if (item.retailer !== 'ebay' && placement === 'compare') {
-    const ebayCat = category === 'ram' ? '170083' : category === 'cpu' ? '164' : category === 'gpu' ? '27386' : '56083';
-    const eb = buildEbayAffiliateUrl(
-      `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15`,
-      rawCfg,
-      { customId: `dp-${placement}-${category}` }
-    );
-    links.push({
-      id: 'ebay',
-      label: 'eBay',
-      url: eb.url,
-      sponsored: eb.sponsored,
-      ariaLabel: `Check ${query} price on eBay`,
-    });
-  }
-
   return links;
 }

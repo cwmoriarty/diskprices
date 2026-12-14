@@ -2,13 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_AFFILIATE_CONFIG,
+  buildAdoramaAffiliateUrl,
   buildAmazonAffiliateUrl,
   buildBestBuyAffiliateUrl,
+  buildBhAffiliateUrl,
   buildEbayAffiliateUrl,
   buildItemSearchQuery,
+  buildNeweggAffiliateUrl,
   buildRetailerCheckLinks,
   buildToolbarJumpLinks,
+  buildWalmartAffiliateUrl,
   decorateOutboundListingUrl,
+  extractPublicAffiliateConfig,
+  isTrustedHttpsOrigin,
   isTrustedHttpsSite,
 } from '../public/affiliate.mjs';
 import { normalizeBestBuyItem } from '../src/adapters/bestbuy.mjs';
@@ -172,8 +178,19 @@ test('normalizeBestBuyItem, normalizeAmazonItem, and normalizeEbayItem apply aff
   assert.equal(new URL(eb.url).searchParams.get('campid'), '5339000123');
 });
 
-test('buildRetailerCheckLinks & buildToolbarJumpLinks emit compliant Amazon and Best Buy links', () => {
-  const links = buildRetailerCheckLinks(
+test('buildRetailerCheckLinks & buildToolbarJumpLinks emit compliant PCPartPicker store links', () => {
+  const cfg = {
+    amazonTag: 'diskprices0e6-20',
+    bestbuyImpactPartnerId: '7778888',
+    rakutenSiteId: 'AbCdEf12345',
+    walmartImpactUrl: 'https://goto.walmart.com/c/123456/565706/9383',
+    adoramaImpactUrl: 'https://adorama.rfvk.net/c/123456/51926/1036',
+    bhBi: '1234',
+    bhKbid: '56789',
+    ebayCampaignId: '5339000123',
+  };
+
+  const rowLinks = buildRetailerCheckLinks(
     {
       retailer: 'serverpartdeals',
       brand: 'Western Digital',
@@ -182,29 +199,124 @@ test('buildRetailerCheckLinks & buildToolbarJumpLinks emit compliant Amazon and 
       title: 'Western Digital Ultrastar DC HC550 18TB SATA',
     },
     'storage',
-    { amazonTag: 'diskprices0e6-20', bestbuyImpactPartnerId: '7778888' },
+    cfg,
     { placement: 'row' }
   );
-  assert.equal(links.length, 2);
-  assert.equal(links[0].id, 'amazon');
-  assert.equal(links[0].sponsored, true);
-  assert.equal(new URL(links[0].url).searchParams.get('tag'), 'diskprices0e6-20');
-  assert.equal(links[1].id, 'bestbuy');
-  assert.equal(links[1].sponsored, true);
-  assert.ok(links[1].url.startsWith('https://bestbuy.7tiv.net/c/7778888/'));
+  assert.deepEqual(rowLinks.map((l) => l.id), ['amazon', 'newegg', 'bestbuy']);
+  assert.equal(rowLinks[0].sponsored, true);
+  assert.equal(new URL(rowLinks[0].url).searchParams.get('tag'), 'diskprices0e6-20');
+  assert.equal(rowLinks[1].sponsored, true);
+  assert.equal(new URL(rowLinks[1].url).origin, 'https://click.linksynergy.com');
+  assert.equal(new URL(rowLinks[1].url).searchParams.get('mid'), '44583');
+  assert.equal(rowLinks[2].sponsored, true);
+  assert.ok(rowLinks[2].url.startsWith('https://bestbuy.7tiv.net/c/7778888/'));
 
-  const jumps = buildToolbarJumpLinks(
-    { category: 'ram', query: 'DDR5 64GB' },
-    { amazonTag: 'diskprices0e6-20', bestbuyImpactPartnerId: '7778888', ebayCampaignId: '5339000123' }
+  const compareLinks = buildRetailerCheckLinks(
+    { retailer: 'newegg', cpu_model: 'AMD Ryzen 7 9800X3D', title: 'AMD Ryzen 7 9800X3D 8-Core' },
+    'cpu',
+    cfg,
+    { placement: 'compare' }
   );
+  // Skips the item's own retailer (newegg) and includes all remaining 7 US stores
+  assert.deepEqual(compareLinks.map((l) => l.id), [
+    'amazon',
+    'bestbuy',
+    'bhphoto',
+    'adorama',
+    'walmart',
+    'microcenter',
+    'ebay',
+  ]);
+  const bhLink = compareLinks.find((l) => l.id === 'bhphoto');
+  assert.equal(bhLink.sponsored, true);
+  assert.equal(new URL(bhLink.url).searchParams.get('BI'), '1234');
+  assert.equal(new URL(bhLink.url).searchParams.get('KBID'), '56789');
+
+  const jumps = buildToolbarJumpLinks({ category: 'cpu', query: 'Ryzen 7 9800X3D' }, cfg);
   assert.equal(jumps.amazon.sponsored, true);
+  assert.equal(jumps.newegg.sponsored, true);
   assert.equal(jumps.bestbuy.sponsored, true);
+  assert.equal(jumps.bh.sponsored, true);
+  assert.equal(jumps.adorama.sponsored, true);
+  assert.equal(jumps.walmart.sponsored, true);
+  assert.equal(jumps.microcenter.sponsored, false);
+  assert.ok(jumps.microcenter.url.startsWith('https://www.microcenter.com/search/search_results.aspx?'));
   assert.equal(jumps.ebay.sponsored, true);
-  assert.equal(jumps.newegg.sponsored, false);
 
   const dec = decorateOutboundListingUrl(
     { retailer: 'bestbuy', category: 'cpu', sku: '6590000', url: 'https://www.bestbuy.com/site/amd/6590000.p' },
     { bestbuyImpactPartnerId: '7778888' }
   );
   assert.equal(dec.sponsored, true);
+});
+
+test('Newegg, Walmart, Adorama, and B&H affiliate builders enforce exact origin and site safety', () => {
+  // Exact origin distinguishes www.walmart.com from goto.walmart.com
+  assert.equal(isTrustedHttpsOrigin('https://goto.walmart.com/c/1/2/3', 'https://goto.walmart.com'), true);
+  assert.equal(isTrustedHttpsOrigin('https://www.walmart.com/ip/123', 'https://goto.walmart.com'), false);
+
+  // Unconfigured Walmart/Adorama/Newegg/B&H return clean non-sponsored URLs
+  assert.equal(buildWalmartAffiliateUrl('https://www.walmart.com/ip/12345', {}).sponsored, false);
+  assert.equal(buildAdoramaAffiliateUrl('https://www.adorama.com/amd9800x3d.html', {}).sponsored, false);
+  assert.equal(buildNeweggAffiliateUrl('https://www.newegg.com/p/N82E16819113877', {}).sponsored, false);
+  assert.equal(buildBhAffiliateUrl('https://www.bhphotovideo.com/c/product/1857198-REG', {}).sponsored, false);
+
+  // Configured Newegg wraps via Rakuten click.linksynergy.com
+  const ne = buildNeweggAffiliateUrl(
+    'https://www.newegg.com/p/N82E16819113877',
+    { rakutenSiteId: 'PubSite123', neweggMid: '44583' },
+    { subId: 'dp-row-cpu' }
+  );
+  assert.equal(ne.sponsored, true);
+  const neUrl = new URL(ne.url);
+  assert.equal(neUrl.origin, 'https://click.linksynergy.com');
+  assert.equal(neUrl.searchParams.get('id'), 'PubSite123');
+  assert.equal(neUrl.searchParams.get('mid'), '44583');
+  assert.equal(neUrl.searchParams.get('murl'), 'https://www.newegg.com/p/N82E16819113877');
+  assert.equal(neUrl.searchParams.get('u1'), 'dp-row-cpu');
+
+  // Existing Rakuten API <linkurl> passes through with subId
+  const rakutenDirect = buildNeweggAffiliateUrl(
+    'https://click.linksynergy.com/link?id=PubSite123&offerid=999&type=15&murl=https%3A%2F%2Fwww.newegg.com%2Fp%2F1',
+    {},
+    { subId: 'dp-listing-cpu' }
+  );
+  assert.equal(rakutenDirect.sponsored, true);
+  assert.equal(new URL(rakutenDirect.url).searchParams.get('u1'), 'dp-listing-cpu');
+
+  // Spoofed merchant URLs and untrusted Impact base URLs are rejected
+  assert.equal(
+    buildNeweggAffiliateUrl('https://www.newegg.com.attacker.test/p/1', { rakutenSiteId: 'PubSite123' }).sponsored,
+    false
+  );
+  assert.equal(
+    buildWalmartAffiliateUrl('https://www.walmart.com/ip/1', { walmartImpactUrl: 'https://evil.example/c/1/2/3' }).sponsored,
+    false
+  );
+  assert.equal(
+    buildAdoramaAffiliateUrl('https://www.adorama.com/p/1', { adoramaImpactUrl: 'https://evil.example/c/1/2/3' }).sponsored,
+    false
+  );
+  assert.equal(
+    buildBhAffiliateUrl('https://www.bhphotovideo.com.attacker.test/c/search', { bhBi: '1234', bhKbid: '5678' }).sponsored,
+    false
+  );
+
+  // Public env extraction exposes only non-secret tracking IDs
+  const pub = extractPublicAffiliateConfig({
+    RAKUTEN_CLIENT_SECRET: 'super-secret',
+    IMPACT_AUTH_TOKEN: 'super-secret-token',
+    RAKUTEN_SITE_ID: 'PubSite123',
+    WALMART_IMPACT_BASE_URL: 'https://goto.walmart.com/c/111/222/333',
+    ADORAMA_IMPACT_BASE_URL: 'https://adorama.rfvk.net/c/111/222/333',
+    BH_BI: '9999',
+    BH_KBID: '88888',
+  });
+  assert.equal(pub.rakutenSiteId, 'PubSite123');
+  assert.equal(pub.walmartImpactUrl, 'https://goto.walmart.com/c/111/222/333');
+  assert.equal(pub.adoramaImpactUrl, 'https://adorama.rfvk.net/c/111/222/333');
+  assert.equal(pub.bhBi, '9999');
+  assert.equal(pub.bhKbid, '88888');
+  assert.equal('RAKUTEN_CLIENT_SECRET' in pub, false);
+  assert.equal('IMPACT_AUTH_TOKEN' in pub, false);
 });

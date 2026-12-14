@@ -99,7 +99,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
 
     if (rawSource && rawSource.status !== "needs_key") {
       allSources.push(toPublicSource(rawSource));
-    } else {
+    } else if (!rawSource) {
       allSources.push(
         toPublicSource({
           slug: adapter.slug,
@@ -247,7 +247,33 @@ async function runEdgeSync(env, batchFilter) {
 
     try {
       const prevItems = await kv.get(`retailer:${adapter.slug}`, "json");
-      const { listings = [], warnings = [] } = await adapter.sync();
+      const { listings = [], warnings = [], skipped = false } = await adapter.sync();
+      if (skipped && listings.length === 0) {
+        await kv.put(
+          `source:${adapter.slug}`,
+          JSON.stringify({
+            slug: adapter.slug,
+            name: adapter.name,
+            kind: adapter.kind,
+            categories: adapter.categories,
+            locale: adapter.locale,
+            website: adapter.website,
+            enabled: 1,
+            configured: 0,
+            requires_keys: adapter.requiresKeys,
+            status: "needs_key",
+            item_count: 0,
+            storage_count: 0,
+            ram_count: 0,
+            cpu_count: 0,
+            gpu_count: 0,
+            last_sync_at: null,
+            last_error: null,
+          })
+        );
+        results.push({ slug: adapter.slug, status: "needs_key" });
+        continue;
+      }
       const enriched = attachPrevPrices(listings, prevItems);
       const now = new Date().toISOString();
       const storageCount = enriched.filter((x) => x.category === "storage").length;
@@ -316,7 +342,7 @@ async function runEdgeSync(env, batchFilter) {
 export default {
   async scheduled(controller, env) {
     const hour = new Date(controller.scheduledTime || Date.now()).getUTCHours();
-    const batch = Math.floor(hour / 2) % 3;
+    const batch = Math.floor(hour / 2) % 4;
     const summary = await runEdgeSync(env, batch);
     console.log(JSON.stringify({ event: "scheduled_sync_complete", ...summary }));
   },
