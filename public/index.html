@@ -200,13 +200,18 @@
 
         <div class="filter-section">
           <div class="filter-head">
-            <label class="nav-group-label" for="brand-select">Brand</label>
+            <span class="nav-group-label">Brand</span>
+            <span class="mini-actions" id="brand-mini-actions" hidden>
+              <button type="button" class="link-btn" data-toggle-group="brand" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="brand" data-mode="none">None</button>
+            </span>
           </div>
-          <div class="select-stack">
+          <div class="select-stack" id="brand-select-wrap">
             <select id="brand-select" aria-label="Filter by brand">
               <option value="all">All brands</option>
             </select>
           </div>
+          <div class="check-list" id="brand-check-list" hidden></div>
         </div>
 
         <div class="filter-section" data-cat-filter="storage">

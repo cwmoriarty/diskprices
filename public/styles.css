@@ -543,6 +543,12 @@ body {
   gap: 2px;
 }
 
+.mini-actions[hidden],
+.select-stack[hidden],
+.check-list[hidden] {
+  display: none;
+}
+
 .filter-check-row {
   display: flex;
   align-items: center;

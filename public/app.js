@@ -249,6 +249,7 @@ const state = {
   conditions: new Set(CONDITION_OPTIONS.map((c) => c.id)),
   retailers: null,
   brand: 'all',
+  cpuBrands: null,
   iface: 'all',
   cmrOnly: false,
   dealsOnly: false,
@@ -324,7 +325,10 @@ const els = {
   clearPriceBtn: document.getElementById('clear-price-btn'),
   conditionList: document.getElementById('condition-list'),
   retailerList: document.getElementById('retailer-list'),
+  brandMiniActions: document.getElementById('brand-mini-actions'),
+  brandSelectWrap: document.getElementById('brand-select-wrap'),
   brandSelect: document.getElementById('brand-select'),
+  brandCheckList: document.getElementById('brand-check-list'),
   interfaceSelect: document.getElementById('interface-select'),
   cmrOnly: document.getElementById('cmr-only'),
   cmrCount: document.getElementById('cmr-count'),
@@ -680,7 +684,14 @@ function readStateFromUrl() {
   if (params.has('gpu_tiers')) {
     state.gpuTiers = new Set(params.get('gpu_tiers').split(',').filter(Boolean));
   }
-  state.brand = params.get('brand') || 'all';
+  const rawBrand = params.get('brand') || 'all';
+  if (cat === 'cpu') {
+    state.brand = 'all';
+    state.cpuBrands = rawBrand !== 'all' ? new Set(rawBrand.split(',').filter(Boolean)) : null;
+  } else {
+    state.brand = rawBrand;
+    state.cpuBrands = null;
+  }
   state.iface = params.get('iface') || 'all';
   if (params.has('cmr')) state.cmrOnly = params.get('cmr') === '1';
   state.dealsOnly = params.get('deals') === '1';
@@ -726,7 +737,16 @@ function writeStateToUrl() {
       params.set('retailers', [...state.retailers].join(','));
     }
   }
-  if (state.brand !== 'all') params.set('brand', state.brand);
+  if (state.category === 'cpu') {
+    if (state.cpuBrands !== null) {
+      const activeBrands = new Set(getCurrentItems().map((i) => i.brand).filter(Boolean));
+      if (state.cpuBrands.size !== activeBrands.size) {
+        params.set('brand', [...state.cpuBrands].join(','));
+      }
+    }
+  } else if (state.brand !== 'all') {
+    params.set('brand', state.brand);
+  }
   if (state.dealsOnly) params.set('deals', '1');
   if (state.savedOnly) params.set('saved', '1');
   if (state.category === 'storage') {
@@ -922,7 +942,11 @@ function getFilteredItems() {
     }
     if (minPriceVal != null && Number.isFinite(minPriceVal) && item.total_price < minPriceVal) return false;
     if (maxPriceVal != null && Number.isFinite(maxPriceVal) && item.total_price > maxPriceVal) return false;
-    if (state.brand !== 'all' && item.brand !== state.brand) return false;
+    if (state.category === 'cpu') {
+      if (state.cpuBrands !== null && !state.cpuBrands.has(item.brand)) return false;
+    } else if (state.brand !== 'all' && item.brand !== state.brand) {
+      return false;
+    }
     if (!state.buyingOptions.has(item.buying_option || 'buy_now')) return false;
     if (state.savedOnly && !state.savedMap[item.id]) return false;
     const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
@@ -1024,7 +1048,7 @@ function updateExternalSearchLinks() {
       parts.push('RAM');
     }
   } else if (state.category === 'cpu') {
-    if (state.brand !== 'all') parts.push(state.brand);
+    if (state.cpuBrands && state.cpuBrands.size === 1) parts.push([...state.cpuBrands][0]);
     if (state.cpuSockets && state.cpuSockets.size === 1) parts.push([...state.cpuSockets][0]);
     if (state.minCap !== '') parts.push(`${state.minCap} core`);
     if (parts.length === 0) parts.push('desktop CPU processor');
@@ -1179,17 +1203,48 @@ function renderFilterControls() {
     )
   );
 
-  // Brand dropdown
+  // Brand filter (checkboxes for CPU, dropdown for Storage / RAM / GPU)
   const brandCounts = new Map();
   for (const item of items) {
     if (item.brand) brandCounts.set(item.brand, (brandCounts.get(item.brand) || 0) + 1);
   }
-  const brandOptions = [new Option(`All brands (${brandCounts.size})`, 'all')];
-  for (const [b, cnt] of [...brandCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-    brandOptions.push(new Option(`${b} (${cnt})`, b));
+  const sortedBrands = [...brandCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const isCpuBrandChecks = state.category === 'cpu';
+  els.brandSelectWrap.hidden = isCpuBrandChecks;
+  els.brandCheckList.hidden = !isCpuBrandChecks;
+  els.brandMiniActions.hidden = !isCpuBrandChecks;
+
+  if (isCpuBrandChecks) {
+    const allBrandNames = sortedBrands.map(([b]) => b);
+    els.brandCheckList.replaceChildren(
+      ...sortedBrands.map(([b, cnt]) =>
+        makeCheckboxRow({
+          id: `brand-${b.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          name: 'brand',
+          value: b,
+          label: b,
+          count: cnt,
+          checked: state.cpuBrands === null || state.cpuBrands.has(b),
+          onChange: (checked) => {
+            if (state.cpuBrands === null) {
+              state.cpuBrands = new Set(allBrandNames);
+            }
+            if (checked) state.cpuBrands.add(b);
+            else state.cpuBrands.delete(b);
+            state.showAll = false;
+            applyAndRender();
+          },
+        })
+      )
+    );
+  } else {
+    const brandOptions = [new Option(`All brands (${brandCounts.size})`, 'all')];
+    for (const [b, cnt] of sortedBrands) {
+      brandOptions.push(new Option(`${b} (${cnt})`, b));
+    }
+    els.brandSelect.replaceChildren(...brandOptions);
+    els.brandSelect.value = brandCounts.has(state.brand) ? state.brand : 'all';
   }
-  els.brandSelect.replaceChildren(...brandOptions);
-  els.brandSelect.value = brandCounts.has(state.brand) ? state.brand : 'all';
 
   for (const sec of els.categoryFilterSections) {
     sec.hidden = sec.dataset.catFilter !== state.category;
@@ -1440,6 +1495,7 @@ function resetCategoryFilters() {
   state.conditions = new Set(CONDITION_OPTIONS.map((c) => c.id));
   state.retailers = null;
   state.brand = 'all';
+  state.cpuBrands = null;
   state.iface = 'all';
   state.cmrOnly = false;
   state.dealsOnly = false;
@@ -2614,6 +2670,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.category = nextCat;
   state.retailers = null;
   state.brand = 'all';
+  state.cpuBrands = null;
   state.iface = 'all';
   state.cmrOnly = false;
   state.cpuSockets = null;
@@ -3285,6 +3342,8 @@ function wireEvents() {
       state.conditions = mode === 'new' ? new Set(['new']) : new Set(CONDITION_OPTIONS.map((c) => c.id));
     } else if (grp === 'retailer') {
       state.retailers = mode === 'all' ? null : new Set();
+    } else if (grp === 'brand') {
+      state.cpuBrands = mode === 'all' ? null : new Set();
     } else if (grp === 'disk_type') {
       state.diskTypes = mode === 'all' ? new Set(ALL_DISK_TYPE_IDS) : new Set();
     } else if (grp === 'ram_type') {
