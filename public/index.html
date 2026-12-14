@@ -374,10 +374,22 @@
 
     <main class="content">
       <header class="page-header">
-        <div class="header-top-row">
-          <div class="title-block">
-            <h1 id="main-title" tabindex="-1">diskprices.app</h1>
-            <p class="lead" id="page-lead">Disks sorted by $/TB.</p>
+        <h1 id="main-title" class="visually-hidden" tabindex="-1">diskprices.app</h1>
+
+        <div class="tabs-bar">
+          <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
+            <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
+              <span>Disk</span>
+            </button>
+            <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
+              <span>RAM</span>
+            </button>
+            <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
+              <span>CPUs</span>
+            </button>
+            <button type="button" role="tab" id="tab-gpu" data-category="gpu" aria-selected="false">
+              <span>GPUs</span>
+            </button>
           </div>
 
           <div class="header-controls">
@@ -411,21 +423,12 @@
           </div>
         </div>
 
-        <div class="tabs-bar">
-          <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
-            <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
-              <span>Disk</span>
-            </button>
-            <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
-              <span>RAM</span>
-            </button>
-            <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
-              <span>CPUs</span>
-            </button>
-            <button type="button" role="tab" id="tab-gpu" data-category="gpu" aria-selected="false">
-              <span>GPUs</span>
-            </button>
+        <div class="tab-breakdown-menu" id="breakdown-menu" hidden>
+          <div class="tab-breakdown-head">
+            <span id="breakdown-summary-label">Value by Type</span>
+            <button type="button" class="link-btn" id="breakdown-close-btn" aria-label="Close">✕</button>
           </div>
+          <div class="breakdown-list" id="breakdown-list"></div>
         </div>
       </header>
 
@@ -442,21 +445,9 @@
           </search>
         </div>
 
-        <div class="extras-strip">
-          <details class="tool-disclosure" id="breakdown-details">
-            <summary class="tool-disclosure-summary">
-              <span id="breakdown-summary-label">$/TB by Type</span>
-            </summary>
-            <div class="disclosure-body">
-              <div class="breakdown-list" id="breakdown-list"></div>
-            </div>
-          </details>
-        </div>
-
         <details class="tool-disclosure xy-disclosure" id="xy-details" open>
           <summary class="tool-disclosure-summary">
             <span id="xy-summary-label">XY Plot</span>
-            <span class="meta-pill tabular" id="xy-pill">—</span>
           </summary>
           <div class="disclosure-body xy-body">
             <div class="xy-toolbar" id="xy-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="XY Plot controls" aria-controls="xy-svg">

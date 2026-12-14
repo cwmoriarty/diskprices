@@ -901,9 +901,10 @@ body {
 }
 
 .page-header {
+  position: relative;
   padding-bottom: 0;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .header-top-row {
@@ -1288,6 +1289,41 @@ h1 {
 }
 
 /* Price Breakdown Horizontal Bar Chart */
+.category-tabs [role="tab"][aria-selected="true"]::after {
+  content: "▾";
+  font-size: 0.72em;
+  opacity: 0.7;
+  margin-inline-start: 2px;
+}
+
+.tab-breakdown-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 40;
+  inline-size: min(100%, 460px);
+  padding: 12px 14px 14px;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+.tab-breakdown-menu[hidden] {
+  display: none;
+}
+
+.tab-breakdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .breakdown-list {
   display: flex;
   flex-direction: column;
