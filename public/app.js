@@ -116,7 +116,6 @@ const STORAGE_CAP_PRESETS = [
   { label: '≥1 TB', min: 1 },
   { label: '≥4 TB', min: 4 },
   { label: '≥8 TB', min: 8 },
-  { label: '≥12 TB', min: 12 },
   { label: '≥18 TB', min: 18 },
 ];
 
