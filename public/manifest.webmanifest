@@ -1,5 +1,5 @@
 {
-  "name": "diskprices.app — Disk, RAM, CPU & GPU Prices",
+  "name": "diskprices.app — CPU, GPU, RAM, SSD/HDD Prices",
   "short_name": "diskprices.app",
   "description": "Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker.",
   "start_url": "/",

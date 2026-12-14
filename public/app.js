@@ -2883,7 +2883,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
       ? 'CPU Prices per PassMark & Geekbench 6 Score — diskprices.app'
       : nextCat === 'gpu'
         ? 'GPU Prices per PassMark G3D, Geekbench 6 & GB VRAM — diskprices.app'
-        : 'diskprices.app — Disk, RAM, CPU & GPU Prices';
+        : 'diskprices.app — CPU, GPU, RAM, SSD/HDD Prices';
 
   for (const tab of els.tabs) {
     const selected = tab.dataset.category === nextCat;

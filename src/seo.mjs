@@ -8,10 +8,10 @@ export const SEO_ROUTES = [
     path: '/',
     category: 'storage',
     priority: '1.0',
-    titleBase: 'Disk, RAM, CPU & GPU Prices',
+    titleBase: 'CPU, GPU, RAM, SSD/HDD Prices',
     descriptionBase: 'Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker across independent retailers and marketplaces.',
     ogImage: '/og-card.png',
-    ogAlt: 'diskprices.app — Disk, RAM, CPU and GPU price-per-unit tracker with interactive XY value scatter graph',
+    ogAlt: 'diskprices.app — CPU, GPU, RAM, and SSD/HDD price tracker with interactive XY value scatter graph',
     presets: null,
   },
   {

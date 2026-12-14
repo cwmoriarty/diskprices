@@ -12,7 +12,7 @@ const CARDS = [
   {
     file: 'og-card.png',
     kicker: 'LIVE HARDWARE PRICE INDEX',
-    headline: 'Disk, RAM, CPU & GPU Prices',
+    headline: 'CPU, GPU, RAM, SSD/HDD Prices',
     sub: 'Sorted by price per TB, GB, and benchmark score across independent retailers.',
     pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/1k PM', 'GPUs · $/1k G3D'],
     axisY: 'Performance / Capacity',
