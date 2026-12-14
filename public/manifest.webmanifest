@@ -1,0 +1,21 @@
+{
+  "name": "diskprices.app — Disk, RAM, CPU & GPU Prices",
+  "short_name": "diskprices.app",
+  "description": "Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141415",
+  "theme_color": "#2d6a4f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SEO_ROUTES,
+  buildRouteSeoMetadata,
+  buildSitemapXml,
+  injectSeoIntoHtml,
+  resolveSeoRoute,
+} from '../src/seo.mjs';
+import { buildJsonFeed, buildRssXml, selectTopDeals } from '../src/feeds.mjs';
+
+test('resolveSeoRoute maps clean paths and legacy ?category= params', () => {
+  assert.equal(resolveSeoRoute('/gpus')?.path, '/gpus');
+  assert.equal(resolveSeoRoute('/nas-drives/')?.path, '/nas-drives');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('category=cpu'))?.path, '/cpus');
+  assert.equal(resolveSeoRoute('/', new URLSearchParams('category=gpu'))?.path, '/gpus');
+  assert.equal(resolveSeoRoute('/unknown-page'), null);
+});
+
+test('buildRouteSeoMetadata & injectSeoIntoHtml inject live title, OG image, canonical, and JSON-LD', () => {
+  const route = resolveSeoRoute('/gpus');
+  const items = [
+    {
+      id: 'aaawave:1',
+      category: 'gpu',
+      title: 'PNY NVIDIA GeForce RTX 5060 8GB',
+      brand: 'NVIDIA',
+      sku: 'RTX5060',
+      total_price: 439.95,
+      currency: 'USD',
+      condition: 'new',
+      retailer_name: 'AAAWave',
+      url: 'https://aaawave.com/products/rtx-5060',
+      g3d_score: 20569,
+      price_per_g3d_1k: 21.39,
+    },
+  ];
+  const seo = buildRouteSeoMetadata(route, { items, totalCatalogCount: 1948, retailerCount: 16 });
+  assert.ok(seo.title.includes('$21.39/1k G3D'));
+  assert.equal(seo.canonicalUrl, 'https://diskprices.app/gpus');
+  assert.equal(seo.ogImageUrl, 'https://diskprices.app/og-gpus.png');
+  assert.equal(seo.jsonLd['@graph'][1].mainEntity.itemListElement.length, 1);
+
+  const sampleHtml = [
+    '<html><head>',
+    '<title>Old</title>',
+    '<meta name="description" content="Old">',
+    '<link rel="canonical" href="https://diskprices.app/">',
+    '<meta property="og:title" content="Old">',
+    '<meta property="og:description" content="Old">',
+    '<meta property="og:url" content="https://diskprices.app/">',
+    '<meta property="og:image" content="https://diskprices.app/og-card.png">',
+    '<meta property="og:image:alt" content="Old">',
+    '<meta name="twitter:title" content="Old">',
+    '<meta name="twitter:description" content="Old">',
+    '<meta name="twitter:image" content="https://diskprices.app/og-card.png">',
+    '<meta name="twitter:image:alt" content="Old">',
+    '<script id="ld-json" type="application/ld+json">{}</script>',
+    '</head><body></body></html>',
+  ].join('\n');
+
+  const out = injectSeoIntoHtml(sampleHtml, seo);
+  assert.ok(out.includes('href="https://diskprices.app/gpus"'));
+  assert.ok(out.includes('content="https://diskprices.app/og-gpus.png"'));
+  assert.ok(out.includes('"@type":"Product"'));
+  assert.ok(out.includes('"price":"439.95"'));
+});
+
+test('buildSitemapXml outputs all SEO routes with valid XML and lastmod', () => {
+  const xml = buildSitemapXml('2026-12-14T09:00:00Z');
+  assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+  for (const r of SEO_ROUTES) {
+    const expected = r.path === '/' ? 'https://diskprices.app/' : `https://diskprices.app${r.path}`;
+    assert.ok(xml.includes(`<loc>${expected}</loc>`), `Missing ${expected}`);
+  }
+  assert.ok(xml.includes('<lastmod>2026-12-14</lastmod>'));
+});
+
+test('selectTopDeals, buildRssXml, and buildJsonFeed rank below-median deals & price drops with affiliate links', () => {
+  const storage = [
+    { id: 's1', category: 'storage', disk_type: 'internal_hdd', capacity_gb: 14000, total_price: 250, prev_price: 299, price_per_gb: 0.0179, price_per_tb: 17.86, condition: 'recertified', retailer: 'serverpartdeals', retailer_name: 'ServerPartDeals', brand: 'Seagate', sku: 'ST14000NM001G', title: 'Seagate Exos 14TB SATA HDD', url: 'https://serverpartdeals.com/products/exos-14tb' },
+    { id: 's2', category: 'storage', disk_type: 'internal_hdd', capacity_gb: 14000, total_price: 350, price_per_gb: 0.025, price_per_tb: 25, condition: 'new', retailer: 'serverpartdeals', retailer_name: 'ServerPartDeals', title: 'Drive 2', url: 'https://serverpartdeals.com/products/d2' },
+    { id: 's3', category: 'storage', disk_type: 'internal_hdd', capacity_gb: 14000, total_price: 360, price_per_gb: 0.0257, price_per_tb: 25.71, condition: 'new', retailer: 'serverpartdeals', retailer_name: 'ServerPartDeals', title: 'Drive 3', url: 'https://serverpartdeals.com/products/d3' },
+    { id: 's4', category: 'storage', disk_type: 'internal_hdd', capacity_gb: 14000, total_price: 380, price_per_gb: 0.0271, price_per_tb: 27.14, condition: 'new', retailer: 'serverpartdeals', retailer_name: 'ServerPartDeals', title: 'Drive 4', url: 'https://serverpartdeals.com/products/d4' },
+  ];
+  const gpu = [
+    { id: 'g1', category: 'gpu', gpu_tier: 'desktop', gpu_model: 'NVIDIA GeForce RTX 5060', vram_gb: 8, g3d_score: 20569, price_per_g3d_1k: 18.0, price_per_gb: 18.0, total_price: 370, condition: 'new', retailer: 'aaawave', retailer_name: 'AAAWave', title: 'RTX 5060 8GB', url: 'https://aaawave.com/products/rtx5060' },
+  ];
+
+  const drops = selectTopDeals({ storage, gpu }, { scope: 'drops', limit: 5 });
+  assert.equal(drops[0].item.id, 's1');
+  assert.equal(drops[0].dropAmt, 49);
+
+  const rss = buildRssXml(
+    { storage, gpu },
+    { scope: 'all', affiliateConfig: { amazonTag: 'diskprices0e6-20' }, generatedAt: '2026-12-14T09:00:00Z' }
+  );
+  assert.ok(rss.includes('<rss version="2.0"'));
+  assert.ok(rss.includes('href="https://diskprices.app/rss.xml" rel="self"'));
+  assert.ok(rss.includes('diskprices:s1:250'));
+  assert.ok(rss.includes('tag=diskprices0e6-20'));
+  assert.ok(rss.includes('-$49.00'));
+
+  const jf = buildJsonFeed(
+    { storage, gpu },
+    { scope: 'all', affiliateConfig: { amazonTag: 'diskprices0e6-20' }, generatedAt: '2026-12-14T09:00:00Z' }
+  );
+  assert.equal(jf.version, 'https://jsonfeed.org/version/1.1');
+  assert.ok(jf.items.length >= 2);
+  assert.equal(jf.items[0].id, 'diskprices:s1:250');
+});

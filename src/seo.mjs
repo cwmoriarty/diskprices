@@ -1,0 +1,323 @@
+// Route-aware SEO metadata, Open Graph / Twitter cards, JSON-LD structured data, and dynamic XML sitemap.
+// Runs in Cloudflare Workers (edge HTML rewriting) and Node.js (dev server + tests).
+
+export const SITE_ORIGIN = 'https://diskprices.app';
+
+export const SEO_ROUTES = [
+  {
+    path: '/',
+    category: 'storage',
+    priority: '1.0',
+    titleBase: 'Disk, RAM, CPU & GPU Prices',
+    descriptionBase: 'Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker across independent retailers and marketplaces.',
+    ogImage: '/og-card.png',
+    ogAlt: 'diskprices.app — Disk, RAM, CPU and GPU price-per-unit tracker with interactive XY value scatter graph',
+    presets: null,
+  },
+  {
+    path: '/storage',
+    category: 'storage',
+    priority: '0.95',
+    titleBase: 'Hard Drive & SSD Prices per TB',
+    descriptionBase: 'Compare live hard drive, NAS HDD, M.2 NVMe SSD, U.2, and external storage prices sorted by price per TB and GB.',
+    ogImage: '/og-storage.png',
+    ogAlt: 'Hard drive and SSD prices sorted by price per TB on diskprices.app',
+    presets: null,
+  },
+  {
+    path: '/ram',
+    category: 'ram',
+    priority: '0.95',
+    titleBase: 'RAM Prices per GB (DDR5, DDR4 & ECC)',
+    descriptionBase: 'Compare live desktop UDIMM, laptop SO-DIMM, and server ECC RDIMM/LRDIMM memory kits sorted by price per GB.',
+    ogImage: '/og-ram.png',
+    ogAlt: 'DDR5, DDR4, and ECC server RAM prices sorted by price per GB on diskprices.app',
+    presets: null,
+  },
+  {
+    path: '/cpus',
+    category: 'cpu',
+    priority: '0.95',
+    titleBase: 'CPU Prices per PassMark & Geekbench 6 Score',
+    descriptionBase: 'Compare AMD Ryzen, Intel Core, EPYC, and Xeon processor prices sorted by cpubenchmark.net PassMark and Geekbench 6 score.',
+    ogImage: '/og-cpus.png',
+    ogAlt: 'CPU prices sorted by PassMark and Geekbench 6 score on diskprices.app',
+    presets: null,
+  },
+  {
+    path: '/gpus',
+    category: 'gpu',
+    priority: '0.95',
+    titleBase: 'GPU Prices per PassMark G3D, Geekbench 6 & GB VRAM',
+    descriptionBase: 'Compare NVIDIA GeForce RTX, AMD Radeon RX, Intel Arc, workstation, and AI GPU prices sorted by videocardbenchmark.net G3D Mark and $/GB VRAM.',
+    ogImage: '/og-gpus.png',
+    ogAlt: 'GPU prices sorted by PassMark G3D Mark, Geekbench 6, and VRAM on diskprices.app',
+    presets: null,
+  },
+  {
+    path: '/nas-drives',
+    category: 'storage',
+    priority: '0.85',
+    titleBase: 'CMR NAS Hard Drive Prices per TB (12 TB+)',
+    descriptionBase: 'Compare verified CMR 3.5-inch SATA and SAS enterprise NAS hard drives (12 TB and larger) sorted by price per TB with a RAID usable-capacity calculator.',
+    ogImage: '/og-storage.png',
+    ogAlt: 'CMR NAS hard drive prices sorted by price per TB on diskprices.app',
+    presets: { diskTypes: ['internal_hdd', 'internal_sas'], minCap: '12', cmrOnly: true },
+  },
+  {
+    path: '/nvme-ssds',
+    category: 'storage',
+    priority: '0.85',
+    titleBase: 'M.2 NVMe SSD Prices per TB',
+    descriptionBase: 'Compare live M.2 NVMe solid-state drive prices sorted by price per TB and price per GB.',
+    ogImage: '/og-storage.png',
+    ogAlt: 'M.2 NVMe SSD prices sorted by price per TB on diskprices.app',
+    presets: { diskTypes: ['m2_nvme'] },
+  },
+  {
+    path: '/ddr5-ram',
+    category: 'ram',
+    priority: '0.85',
+    titleBase: 'DDR5 RAM Prices per GB',
+    descriptionBase: 'Compare live DDR5 desktop, laptop, and ECC server memory kit prices sorted by price per GB and MT/s speed.',
+    ogImage: '/og-ram.png',
+    ogAlt: 'DDR5 RAM prices sorted by price per GB on diskprices.app',
+    presets: { ramTypes: ['ddr5'] },
+  },
+  {
+    path: '/server-ram',
+    category: 'ram',
+    priority: '0.85',
+    titleBase: 'ECC Server RAM Prices per GB (RDIMM & LRDIMM)',
+    descriptionBase: 'Compare live ECC RDIMM, LRDIMM, and ECC UDIMM server memory prices sorted by price per GB.',
+    ogImage: '/og-ram.png',
+    ogAlt: 'ECC server RAM prices sorted by price per GB on diskprices.app',
+    presets: { ramFormFactors: ['rdimm', 'lrdimm', 'ecc_udimm'], ecc: 'yes' },
+  },
+  {
+    path: '/am5-cpus',
+    category: 'cpu',
+    priority: '0.85',
+    titleBase: 'AMD AM5 CPU Prices per Benchmark Score',
+    descriptionBase: 'Compare live AMD Socket AM5 Ryzen processor prices sorted by PassMark CPU Mark and Geekbench 6 performance per dollar.',
+    ogImage: '/og-cpus.png',
+    ogAlt: 'AMD AM5 CPU prices per benchmark score on diskprices.app',
+    presets: { cpuSockets: ['AM5'], cpuBenchOnly: true },
+  },
+  {
+    path: '/gaming-gpus',
+    category: 'gpu',
+    priority: '0.85',
+    titleBase: 'Desktop Gaming GPU Prices per G3D Score',
+    descriptionBase: 'Compare live desktop gaming graphics card prices sorted by PassMark G3D Mark and Geekbench 6 value with an interactive XY scatter graph.',
+    ogImage: '/og-gpus.png',
+    ogAlt: 'Desktop gaming GPU prices per G3D score on diskprices.app',
+    presets: { gpuTiers: ['desktop'], gpuBenchOnly: true },
+  },
+  {
+    path: '/ai-gpus',
+    category: 'gpu',
+    priority: '0.85',
+    titleBase: 'High-VRAM AI GPU Prices (16 GB+ VRAM)',
+    descriptionBase: 'Compare live 16 GB, 24 GB, 48 GB, and 80 GB workstation and datacenter GPU prices sorted by price per GB of VRAM and benchmark score.',
+    ogImage: '/og-gpus.png',
+    ogAlt: 'High-VRAM AI GPU prices sorted by $/GB VRAM on diskprices.app',
+    presets: { minCap: '16' },
+  },
+];
+
+const ROUTE_BY_PATH = new Map(SEO_ROUTES.map((r) => [r.path, r]));
+
+export function resolveSeoRoute(pathname, searchParams = new URLSearchParams()) {
+  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (ROUTE_BY_PATH.has(cleanPath)) {
+    const exact = ROUTE_BY_PATH.get(cleanPath);
+    if (cleanPath === '/' && searchParams.has('category')) {
+      const cat = searchParams.get('category');
+      if (cat === 'ram') return ROUTE_BY_PATH.get('/ram');
+      if (cat === 'cpu') return ROUTE_BY_PATH.get('/cpus');
+      if (cat === 'gpu') return ROUTE_BY_PATH.get('/gpus');
+    }
+    return exact;
+  }
+  return null;
+}
+
+export function escapeHtmlAttr(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function safeJsonLd(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+function filterItemsForRoute(items, route) {
+  if (!Array.isArray(items) || !route?.presets) return items || [];
+  const p = route.presets;
+  return items.filter((item) => {
+    if (p.diskTypes && !p.diskTypes.includes(item.disk_type)) return false;
+    if (p.ramTypes && !p.ramTypes.includes(item.ram_type)) return false;
+    if (p.ramFormFactors && !p.ramFormFactors.includes(item.ram_form_factor)) return false;
+    if (p.ecc === 'yes' && !item.ecc) return false;
+    if (p.cmrOnly && item.recording_tech !== 'CMR') return false;
+    if (p.cpuSockets && !p.cpuSockets.includes(item.cpu_socket)) return false;
+    if (p.cpuBenchOnly && !(item.passmark_score > 0)) return false;
+    if (p.gpuTiers && !p.gpuTiers.includes(item.gpu_tier)) return false;
+    if (p.gpuBenchOnly && !(item.g3d_score > 0)) return false;
+    if (p.minCap) {
+      const min = Number(p.minCap);
+      if (route.category === 'storage' && item.capacity_gb < min * 1000) return false;
+      if (route.category === 'gpu' && (!item.vram_gb || item.vram_gb < min)) return false;
+      if (route.category === 'ram' && item.capacity_gb < min) return false;
+    }
+    return true;
+  });
+}
+
+function summarizeLowest(items, category) {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  if (category === 'storage') {
+    const best = items.filter((x) => x.price_per_tb > 0).sort((a, b) => a.price_per_tb - b.price_per_tb)[0];
+    return best ? `from $${best.price_per_tb.toFixed(2)}/TB` : '';
+  }
+  if (category === 'ram') {
+    const best = items.filter((x) => x.price_per_gb > 0).sort((a, b) => a.price_per_gb - b.price_per_gb)[0];
+    return best ? `from $${best.price_per_gb.toFixed(2)}/GB` : '';
+  }
+  if (category === 'cpu') {
+    const best = items.filter((x) => x.price_per_passmark_1k > 0).sort((a, b) => a.price_per_passmark_1k - b.price_per_passmark_1k)[0];
+    return best ? `from $${best.price_per_passmark_1k.toFixed(2)}/1k PassMark` : '';
+  }
+  if (category === 'gpu') {
+    const best = items.filter((x) => x.price_per_g3d_1k > 0).sort((a, b) => a.price_per_g3d_1k - b.price_per_g3d_1k)[0];
+    return best ? `from $${best.price_per_g3d_1k.toFixed(2)}/1k G3D` : '';
+  }
+  return '';
+}
+
+export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0, retailerCount = 0 } = {}) {
+  const matched = filterItemsForRoute(items, route);
+  const lowest = summarizeLowest(matched, route.category);
+  const canonicalUrl = route.path === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${route.path}`;
+  const ogImageUrl = `${SITE_ORIGIN}${route.ogImage || '/og-card.png'}`;
+
+  const title = route.path === '/'
+    ? `diskprices.app — ${route.titleBase}`
+    : `${route.titleBase}${lowest ? ` (${lowest})` : ''} — diskprices.app`;
+
+  let description = route.descriptionBase;
+  if (route.path === '/' && totalCatalogCount > 0) {
+    description = `Compare ${totalCatalogCount.toLocaleString()} live disk, RAM, CPU, and GPU listings across ${retailerCount || 16} retailers, sorted by price per TB, GB, and benchmark score.`;
+  } else if (matched.length > 0) {
+    description = `Compare ${matched.length.toLocaleString()} live listings${lowest ? ` starting ${lowest}` : ''}. ${route.descriptionBase}`;
+  }
+
+  // Top 10 live listings as Schema.org ItemList + Product Offers
+  const topOffers = matched.slice(0, 10).map((item, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    item: {
+      '@type': 'Product',
+      name: item.title,
+      ...(item.brand ? { brand: { '@type': 'Brand', name: item.brand } } : {}),
+      ...(item.sku ? { sku: item.sku } : {}),
+      offers: {
+        '@type': 'Offer',
+        price: Number(item.total_price).toFixed(2),
+        priceCurrency: item.currency || 'USD',
+        availability: 'https://schema.org/InStock',
+        itemCondition: item.condition === 'new'
+          ? 'https://schema.org/NewCondition'
+          : item.condition === 'used'
+            ? 'https://schema.org/UsedCondition'
+            : 'https://schema.org/RefurbishedCondition',
+        url: item.url,
+        seller: { '@type': 'Organization', name: item.retailer_name },
+      },
+    },
+  }));
+
+  const graph = [
+    {
+      '@type': 'WebSite',
+      name: 'diskprices.app',
+      url: `${SITE_ORIGIN}/`,
+      description: 'Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker.',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${SITE_ORIGIN}/?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'CollectionPage',
+      name: route.titleBase,
+      url: canonicalUrl,
+      description,
+      isPartOf: { '@type': 'WebSite', url: `${SITE_ORIGIN}/` },
+      ...(topOffers.length > 0
+        ? {
+            mainEntity: {
+              '@type': 'ItemList',
+              numberOfItems: matched.length,
+              itemListOrder: 'https://schema.org/ItemListOrderAscending',
+              itemListElement: topOffers,
+            },
+          }
+        : {}),
+    },
+  ];
+
+  return {
+    title,
+    description,
+    canonicalUrl,
+    ogImageUrl,
+    ogAlt: route.ogAlt,
+    jsonLd: { '@context': 'https://schema.org', '@graph': graph },
+  };
+}
+
+export function injectSeoIntoHtml(html, seo) {
+  if (!html || !seo) return html;
+  const escTitle = escapeHtmlAttr(seo.title);
+  const escDesc = escapeHtmlAttr(seo.description);
+  const escCanon = escapeHtmlAttr(seo.canonicalUrl);
+  const escImg = escapeHtmlAttr(seo.ogImageUrl);
+  const escAlt = escapeHtmlAttr(seo.ogAlt);
+
+  let out = html
+    .replace(/<title>[^<]*<\/title>/i, `<title>${escTitle}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${escDesc}">`)
+    .replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${escCanon}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/i, `<meta property="og:title" content="${escTitle}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/i, `<meta property="og:description" content="${escDesc}">`)
+    .replace(/<meta property="og:url" content="[^"]*">/i, `<meta property="og:url" content="${escCanon}">`)
+    .replace(/<meta property="og:image" content="[^"]*">/i, `<meta property="og:image" content="${escImg}">`)
+    .replace(/<meta property="og:image:alt" content="[^"]*">/i, `<meta property="og:image:alt" content="${escAlt}">`)
+    .replace(/<meta name="twitter:title" content="[^"]*">/i, `<meta name="twitter:title" content="${escTitle}">`)
+    .replace(/<meta name="twitter:description" content="[^"]*">/i, `<meta name="twitter:description" content="${escDesc}">`)
+    .replace(/<meta name="twitter:image" content="[^"]*">/i, `<meta name="twitter:image" content="${escImg}">`)
+    .replace(/<meta name="twitter:image:alt" content="[^"]*">/i, `<meta name="twitter:image:alt" content="${escAlt}">`);
+
+  const ldScript = `<script id="ld-json" type="application/ld+json">${safeJsonLd(seo.jsonLd)}</script>`;
+  if (/<script id="ld-json" type="application\/ld\+json">[\s\S]*?<\/script>/i.test(out)) {
+    out = out.replace(/<script id="ld-json" type="application\/ld\+json">[\s\S]*?<\/script>/i, ldScript);
+  } else {
+    out = out.replace('</head>', `  ${ldScript}\n</head>`);
+  }
+  return out;
+}
+
+export function buildSitemapXml(lastModIso = new Date().toISOString()) {
+  const lastMod = String(lastModIso).slice(0, 10);
+  const urls = SEO_ROUTES.map((r) => {
+    const loc = r.path === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${r.path}`;
+    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}

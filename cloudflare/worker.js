@@ -4,6 +4,8 @@
 import { getAllAdapters } from "../src/adapters/index.mjs";
 import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
 import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
+import { buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
+import { buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 
@@ -396,6 +398,69 @@ export default {
       );
     }
 
+    // Dynamic XML Sitemap with live catalog lastmod timestamp
+    if (url.pathname === "/sitemap.xml") {
+      const src = env.CATALOG_KV ? await env.CATALOG_KV.get("catalog:sources", "json") : null;
+      const xml = buildSitemapXml(src?.generatedAt || new Date().toISOString());
+      return new Response(request.method === "HEAD" ? null : xml, {
+        status: 200,
+        headers: securityHeaders({
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        }),
+      });
+    }
+
+    // Live Deals RSS 2.0 & JSON Feed 1.1 endpoints
+    const RSS_SCOPES = {
+      "/rss.xml": "all",
+      "/deals.xml": "all",
+      "/feeds/deals.xml": "all",
+      "/feeds/storage.xml": "storage",
+      "/feeds/ram.xml": "ram",
+      "/feeds/cpus.xml": "cpu",
+      "/feeds/gpus.xml": "gpu",
+      "/feeds/drops.xml": "drops",
+    };
+    if (env.CATALOG_KV && (url.pathname in RSS_SCOPES || url.pathname === "/feeds/deals.json")) {
+      const scope = RSS_SCOPES[url.pathname] || "all";
+      const needAll = scope === "all" || scope === "drops";
+      const [storageDoc, ramDoc, cpuDoc, gpuDoc] = await Promise.all([
+        needAll || scope === "storage" ? env.CATALOG_KV.get("catalog:storage", "json") : null,
+        needAll || scope === "ram" ? env.CATALOG_KV.get("catalog:ram", "json") : null,
+        needAll || scope === "cpu" ? env.CATALOG_KV.get("catalog:cpu", "json") : null,
+        needAll || scope === "gpu" ? env.CATALOG_KV.get("catalog:gpu", "json") : null,
+      ]);
+      const catalogs = {
+        storage: storageDoc?.items || [],
+        ram: ramDoc?.items || [],
+        cpu: cpuDoc?.items || [],
+        gpu: gpuDoc?.items || [],
+      };
+      const generatedAt = storageDoc?.generatedAt || ramDoc?.generatedAt || cpuDoc?.generatedAt || gpuDoc?.generatedAt || new Date().toISOString();
+      const affiliateConfig = extractPublicAffiliateConfig(env);
+
+      if (url.pathname === "/feeds/deals.json") {
+        const feed = buildJsonFeed(catalogs, { scope: "all", affiliateConfig, generatedAt });
+        return new Response(request.method === "HEAD" ? null : JSON.stringify(feed, null, 2), {
+          status: 200,
+          headers: securityHeaders({
+            "Content-Type": "application/feed+json; charset=utf-8",
+            "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
+          }),
+        });
+      }
+
+      const xml = buildRssXml(catalogs, { scope, affiliateConfig, generatedAt });
+      return new Response(request.method === "HEAD" ? null : xml, {
+        status: 200,
+        headers: securityHeaders({
+          "Content-Type": "application/rss+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
+        }),
+      });
+    }
+
     // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots
     if (env.CATALOG_KV && url.pathname === "/api/health") {
       const [src, storage, ram, cpu, gpu] = await Promise.all([
@@ -449,6 +514,49 @@ export default {
             "X-Catalog-Source": "cloudflare-kv",
           }),
         });
+      }
+    }
+
+    // Route-aware SEO HTML rewriting for /, /storage, /ram, /cpus, /gpus, and preset landing pages
+    const seoRoute = resolveSeoRoute(url.pathname, url.searchParams);
+    if (seoRoute) {
+      try {
+        const [upstream, catDoc, srcDoc] = await Promise.all([
+          fetch(new Request(`${ORIGIN}/`, {
+            method: "GET",
+            headers: { Accept: "text/html,*/*" },
+          }), {
+            cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 60 } },
+          }),
+          env.CATALOG_KV ? env.CATALOG_KV.get(`catalog:${seoRoute.category}`, "json") : null,
+          env.CATALOG_KV ? env.CATALOG_KV.get("catalog:sources", "json") : null,
+        ]);
+
+        const rawHtml = await upstream.text();
+        const sources = Array.isArray(srcDoc?.sources) ? srcDoc.sources : [];
+        const totalCatalogCount = sources.reduce((sum, s) => sum + (s.item_count || 0), 0);
+        const seo = buildRouteSeoMetadata(seoRoute, {
+          items: catDoc?.items || [],
+          totalCatalogCount,
+          retailerCount: sources.length,
+        });
+        const rewritten = injectSeoIntoHtml(rawHtml, seo);
+
+        const headers = new Headers(upstream.headers);
+        for (const [k, v] of Object.entries(securityHeaders())) {
+          headers.set(k, v);
+        }
+        headers.set("Content-Type", "text/html; charset=utf-8");
+        headers.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
+        headers.delete("content-length");
+        headers.delete("x-served-by");
+
+        return new Response(request.method === "HEAD" ? null : rewritten, {
+          status: upstream.status,
+          headers,
+        });
+      } catch (err) {
+        console.error(JSON.stringify({ event: "seo_html_error", path: url.pathname, error: String(err) }));
       }
     }
 

@@ -54,7 +54,7 @@
         ]
       },
       {
-        "source": "**/*.@(svg|ico)",
+        "source": "**/*.@(svg|ico|png|webmanifest)",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
         ]
@@ -63,7 +63,20 @@
     "rewrites": [
       { "source": "/api/listings/storage", "destination": "/data/storage.json" },
       { "source": "/api/listings/ram", "destination": "/data/ram.json" },
-      { "source": "/api/sources", "destination": "/data/sources.json" }
+      { "source": "/api/listings/cpu", "destination": "/data/cpu.json" },
+      { "source": "/api/listings/gpu", "destination": "/data/gpu.json" },
+      { "source": "/api/sources", "destination": "/data/sources.json" },
+      { "source": "/storage", "destination": "/index.html" },
+      { "source": "/ram", "destination": "/index.html" },
+      { "source": "/cpus", "destination": "/index.html" },
+      { "source": "/gpus", "destination": "/index.html" },
+      { "source": "/nas-drives", "destination": "/index.html" },
+      { "source": "/nvme-ssds", "destination": "/index.html" },
+      { "source": "/ddr5-ram", "destination": "/index.html" },
+      { "source": "/server-ram", "destination": "/index.html" },
+      { "source": "/am5-cpus", "destination": "/index.html" },
+      { "source": "/gaming-gpus", "destination": "/index.html" },
+      { "source": "/ai-gpus", "destination": "/index.html" }
     ]
   }
 }

@@ -7,6 +7,8 @@ import { loadEnv } from './env.mjs';
 import { getSummaryStats, listSources, openDb, queryListings } from './db.mjs';
 import { runSync } from './sync.mjs';
 import { extractPublicAffiliateConfig } from '../public/affiliate.mjs';
+import { buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from './seo.mjs';
+import { buildJsonFeed, buildRssXml } from './feeds.mjs';
 
 loadEnv();
 
@@ -20,6 +22,9 @@ const MIME_TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
 };
@@ -160,9 +165,61 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         });
       }
 
+      if (pathname === '/sitemap.xml' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const xml = Buffer.from(buildSitemapXml(), 'utf8');
+        if (req.method === 'HEAD') {
+          res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': xml.length });
+          return res.end();
+        }
+        return sendBuffer(req, res, 200, 'application/xml; charset=utf-8', xml, { 'Cache-Control': 'public, max-age=3600' });
+      }
+
+      const rssScopes = {
+        '/rss.xml': 'all',
+        '/deals.xml': 'all',
+        '/feeds/deals.xml': 'all',
+        '/feeds/storage.xml': 'storage',
+        '/feeds/ram.xml': 'ram',
+        '/feeds/cpus.xml': 'cpu',
+        '/feeds/gpus.xml': 'gpu',
+        '/feeds/drops.xml': 'drops',
+      };
+      if ((pathname in rssScopes || pathname === '/feeds/deals.json') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const catalogs = {
+          storage: queryListings(db, { category: 'storage' }),
+          ram: queryListings(db, { category: 'ram' }),
+          cpu: queryListings(db, { category: 'cpu' }),
+          gpu: queryListings(db, { category: 'gpu' }),
+        };
+        const affiliateConfig = extractPublicAffiliateConfig(process.env);
+        if (pathname === '/feeds/deals.json') {
+          return sendJson(req, res, 200, buildJsonFeed(catalogs, { scope: 'all', affiliateConfig }), 'public, max-age=600');
+        }
+        const xml = Buffer.from(buildRssXml(catalogs, { scope: rssScopes[pathname], affiliateConfig }), 'utf8');
+        return sendBuffer(req, res, 200, 'application/rss+xml; charset=utf-8', xml, { 'Cache-Control': 'public, max-age=600' });
+      }
+
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('Method Not Allowed');
+      }
+
+      const seoRoute = resolveSeoRoute(pathname, url.searchParams);
+      if (seoRoute) {
+        const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+        const items = queryListings(db, { category: seoRoute.category });
+        const sources = publicSources(listSources(db));
+        const seo = buildRouteSeoMetadata(seoRoute, {
+          items,
+          totalCatalogCount: sources.reduce((s, x) => s + (x.item_count || 0), 0),
+          retailerCount: sources.length,
+        });
+        const buf = Buffer.from(injectSeoIntoHtml(indexHtml, seo), 'utf8');
+        if (req.method === 'HEAD') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length });
+          return res.end();
+        }
+        return sendBuffer(req, res, 200, 'text/html; charset=utf-8', buf, { 'Cache-Control': 'no-cache' });
       }
 
       // Static file serving

@@ -386,6 +386,9 @@ const els = {
   breakdownList: document.getElementById('breakdown-list'),
   copyLinkBtn: document.getElementById('copy-link-btn'),
   exportCsvBtn: document.getElementById('export-csv-btn'),
+  feedsBtn: document.getElementById('feeds-btn'),
+  footerFeedsBtn: document.getElementById('footer-feeds-btn'),
+  feedsDialog: document.getElementById('feeds-dialog'),
   jumpEbay: document.getElementById('jump-ebay'),
   jumpAmazon: document.getElementById('jump-amazon'),
   jumpBestbuy: document.getElementById('jump-bestbuy'),
@@ -567,15 +570,86 @@ function toggleSaved(item, btn) {
   if (state.savedOnly) applyAndRender();
 }
 
-/* ---------------- URL State Sync ---------------- */
+/* ---------------- URL State Sync (Clean SEO Paths + Query Params) ---------------- */
+const CLEAN_PATH_PRESETS = {
+  '/storage': { category: 'storage' },
+  '/ram': { category: 'ram' },
+  '/cpus': { category: 'cpu' },
+  '/gpus': { category: 'gpu' },
+  '/nas-drives': {
+    category: 'storage',
+    apply: () => {
+      state.diskTypes = new Set(['internal_hdd', 'internal_sas']);
+      state.minCap = '12';
+      state.cmrOnly = true;
+      state.activePreset = 'nas12';
+    },
+  },
+  '/nvme-ssds': {
+    category: 'storage',
+    apply: () => {
+      state.diskTypes = new Set(['m2_nvme']);
+    },
+  },
+  '/ddr5-ram': {
+    category: 'ram',
+    apply: () => {
+      state.ramTypes = new Set(['ddr5']);
+    },
+  },
+  '/server-ram': {
+    category: 'ram',
+    apply: () => {
+      state.ramFormFactors = new Set(['rdimm', 'lrdimm', 'ecc_udimm']);
+      state.ecc = 'yes';
+      state.activePreset = 'server_ecc';
+    },
+  },
+  '/am5-cpus': {
+    category: 'cpu',
+    apply: () => {
+      state.cpuSockets = new Set(['AM5']);
+      state.cpuBenchOnly = true;
+      state.activePreset = 'desk_am5';
+    },
+  },
+  '/gaming-gpus': {
+    category: 'gpu',
+    apply: () => {
+      state.gpuTiers = new Set(['desktop']);
+      state.gpuBenchOnly = true;
+      state.activePreset = 'gpu_desktop';
+    },
+  },
+  '/ai-gpus': {
+    category: 'gpu',
+    apply: () => {
+      state.minCap = '16';
+      state.activePreset = 'gpu_vram16';
+    },
+  },
+};
+
+function categoryBasePath(cat) {
+  if (cat === 'ram') return '/ram';
+  if (cat === 'cpu') return '/cpus';
+  if (cat === 'gpu') return '/gpus';
+  return '/';
+}
+
 function readStateFromUrl() {
+  const cleanPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  const pathSpec = CLEAN_PATH_PRESETS[cleanPath] || null;
   const params = new URLSearchParams(window.location.search);
   const rawCat = params.get('category');
-  const cat = rawCat === 'ram' || rawCat === 'cpu' || rawCat === 'gpu' ? rawCat : 'storage';
+  const cat = rawCat === 'ram' || rawCat === 'cpu' || rawCat === 'gpu'
+    ? rawCat
+    : pathSpec?.category || 'storage';
   state.category = cat;
+  if (pathSpec?.apply) pathSpec.apply();
   state.locale = params.get('locale') || 'all';
   state.q = params.get('q') || '';
-  state.minCap = params.get('min_cap') || '';
+  if (params.has('min_cap')) state.minCap = params.get('min_cap') || '';
   state.maxCap = params.get('max_cap') || '';
   state.minPrice = params.get('min_price') || '';
   state.maxPrice = params.get('max_price') || '';
@@ -600,16 +674,16 @@ function readStateFromUrl() {
   }
   const metric = params.get('metric');
   state.cpuMetric = (metric === 'gb6_multi' || metric === 'gb6_single') ? metric : 'passmark';
-  state.cpuBenchOnly = params.get('bench') === '1';
+  if (params.has('bench')) state.cpuBenchOnly = params.get('bench') === '1';
   const gpuMetric = params.get('gpu_metric');
   state.gpuMetric = (gpuMetric === 'gb6_vulkan' || gpuMetric === 'gb6_opencl' || gpuMetric === 'vram') ? gpuMetric : 'g3d';
-  state.gpuBenchOnly = params.get('gpu_bench') === '1';
+  if (params.has('gpu_bench')) state.gpuBenchOnly = params.get('gpu_bench') === '1';
   if (params.has('gpu_tiers')) {
     state.gpuTiers = new Set(params.get('gpu_tiers').split(',').filter(Boolean));
   }
   state.brand = params.get('brand') || 'all';
   state.iface = params.get('iface') || 'all';
-  state.cmrOnly = params.get('cmr') === '1';
+  if (params.has('cmr')) state.cmrOnly = params.get('cmr') === '1';
   state.dealsOnly = params.get('deals') === '1';
   state.savedOnly = params.get('saved') === '1';
   state.raidLayout = params.get('raid') || 'raid5';
@@ -620,7 +694,7 @@ function readStateFromUrl() {
   if ((cat === 'storage' && state.raidTargetTb) || (cat === 'ram' && state.ramTargetGb)) {
     els.plannerDetails.open = true;
   }
-  state.ecc = params.get('ecc') || 'all';
+  if (params.has('ecc')) state.ecc = params.get('ecc') || 'all';
   state.minSpeed = Number(params.get('min_speed') || 0);
   state.kit = params.get('kit') || 'all';
 
@@ -637,7 +711,6 @@ function readStateFromUrl() {
 
 function writeStateToUrl() {
   const params = new URLSearchParams();
-  if (state.category !== 'storage') params.set('category', state.category);
   if (state.locale !== 'all') params.set('locale', state.locale);
   if (state.q.trim()) params.set('q', state.q.trim());
   if (state.minCap !== '') params.set('min_cap', state.minCap);
@@ -708,8 +781,13 @@ function writeStateToUrl() {
   if (state.sortKey !== defaultSort) params.set('sort', state.sortKey);
   if (state.sortDir !== 'ascending') params.set('dir', state.sortDir);
 
+  const curPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  const curSpec = CLEAN_PATH_PRESETS[curPath];
+  const basePath = curSpec && curSpec.category === state.category && curPath !== '/storage'
+    ? curPath
+    : categoryBasePath(state.category);
   const query = params.toString();
-  const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  const nextUrl = query ? `${basePath}?${query}` : basePath;
   window.history.replaceState(null, '', nextUrl);
 }
 
@@ -2799,6 +2877,13 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
           ? 'GPU prices sorted by videocardbenchmark.net and Geekbench 6 score.'
           : 'Disk prices sorted by price-per-GB.';
   }
+  document.title = nextCat === 'ram'
+    ? 'RAM Prices per GB (DDR5, DDR4 & ECC) — diskprices.app'
+    : nextCat === 'cpu'
+      ? 'CPU Prices per PassMark & Geekbench 6 Score — diskprices.app'
+      : nextCat === 'gpu'
+        ? 'GPU Prices per PassMark G3D, Geekbench 6 & GB VRAM — diskprices.app'
+        : 'diskprices.app — Disk, RAM, CPU & GPU Prices';
 
   for (const tab of els.tabs) {
     const selected = tab.dataset.category === nextCat;
@@ -2902,6 +2987,12 @@ async function openSourcesDialog() {
 function openLegalDialog() {
   if (typeof els.legalDialog.showModal === 'function') {
     els.legalDialog.showModal();
+  }
+}
+
+function openFeedsDialog() {
+  if (els.feedsDialog && typeof els.feedsDialog.showModal === 'function') {
+    els.feedsDialog.showModal();
   }
 }
 
@@ -3157,7 +3248,7 @@ function wireEvents() {
       return;
     }
 
-    if (inField || els.sourcesDialog.open || els.legalDialog.open || els.compareDialog.open) return;
+    if (inField || els.sourcesDialog.open || els.legalDialog.open || els.compareDialog.open || els.feedsDialog?.open) return;
 
     if (e.key === '/') {
       e.preventDefault();
@@ -3430,6 +3521,22 @@ function wireEvents() {
   els.sourcesBtn.addEventListener('click', () => openSourcesDialog());
   els.legalBtn.addEventListener('click', () => openLegalDialog());
   els.footerLegalBtn.addEventListener('click', () => openLegalDialog());
+  els.feedsBtn?.addEventListener('click', () => openFeedsDialog());
+  els.footerFeedsBtn?.addEventListener('click', () => openFeedsDialog());
+
+  for (const btn of document.querySelectorAll('button[data-copy-feed]')) {
+    btn.addEventListener('click', async () => {
+      const feedUrl = btn.dataset.copyFeed;
+      try {
+        await navigator.clipboard.writeText(feedUrl);
+        btn.textContent = 'Copied!';
+        els.srStatus.textContent = `Copied ${feedUrl}`;
+        setTimeout(() => { btn.textContent = 'Copy URL'; }, 1500);
+      } catch {
+        els.srStatus.textContent = feedUrl;
+      }
+    });
+  }
 
   els.syncNowBtn.addEventListener('click', async () => {
     els.syncNowBtn.disabled = true;
