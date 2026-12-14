@@ -39,7 +39,7 @@ test('buildRouteSeoMetadata & injectSeoIntoHtml inject live title, OG image, can
     },
   ];
   const seo = buildRouteSeoMetadata(route, { items, totalCatalogCount: 1948, retailerCount: 16 });
-  assert.ok(seo.title.includes('$21.39/1k G3D'));
+  assert.ok(seo.title.includes('$21.39/G3D'));
   assert.equal(seo.canonicalUrl, 'https://diskprices.app/gpus');
   assert.equal(seo.ogImageUrl, 'https://diskprices.app/og-gpus.png');
   assert.equal(seo.jsonLd['@graph'][1].mainEntity.itemListElement.length, 1);

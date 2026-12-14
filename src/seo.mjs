@@ -195,7 +195,7 @@ function summarizeLowest(items, category) {
   }
   if (category === 'gpu') {
     const best = items.filter((x) => x.price_per_g3d_1k > 0).sort((a, b) => a.price_per_g3d_1k - b.price_per_g3d_1k)[0];
-    return best ? `from $${best.price_per_g3d_1k.toFixed(2)}/1k G3D` : '';
+    return best ? `from $${best.price_per_g3d_1k.toFixed(2)}/G3D` : '';
   }
   return '';
 }

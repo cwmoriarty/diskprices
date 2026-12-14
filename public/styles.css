@@ -1446,6 +1446,56 @@ h1 {
   background-color: var(--accent-soft);
 }
 
+.col-label-hint {
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.price-table th > button:hover .col-label-hint,
+.price-table th > button:focus-visible .col-label-hint {
+  text-decoration-color: var(--accent);
+}
+
+.price-table th > button[interestfor] {
+  --interest-delay-start: 0.15s;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 0.1s;
+  interest-delay-end: var(--interest-delay-end);
+}
+
+.price-table thead:has([interestfor]:is(:interest-source, .interest-source)) [interestfor] {
+  --interest-delay-start: 0s;
+}
+
+.col-tooltip[popover] {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--card);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--shadow-lg);
+}
+
+@supports (position-area: block-start) {
+  .col-tooltip[popover] {
+    inset: auto;
+    margin: 0 0 6px;
+    position-area: block-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.col-tooltip[popover].is-pos-fallback {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+
 .price-table th.num,
 .price-table td.num {
   text-align: right;

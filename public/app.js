@@ -87,10 +87,10 @@ const RAM_FF_LABELS = Object.fromEntries(RAM_FF_OPTIONS.map((o) => [o.id, o.labe
 const CONDITION_LABELS = Object.fromEntries(CONDITION_OPTIONS.map((o) => [o.id, o.label]));
 
 const STORAGE_COLUMNS = [
-  { key: 'price_per_tb', label: 'Price / TB', type: 'number', numeric: true, primary: true },
-  { key: 'price_per_gb', label: 'Price / GB', type: 'number', numeric: true },
-  { key: 'total_price', label: 'Price', type: 'number', numeric: true },
-  { key: 'capacity_gb', label: 'Capacity', type: 'number', numeric: true },
+  { key: 'price_per_tb', label: '$/TB', hint: '$/TB — lower is better', type: 'number', numeric: true, primary: true },
+  { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true },
+  { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+  { key: 'capacity_gb', label: 'Capacity', hint: 'Storage capacity — higher is better', type: 'number', numeric: true },
   { key: 'warranty', label: 'Warranty', type: 'text' },
   { key: 'form_factor', label: 'Form Factor', type: 'text' },
   { key: 'technology', label: 'Tech', type: 'text' },
@@ -100,12 +100,12 @@ const STORAGE_COLUMNS = [
 ];
 
 const RAM_COLUMNS = [
-  { key: 'price_per_gb', label: 'Price / GB', type: 'number', numeric: true, primary: true },
-  { key: 'total_price', label: 'Price', type: 'number', numeric: true },
-  { key: 'capacity_gb', label: 'Capacity', type: 'number', numeric: true },
+  { key: 'price_per_gb', label: '$/GB', hint: '$/GB — lower is better', type: 'number', numeric: true, primary: true },
+  { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+  { key: 'capacity_gb', label: 'Capacity', hint: 'Memory capacity — higher is better', type: 'number', numeric: true },
   { key: 'kit_label', label: 'Kit', type: 'text' },
   { key: 'ram_type', label: 'Gen', type: 'text' },
-  { key: 'speed_mts', label: 'Speed', type: 'number', numeric: true },
+  { key: 'speed_mts', label: 'Speed', hint: 'Memory speed (MT/s) — higher is better', type: 'number', numeric: true },
   { key: 'ram_form_factor', label: 'Form / ECC', type: 'text' },
   { key: 'condition', label: 'Condition', type: 'text' },
   { key: 'retailer_name', label: 'Retailer', type: 'text' },
@@ -140,24 +140,24 @@ function getCpuPrimarySortKey(metric = state.cpuMetric) {
 
 function getCpuColumns(metric = state.cpuMetric) {
   const primaryCol = metric === 'gb6_multi'
-    ? { key: 'price_per_gb6_1k', label: '$/GB', type: 'number', numeric: true, primary: true }
+    ? { key: 'price_per_gb6_1k', label: '$/GB', hint: '$ per 1k Geekbench — lower is better', type: 'number', numeric: true, primary: true }
     : metric === 'gb6_single'
-      ? { key: 'price_per_gb6_single_1k', label: '$/GB 1T', type: 'number', numeric: true, primary: true }
-      : { key: 'price_per_passmark_1k', label: '$/PM', type: 'number', numeric: true, primary: true };
+      ? { key: 'price_per_gb6_single_1k', label: '$/GB 1T', hint: '$ per 1k Geekbench Single — lower is better', type: 'number', numeric: true, primary: true }
+      : { key: 'price_per_passmark_1k', label: '$/PM', hint: '$ per 1k PassMark — lower is better', type: 'number', numeric: true, primary: true };
   const secondaryCol = metric === 'passmark'
-    ? { key: 'price_per_gb6_1k', label: '$/GB', type: 'number', numeric: true }
-    : { key: 'price_per_passmark_1k', label: '$/PM', type: 'number', numeric: true };
+    ? { key: 'price_per_gb6_1k', label: '$/GB', hint: '$ per 1k Geekbench — lower is better', type: 'number', numeric: true }
+    : { key: 'price_per_passmark_1k', label: '$/PM', hint: '$ per 1k PassMark — lower is better', type: 'number', numeric: true };
   return [
     primaryCol,
     secondaryCol,
-    { key: 'total_price', label: 'Price', type: 'number', numeric: true },
-    { key: 'passmark_score', label: 'PassMark', type: 'number', numeric: true },
-    { key: 'gb6_multi', label: 'GB', type: 'number', numeric: true },
-    { key: 'cpu_cores', label: 'Cores', type: 'number', numeric: true },
+    { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+    { key: 'passmark_score', label: 'PassMark', hint: 'PassMark CPU score — higher is better', type: 'number', numeric: true },
+    { key: 'gb6_multi', label: 'GB', hint: 'Geekbench Multi score — higher is better', type: 'number', numeric: true },
+    { key: 'cpu_cores', label: 'Cores', hint: 'Core count — higher is better', type: 'number', numeric: true },
     { key: 'cpu_socket', label: 'Socket', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
-    { key: 'title', label: 'Processor', type: 'text' },
+    { key: 'title', label: 'Product', type: 'text' },
   ];
 }
 
@@ -170,26 +170,26 @@ function getGpuPrimarySortKey(metric = state.gpuMetric) {
 
 function getGpuColumns(metric = state.gpuMetric) {
   const primaryCol = metric === 'gb6_vulkan'
-    ? { key: 'price_per_gb6_vulkan_1k', label: '$/1k Vulkan', type: 'number', numeric: true, primary: true }
+    ? { key: 'price_per_gb6_vulkan_1k', label: '$/Vulkan', hint: '$ per 1k Geekbench Vulkan — lower is better', type: 'number', numeric: true, primary: true }
     : metric === 'gb6_opencl'
-      ? { key: 'price_per_gb6_opencl_1k', label: '$/1k OpenCL', type: 'number', numeric: true, primary: true }
+      ? { key: 'price_per_gb6_opencl_1k', label: '$/OpenCL', hint: '$ per 1k Geekbench OpenCL — lower is better', type: 'number', numeric: true, primary: true }
       : metric === 'vram'
-        ? { key: 'price_per_vram_gb', label: '$/GB VRAM', type: 'number', numeric: true, primary: true }
-        : { key: 'price_per_g3d_1k', label: '$/1k G3D', type: 'number', numeric: true, primary: true };
+        ? { key: 'price_per_vram_gb', label: '$/VRAM', hint: '$ per GB VRAM — lower is better', type: 'number', numeric: true, primary: true }
+        : { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true, primary: true };
   const secondaryCol = metric === 'vram'
-    ? { key: 'price_per_g3d_1k', label: '$/1k G3D', type: 'number', numeric: true }
-    : { key: 'price_per_vram_gb', label: '$/GB VRAM', type: 'number', numeric: true };
+    ? { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true }
+    : { key: 'price_per_vram_gb', label: '$/VRAM', hint: '$ per GB VRAM — lower is better', type: 'number', numeric: true };
   return [
     primaryCol,
     secondaryCol,
-    { key: 'total_price', label: 'Price', type: 'number', numeric: true },
-    { key: 'g3d_score', label: 'G3D', type: 'number', numeric: true },
-    { key: 'gb6_vulkan', label: 'GB6', type: 'number', numeric: true },
-    { key: 'vram_gb', label: 'VRAM', type: 'number', numeric: true },
+    { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
+    { key: 'g3d_score', label: 'G3D', hint: 'PassMark G3D score — higher is better', type: 'number', numeric: true },
+    { key: 'gb6_vulkan', label: 'GB', hint: 'Geekbench Vulkan score — higher is better', type: 'number', numeric: true },
+    { key: 'vram_gb', label: 'VRAM', hint: 'Video memory — higher is better', type: 'number', numeric: true },
     { key: 'gpu_tier', label: 'Class', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
-    { key: 'title', label: 'GPU', type: 'text' },
+    { key: 'title', label: 'Product', type: 'text' },
   ];
 }
 
@@ -401,6 +401,7 @@ const els = {
   shownCount: document.getElementById('shown-count'),
   showAllBtn: document.getElementById('show-all-btn'),
   srStatus: document.getElementById('sr-status'),
+  colTooltips: document.getElementById('col-tooltips'),
   sourcesBtn: document.getElementById('sources-btn'),
   sourcesDialog: document.getElementById('sources-dialog'),
   syncNowBtn: document.getElementById('sync-now-btn'),
@@ -1575,12 +1576,12 @@ function renderPriceBreakdown() {
   const isCpu = state.category === 'cpu';
   const isGpu = state.category === 'gpu';
   els.breakdownSummaryLabel.textContent = isStorage
-    ? 'Price by Type'
+    ? '$/TB by Type'
     : isCpu
-      ? `Price by Socket (${state.cpuMetric === 'gb6_multi' ? 'GB' : state.cpuMetric === 'gb6_single' ? 'GB 1T' : 'PassMark'})`
+      ? `${state.cpuMetric === 'gb6_multi' ? '$/GB' : state.cpuMetric === 'gb6_single' ? '$/GB 1T' : '$/PM'} by Socket`
       : isGpu
-        ? `Price by Class (${state.gpuMetric === 'vram' ? '$/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? 'Vulkan' : state.gpuMetric === 'gb6_opencl' ? 'OpenCL' : 'G3D'})`
-        : 'Price by DDR';
+        ? `${state.gpuMetric === 'vram' ? '$/VRAM' : state.gpuMetric === 'gb6_vulkan' ? '$/Vulkan' : state.gpuMetric === 'gb6_opencl' ? '$/OpenCL' : '$/G3D'} by Class`
+        : '$/GB by DDR';
   const labels = isStorage
     ? DISK_TYPE_LABELS
     : isCpu
@@ -1602,7 +1603,7 @@ function renderPriceBreakdown() {
     : isCpu
       ? (state.cpuMetric === 'gb6_multi' ? '/GB' : state.cpuMetric === 'gb6_single' ? '/GB 1T' : '/PM')
       : isGpu
-        ? (state.gpuMetric === 'vram' ? '/GB' : '/1k')
+        ? (state.gpuMetric === 'vram' ? '/VRAM' : state.gpuMetric === 'gb6_vulkan' ? '/Vulkan' : state.gpuMetric === 'gb6_opencl' ? '/OpenCL' : '/G3D')
         : '/GB';
 
   els.breakdownList.replaceChildren(
@@ -1683,6 +1684,21 @@ function renderTableHeader() {
   thPin.append(srPin);
   tr.append(thPin);
 
+  const tipNodes = [];
+  const supportsPopover = 'popover' in HTMLElement.prototype;
+  const supportsInterest = 'interestForElement' in HTMLButtonElement.prototype;
+  const supportsAnchorArea = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area: block-start');
+
+  const closeAllColTooltips = (exceptEl = null) => {
+    if (!els.colTooltips) return;
+    for (const tip of els.colTooltips.querySelectorAll('.col-tooltip')) {
+      if (tip === exceptEl) continue;
+      try {
+        if (tip.matches(':popover-open')) tip.hidePopover();
+      } catch {}
+    }
+  };
+
   for (const col of cols) {
     const th = document.createElement('th');
     th.scope = 'col';
@@ -1701,6 +1717,68 @@ function renderTableHeader() {
 
     const label = document.createElement('span');
     label.textContent = col.label;
+
+    if (col.hint) {
+      label.className = 'col-label-hint';
+      if (supportsPopover && els.colTooltips) {
+        const tipId = `col-tip-${col.key}`;
+        const tip = document.createElement('div');
+        tip.id = tipId;
+        tip.className = 'col-tooltip';
+        tip.setAttribute('popover', 'hint');
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = col.hint;
+        tipNodes.push(tip);
+
+        btn.setAttribute('interestfor', tipId);
+        btn.setAttribute('aria-describedby', tipId);
+
+        if (!supportsInterest) {
+          let hideTimer = null;
+          const cancelHide = () => {
+            if (hideTimer) {
+              clearTimeout(hideTimer);
+              hideTimer = null;
+            }
+          };
+          const showTip = () => {
+            cancelHide();
+            closeAllColTooltips(tip);
+            try {
+              tip.showPopover({ source: btn });
+            } catch {
+              try { tip.showPopover(); } catch {}
+            }
+            if (!supportsAnchorArea) {
+              tip.classList.add('is-pos-fallback');
+              const br = btn.getBoundingClientRect();
+              const trRect = tip.getBoundingClientRect();
+              const left = Math.max(8, Math.min(window.innerWidth - trRect.width - 8, br.left + (br.width - trRect.width) / 2));
+              const top = br.top - trRect.height - 6 >= 8 ? br.top - trRect.height - 6 : br.bottom + 6;
+              tip.style.left = `${Math.round(left)}px`;
+              tip.style.top = `${Math.round(top)}px`;
+            }
+          };
+          const scheduleHide = () => {
+            cancelHide();
+            hideTimer = setTimeout(() => {
+              try {
+                if (tip.matches(':popover-open')) tip.hidePopover();
+              } catch {}
+            }, 120);
+          };
+          btn.addEventListener('pointerenter', showTip);
+          btn.addEventListener('focus', showTip);
+          btn.addEventListener('pointerleave', scheduleHide);
+          btn.addEventListener('blur', scheduleHide);
+          tip.addEventListener('pointerenter', cancelHide);
+          tip.addEventListener('pointerleave', scheduleHide);
+        }
+      } else {
+        btn.title = col.hint;
+      }
+    }
+
     const icon = document.createElement('span');
     icon.className = 'sort-icon';
     icon.setAttribute('aria-hidden', 'true');
@@ -1710,6 +1788,9 @@ function renderTableHeader() {
     tr.append(th);
   }
   els.tableHead.replaceChildren(tr);
+  if (els.colTooltips) {
+    els.colTooltips.replaceChildren(...tipNodes);
+  }
 
   if (!('commandForElement' in HTMLButtonElement.prototype)) {
     for (const button of els.tableHead.querySelectorAll('button[command="--sort"]')) {
@@ -1774,7 +1855,7 @@ function buildRowElement(item) {
 
   if (state.category === 'storage') {
     addCell({
-      label: 'Price / TB',
+      label: '$/TB',
       numeric: true,
       primary: true,
       rawValue: item.price_per_tb,
@@ -1796,9 +1877,9 @@ function buildRowElement(item) {
         }
       },
     });
-    addCell({ text: fmtMoney(item.price_per_gb, item.currency, 3), label: 'Price / GB', numeric: true, rawValue: item.price_per_gb });
+    addCell({ text: fmtMoney(item.price_per_gb, item.currency, 3), label: '$/GB', numeric: true, rawValue: item.price_per_gb });
     addCell({
-      label: 'Price',
+      label: '$',
       numeric: true,
       rawValue: item.total_price,
       build: (td) => {
@@ -1842,7 +1923,7 @@ function buildRowElement(item) {
     });
   } else if (state.category === 'ram') {
     addCell({
-      label: 'Price / GB',
+      label: '$/GB',
       numeric: true,
       primary: true,
       rawValue: item.price_per_gb,
@@ -1858,7 +1939,7 @@ function buildRowElement(item) {
       },
     });
     addCell({
-      label: 'Price',
+      label: '$',
       numeric: true,
       rawValue: item.total_price,
       build: (td) => {
@@ -1936,7 +2017,7 @@ function buildRowElement(item) {
       rawValue: secondaryVal ?? '',
     });
     addCell({
-      label: 'Price',
+      label: '$',
       numeric: true,
       rawValue: item.total_price,
       build: (td) => {
@@ -1998,14 +2079,14 @@ function buildRowElement(item) {
   } else {
     const primaryVal = getGpuMetricValue(item, state.gpuMetric);
     const primaryLabel = state.gpuMetric === 'gb6_vulkan'
-      ? '$/1k Vulkan'
+      ? '$/Vulkan'
       : state.gpuMetric === 'gb6_opencl'
-        ? '$/1k OpenCL'
+        ? '$/OpenCL'
         : state.gpuMetric === 'vram'
-          ? '$/GB VRAM'
-          : '$/1k G3D';
+          ? '$/VRAM'
+          : '$/G3D';
     const secondaryVal = state.gpuMetric === 'vram' ? item.price_per_g3d_1k : item.price_per_vram_gb;
-    const secondaryLabel = state.gpuMetric === 'vram' ? '$/1k G3D' : '$/GB VRAM';
+    const secondaryLabel = state.gpuMetric === 'vram' ? '$/G3D' : '$/VRAM';
 
     addCell({
       label: primaryLabel,
@@ -2030,7 +2111,7 @@ function buildRowElement(item) {
       rawValue: secondaryVal ?? '',
     });
     addCell({
-      label: 'Price',
+      label: '$',
       numeric: true,
       rawValue: item.total_price,
       build: (td) => {
@@ -2068,7 +2149,7 @@ function buildRowElement(item) {
       },
     });
     addCell({
-      label: 'GB6',
+      label: 'GB',
       numeric: true,
       rawValue: item.gb6_vulkan ?? item.gb6_opencl ?? '',
       build: (td) => {
@@ -2296,12 +2377,12 @@ function renderTableBody(filtered) {
       ? 'Lowest $/GB'
       : state.category === 'gpu'
         ? (state.gpuMetric === 'gb6_vulkan'
-          ? 'Lowest $/1k Vulkan'
+          ? 'Lowest $/Vulkan'
           : state.gpuMetric === 'gb6_opencl'
-            ? 'Lowest $/1k OpenCL'
+            ? 'Lowest $/OpenCL'
             : state.gpuMetric === 'vram'
-              ? 'Lowest $/GB VRAM'
-              : 'Lowest $/1k G3D')
+              ? 'Lowest $/VRAM'
+              : 'Lowest $/G3D')
         : state.cpuMetric === 'gb6_multi'
           ? 'Lowest $/GB'
           : state.cpuMetric === 'gb6_single'
@@ -2372,12 +2453,12 @@ function renderTableBody(filtered) {
         : sorted[0];
       const metricVal = getGpuMetricValue(best, state.gpuMetric);
       const unit = state.gpuMetric === 'gb6_vulkan'
-        ? '/1k Vulkan'
+        ? '/Vulkan'
         : state.gpuMetric === 'gb6_opencl'
-          ? '/1k OpenCL'
+          ? '/OpenCL'
           : state.gpuMetric === 'vram'
-            ? '/GB VRAM'
-            : '/1k G3D';
+            ? '/VRAM'
+            : '/G3D';
       const labelStr = best.gpu_model || best.title;
 
       els.postureBest.textContent = Number.isFinite(metricVal)
@@ -2475,7 +2556,7 @@ function renderXySelectedCard(point) {
   const specBits = [];
   if (state.category === 'gpu') {
     if (item.g3d_score) specBits.push(`G3D ${item.g3d_score.toLocaleString()}`);
-    if (item.gb6_vulkan) specBits.push(`GB6 ${item.gb6_vulkan.toLocaleString()}`);
+    if (item.gb6_vulkan) specBits.push(`GB ${item.gb6_vulkan.toLocaleString()}`);
     if (item.vram_gb) specBits.push(`${item.vram_gb}GB ${item.vram_type || ''}`.trim());
   } else if (state.category === 'cpu') {
     if (item.passmark_score) specBits.push(`PM ${item.passmark_score.toLocaleString()}`);
@@ -2589,7 +2670,7 @@ function renderXyScatter(filtered) {
     hiddenSeries: state.xyHiddenSeries,
   });
 
-  els.xySummaryLabel.textContent = `XY Value Graph · Price vs ${model.yLabel}`;
+  els.xySummaryLabel.textContent = `XY Value Graph · $ vs ${model.yLabel}`;
   els.xyPill.textContent = model.points.length > 0
     ? `${model.points.length} plotted · click any dot`
     : 'No plottable points';
@@ -2695,12 +2776,12 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
 
   if (els.pageLead) {
     els.pageLead.textContent = nextCat === 'ram'
-      ? 'RAM prices sorted by price-per-GB.'
+      ? 'RAM sorted by $/GB.'
       : nextCat === 'cpu'
-        ? 'CPU prices sorted by cpubenchmark.net and Geekbench 6 score.'
+        ? 'CPUs sorted by $/PM and $/GB.'
         : nextCat === 'gpu'
-          ? 'GPU prices sorted by videocardbenchmark.net and Geekbench 6 score.'
-          : 'Disk prices sorted by price-per-GB.';
+          ? 'GPUs sorted by $/G3D and $/VRAM.'
+          : 'Storage sorted by $/TB.';
   }
   document.title = nextCat === 'ram'
     ? 'RAM Prices per GB (DDR5, DDR4 & ECC) — diskprices.app'
@@ -2887,7 +2968,7 @@ function openCompareDialog() {
         ? `${fmtMoney(item.price_per_gb, item.currency, 2)}/GB`
         : state.category === 'gpu'
           ? (Number.isFinite(itemMetric)
-            ? `${fmtMoney(itemMetric, item.currency, 2)}${state.gpuMetric === 'vram' ? '/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? '/1k Vulkan' : state.gpuMetric === 'gb6_opencl' ? '/1k OpenCL' : '/1k G3D'}`
+            ? `${fmtMoney(itemMetric, item.currency, 2)}${state.gpuMetric === 'vram' ? '/VRAM' : state.gpuMetric === 'gb6_vulkan' ? '/Vulkan' : state.gpuMetric === 'gb6_opencl' ? '/OpenCL' : '/G3D'}`
             : fmtMoney(item.total_price, item.currency, 2))
           : Number.isFinite(itemMetric)
             ? `${fmtMoney(itemMetric, item.currency, 2)}/${state.cpuMetric === 'gb6_multi' ? 'GB' : state.cpuMetric === 'gb6_single' ? 'GB 1T' : 'PM'}`
@@ -2901,8 +2982,8 @@ function openCompareDialog() {
     dl.className = 'compare-dl';
     const specs = state.category === 'storage'
       ? [
-          ['Total Price', fmtMoney(item.total_price, item.currency, 2)],
-          ['Price / GB', fmtMoney(item.price_per_gb, item.currency, 3)],
+          ['$', fmtMoney(item.total_price, item.currency, 2)],
+          ['$/GB', fmtMoney(item.price_per_gb, item.currency, 3)],
           ['Capacity', fmtStorageCap(item.capacity_gb)],
           ['Form Factor', item.form_factor || '—'],
           ['Tech / Bus', item.interface ? `${item.technology} · ${item.interface}` : item.technology || '—'],
@@ -2912,7 +2993,7 @@ function openCompareDialog() {
         ]
       : state.category === 'ram'
         ? [
-            ['Total Price', fmtMoney(item.total_price, item.currency, 2)],
+            ['$', fmtMoney(item.total_price, item.currency, 2)],
             ['Capacity', fmtRamCap(item.capacity_gb)],
             ['Kit', item.kit_label || '—'],
             ['Gen', (item.ram_type || '').toUpperCase() || '—'],
@@ -2923,7 +3004,7 @@ function openCompareDialog() {
           ]
         : state.category === 'cpu'
           ? [
-              ['Price', fmtMoney(item.total_price, item.currency, 2)],
+              ['$', fmtMoney(item.total_price, item.currency, 2)],
               ['PassMark', item.passmark_score ? `${item.passmark_score.toLocaleString()} (${fmtMoney(item.price_per_passmark_1k, item.currency, 2)}/PM)` : '—'],
               ['GB Multi', item.gb6_multi ? `${item.gb6_multi.toLocaleString()} (${fmtMoney(item.price_per_gb6_1k, item.currency, 2)}/GB)` : '—'],
               ['GB Single', item.gb6_single ? `${item.gb6_single.toLocaleString()} (${fmtMoney(item.price_per_gb6_single_1k, item.currency, 2)}/GB 1T)` : '—'],
@@ -2934,12 +3015,12 @@ function openCompareDialog() {
               ['Retailer', item.retailer_name],
             ]
           : [
-              ['Price', fmtMoney(item.total_price, item.currency, 2)],
-              ['PassMark G3D', item.g3d_score ? `${item.g3d_score.toLocaleString()} (${fmtMoney(item.price_per_g3d_1k, item.currency, 2)}/1k)` : '—'],
-              ['GB6 Vulkan', item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} (${fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2)}/1k)` : '—'],
-              ['GB6 OpenCL', item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} (${fmtMoney(item.price_per_gb6_opencl_1k, item.currency, 2)}/1k)` : '—'],
+              ['$', fmtMoney(item.total_price, item.currency, 2)],
+              ['PassMark G3D', item.g3d_score ? `${item.g3d_score.toLocaleString()} (${fmtMoney(item.price_per_g3d_1k, item.currency, 2)}/G3D)` : '—'],
+              ['GB Vulkan', item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} (${fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2)}/Vulkan)` : '—'],
+              ['GB OpenCL', item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} (${fmtMoney(item.price_per_gb6_opencl_1k, item.currency, 2)}/OpenCL)` : '—'],
               ['VRAM', item.vram_gb ? `${item.vram_gb} GB ${item.vram_type || ''}`.trim() : '—'],
-              ['$/GB VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '—'],
+              ['$/VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '—'],
               ['TDP', item.gpu_tdp ? `${item.gpu_tdp}W` : '—'],
               ['Class', GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || '—'],
               ['Condition', CONDITION_LABELS[item.condition] || item.condition],
@@ -3081,8 +3162,17 @@ function wireEvents() {
     const active = document.activeElement;
     const inField = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable);
 
-    if (e.key === 'Escape' && els.xyTooltip && !els.xyTooltip.hidden) {
-      els.xyTooltip.hidden = true;
+    if (e.key === 'Escape') {
+      if (els.xyTooltip && !els.xyTooltip.hidden) {
+        els.xyTooltip.hidden = true;
+      }
+      if (els.colTooltips) {
+        for (const tip of els.colTooltips.querySelectorAll('.col-tooltip')) {
+          try {
+            if (tip.matches(':popover-open')) tip.hidePopover();
+          } catch {}
+        }
+      }
     }
 
     if (e.key === 'Escape' && active === els.searchInput && els.searchInput.value) {
@@ -3405,12 +3495,12 @@ async function boot() {
   els.resultsPane.setAttribute('aria-labelledby', `tab-${state.category}`);
   if (els.pageLead) {
     els.pageLead.textContent = state.category === 'ram'
-      ? 'RAM prices sorted by price-per-GB.'
+      ? 'RAM sorted by $/GB.'
       : state.category === 'cpu'
-        ? 'CPU prices sorted by cpubenchmark.net and Geekbench 6 score.'
+        ? 'CPUs sorted by $/PM and $/GB.'
         : state.category === 'gpu'
-          ? 'GPU prices sorted by videocardbenchmark.net and Geekbench 6 score.'
-          : 'Disk prices sorted by price-per-GB.';
+          ? 'GPUs sorted by $/G3D and $/VRAM.'
+          : 'Storage sorted by $/TB.';
   }
 
   try {

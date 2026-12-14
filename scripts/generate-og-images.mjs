@@ -14,7 +14,7 @@ const CARDS = [
     kicker: 'LIVE HARDWARE PRICE INDEX',
     headline: 'CPU, GPU, RAM, SSD/HDD Prices',
     sub: 'Sorted by price per TB, GB, and benchmark score across independent retailers.',
-    pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/PM', 'GPUs · $/1k G3D'],
+    pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/PM', 'GPUs · $/G3D'],
     axisY: 'Performance / Capacity',
     dots: [
       [58, 222, '#74c69d', true], [112, 178, '#74c69d', true], [176, 134, '#6cb6ff', true],
@@ -76,9 +76,9 @@ const CARDS = [
   {
     file: 'og-gpus.png',
     kicker: 'GRAPHICS CARDS · GAMING & AI',
-    headline: 'GPU Prices per G3D, GB6 & VRAM',
+    headline: 'GPU Prices per G3D, GB & VRAM',
     sub: 'Compare GeForce RTX, Radeon RX, Intel Arc, and workstation GPUs on an interactive XY value graph.',
-    pills: ['$/1k G3D Mark', 'Geekbench 6', '$/GB VRAM', 'XY Scatter Graph'],
+    pills: ['$/G3D', 'Geekbench 6', '$/VRAM', 'XY Scatter Graph'],
     axisY: 'PassMark G3D Mark',
     dots: [
       [58, 220, '#74c69d', true], [116, 168, '#74c69d', true], [174, 126, '#f07178', true],

@@ -111,7 +111,7 @@
 
         <div class="filter-section">
           <div class="filter-head">
-            <span class="nav-group-label">Price ($)</span>
+            <span class="nav-group-label">$</span>
             <button type="button" class="link-btn" id="clear-price-btn">Any</button>
           </div>
           <div class="range-row">
@@ -326,7 +326,7 @@
         <div class="header-top-row">
           <div class="title-block">
             <h1 id="main-title" tabindex="-1">CPU, GPU, RAM, SSD/HDD Prices</h1>
-            <p class="lead" id="page-lead">Disk prices sorted by price-per-GB.</p>
+            <p class="lead" id="page-lead">Storage sorted by $/TB.</p>
           </div>
 
           <div class="header-controls">
@@ -523,7 +523,7 @@
 
           <details class="tool-disclosure" id="breakdown-details">
             <summary class="tool-disclosure-summary">
-              <span id="breakdown-summary-label">Price by Type</span>
+              <span id="breakdown-summary-label">$/TB by Type</span>
               <span class="meta-pill tabular" id="breakdown-pill">Click to filter</span>
             </summary>
             <div class="disclosure-body">
@@ -546,7 +546,7 @@
                 </label>
                 <label class="xy-toggle" for="xy-log-x">
                   <input type="checkbox" class="chk" id="xy-log-x">
-                  <span>Log price</span>
+                  <span>Log $</span>
                 </label>
                 <label class="xy-toggle" id="xy-clip-wrap" for="xy-clip-outliers">
                   <input type="checkbox" class="chk" id="xy-clip-outliers" checked>
@@ -636,6 +636,7 @@
   </div>
 
   <div role="status" aria-live="polite" aria-atomic="true" class="visually-hidden" id="sr-status"></div>
+  <div id="col-tooltips"></div>
 
   <dialog id="sources-dialog" class="modal modal-wide" closedby="any" aria-labelledby="sources-dialog-title">
     <h2 id="sources-dialog-title" class="modal-title">Sources</h2>
@@ -711,7 +712,7 @@
       </div>
       <div class="feed-row">
         <div class="feed-row-info">
-          <a href="/feeds/gpus.xml" target="_blank" rel="noopener noreferrer" class="feed-name">GPU Value Deals ($/1k G3D &amp; VRAM)</a>
+          <a href="/feeds/gpus.xml" target="_blank" rel="noopener noreferrer" class="feed-name">GPU Value Deals ($/G3D &amp; $/VRAM)</a>
           <span class="feed-desc">GeForce RTX, Radeon RX, workstation, and AI GPUs</span>
         </div>
         <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/gpus.xml">Copy URL</button>

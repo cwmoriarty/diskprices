@@ -76,15 +76,15 @@ function classifySeries(item, category) {
 function extractYMetric(item, category, yMode) {
   if (category === 'gpu') {
     if (yMode === 'gb6_vulkan') {
-      return { y: item.gb6_vulkan, yLabel: 'Geekbench 6 Vulkan', unitFmt: (p) => `$${p.toFixed(2)}/1k Vulkan`, ratio: item.price_per_gb6_vulkan_1k };
+      return { y: item.gb6_vulkan, yLabel: 'Geekbench 6 Vulkan', unitFmt: (p) => `$${p.toFixed(2)}/Vulkan`, ratio: item.price_per_gb6_vulkan_1k };
     }
     if (yMode === 'gb6_opencl') {
-      return { y: item.gb6_opencl, yLabel: 'Geekbench 6 OpenCL', unitFmt: (p) => `$${p.toFixed(2)}/1k OpenCL`, ratio: item.price_per_gb6_opencl_1k };
+      return { y: item.gb6_opencl, yLabel: 'Geekbench 6 OpenCL', unitFmt: (p) => `$${p.toFixed(2)}/OpenCL`, ratio: item.price_per_gb6_opencl_1k };
     }
     if (yMode === 'vram') {
-      return { y: item.vram_gb, yLabel: 'VRAM (GB)', unitFmt: (p) => `$${p.toFixed(2)}/GB VRAM`, ratio: item.price_per_vram_gb };
+      return { y: item.vram_gb, yLabel: 'VRAM (GB)', unitFmt: (p) => `$${p.toFixed(2)}/VRAM`, ratio: item.price_per_vram_gb };
     }
-    return { y: item.g3d_score, yLabel: 'PassMark G3D Mark', unitFmt: (p) => `$${p.toFixed(2)}/1k G3D`, ratio: item.price_per_g3d_1k };
+    return { y: item.g3d_score, yLabel: 'PassMark G3D Mark', unitFmt: (p) => `$${p.toFixed(2)}/G3D`, ratio: item.price_per_g3d_1k };
   }
   if (category === 'cpu') {
     if (yMode === 'gb6_multi') {
@@ -414,7 +414,7 @@ export function renderScatterSvg({
     y: height - 6,
     'text-anchor': 'middle',
     class: 'xy-axis-title',
-  }, `Price (USD)${model.logX ? ' · log scale' : ''} →`));
+  }, `$ (USD)${model.logX ? ' · log scale' : ''} →`));
   gridGroup.append(svgEl('text', {
     x: 13,
     y: pad.top + plotH / 2,

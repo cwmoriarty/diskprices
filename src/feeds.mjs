@@ -28,8 +28,8 @@ function formatUnitMetric(item) {
   }
   if (item.category === 'gpu') {
     const v = getGpuMetricValue(item, 'g3d');
-    if (Number.isFinite(v)) return `${fmtMoney(v, item.currency)}/1k G3D`;
-    if (Number.isFinite(item.price_per_vram_gb)) return `${fmtMoney(item.price_per_vram_gb, item.currency)}/GB VRAM`;
+    if (Number.isFinite(v)) return `${fmtMoney(v, item.currency)}/G3D`;
+    if (Number.isFinite(item.price_per_vram_gb)) return `${fmtMoney(item.price_per_vram_gb, item.currency)}/VRAM`;
     return fmtMoney(item.total_price, item.currency);
   }
   return fmtMoney(item.total_price, item.currency);
@@ -58,7 +58,7 @@ function formatSpecsLine(item) {
   } else if (item.category === 'gpu') {
     if (item.vram_gb) bits.push(`${item.vram_gb} GB ${item.vram_type || ''}`.trim());
     if (item.g3d_score) bits.push(`G3D ${item.g3d_score.toLocaleString()}`);
-    if (item.gb6_vulkan) bits.push(`GB6 ${item.gb6_vulkan.toLocaleString()}`);
+    if (item.gb6_vulkan) bits.push(`GB ${item.gb6_vulkan.toLocaleString()}`);
     if (item.gpu_tier) bits.push(item.gpu_tier);
   }
   if (item.condition) bits.push(item.condition);
@@ -173,8 +173,8 @@ const FEED_META = {
     sitePath: '/cpus',
   },
   gpu: {
-    title: 'diskprices.app — Best GPU Value Deals ($/1k G3D & VRAM)',
-    description: 'Live GeForce RTX, Radeon RX, workstation, and AI GPU deals ranked by G3D Mark and $/GB VRAM.',
+    title: 'diskprices.app — Best GPU Value Deals ($/G3D & $/VRAM)',
+    description: 'Live GeForce RTX, Radeon RX, workstation, and AI GPU deals ranked by G3D Mark and $/VRAM.',
     feedPath: '/feeds/gpus.xml',
     sitePath: '/gpus',
   },
