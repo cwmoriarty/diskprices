@@ -1416,7 +1416,8 @@ function buildRowElement(item) {
         if (buildPlan) {
           const b = document.createElement('span');
           b.className = 'build-callout';
-          b.textContent = `${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)}/usable TB`;
+          b.title = `${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)} per usable TB after RAID parity`;
+          b.textContent = `${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)}/TB net`;
           td.append(b);
         }
       },
@@ -1446,7 +1447,7 @@ function buildRowElement(item) {
           b.className = 'build-callout';
           const strong = document.createElement('strong');
           strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
-          b.append(document.createTextNode(`${buildPlan.drives}× = `), strong, document.createTextNode(` (${buildPlan.usableTb} TB)`));
+          b.append(document.createTextNode(`${buildPlan.drives}× `), strong, document.createTextNode(` · ${buildPlan.usableTb}TB`));
           td.append(b);
         }
         if (item.shipping > 0) {
@@ -1506,7 +1507,8 @@ function buildRowElement(item) {
           b.className = 'build-callout';
           const strong = document.createElement('strong');
           strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
-          b.append(document.createTextNode(`${buildPlan.kits}× (${buildPlan.totalSticks} DIMMs) = `), strong);
+          b.append(document.createTextNode(`${buildPlan.kits}× `), strong, document.createTextNode(` · ${buildPlan.totalSticks}D`));
+          b.title = `${buildPlan.kits} kits (${buildPlan.totalSticks} DIMMs) = ${fmtMoney(buildPlan.totalCost, item.currency, 2)}`;
           td.append(b);
         }
         if (item.shipping > 0) {

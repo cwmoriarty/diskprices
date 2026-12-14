@@ -1553,7 +1553,7 @@ th[aria-sort="descending"] .sort-icon::after {
 
 .price-table td.cell-name {
   white-space: normal;
-  min-inline-size: 165px;
+  min-inline-size: 140px;
   max-inline-size: 520px;
   padding-inline-end: 10px;
   line-height: 1.35;
