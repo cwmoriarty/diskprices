@@ -24,7 +24,7 @@ const STORAGE_DISK_GROUPS = [
       { id: 'm2_nvme', label: 'M.2 NVMe' },
       { id: 'm2_ssd', label: 'M.2 SATA' },
       { id: 'internal_ssd', label: 'Internal 2.5" SSD' },
-      { id: 'u2', label: 'U.2 / U.3 Enterprise' },
+      { id: 'u2', label: 'U.2 / U.3 NVMe' },
       { id: 'external_ssd', label: 'External SSD' },
     ],
   },
@@ -1252,6 +1252,7 @@ function renderPriceBreakdown() {
         ? (state.diskTypes.size === 1 && state.diskTypes.has(r.key))
         : (state.ramTypes.size === 1 && state.ramTypes.has(r.key));
       btn.className = 'breakdown-row' + (isSelected ? ' is-selected' : '');
+      btn.setAttribute('aria-pressed', String(isSelected));
       btn.title = `Filter to ${r.label} (${r.count} listings)`;
 
       const label = document.createElement('span');

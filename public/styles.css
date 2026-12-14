@@ -1163,9 +1163,19 @@ h1 {
 
 .planner-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   align-items: end;
+}
+
+#raid-planner-controls {
+  grid-template-columns: 1.45fr 0.72fr 0.88fr;
+}
+
+@media (max-width: 560px) {
+  #raid-planner-controls {
+    grid-template-columns: 1fr;
+  }
 }
 
 .planner-controls[hidden] {
@@ -1230,7 +1240,7 @@ h1 {
   appearance: none;
   width: 100%;
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr) auto;
+  grid-template-columns: 158px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 4px 6px;
@@ -1314,7 +1324,7 @@ h1 {
   display: block;
   margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1425,7 +1435,7 @@ h1 {
   min-inline-size: 760px;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: 0.785rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1439,11 +1449,11 @@ h1 {
   background-color: var(--raised);
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.74rem;
+  font-size: 0.71rem;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
-  padding: 6px 7px;
+  padding: 5px 5px;
 }
 
 .price-table th:has(> button) {
@@ -1453,10 +1463,10 @@ h1 {
 .price-table th > button {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   min-block-size: 32px;
-  padding: 5px 7px;
+  padding: 5px 5px;
   background: transparent;
   border: 0;
   color: inherit;
@@ -1525,7 +1535,7 @@ th[aria-sort="descending"] .sort-icon::after {
 }
 
 .price-table td {
-  padding: 6px 7px;
+  padding: 6px 5px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   white-space: nowrap;
@@ -1543,9 +1553,9 @@ th[aria-sort="descending"] .sort-icon::after {
 
 .price-table td.cell-name {
   white-space: normal;
-  min-inline-size: 180px;
+  min-inline-size: 165px;
   max-inline-size: 520px;
-  padding-inline-end: 14px;
+  padding-inline-end: 10px;
   line-height: 1.35;
 }
 
@@ -1577,7 +1587,7 @@ th[aria-sort="descending"] .sort-icon::after {
 }
 
 .pin-cell {
-  width: 54px;
+  width: 44px;
   text-align: center;
   padding-inline: 4px !important;
 }
@@ -1585,7 +1595,7 @@ th[aria-sort="descending"] .sort-icon::after {
 .row-action-btns {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .star-btn {
@@ -1593,14 +1603,14 @@ th[aria-sort="descending"] .sort-icon::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 20px;
+  block-size: 20px;
   padding: 0;
   border-radius: 5px;
   border: 1px solid transparent;
   background-color: transparent;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   line-height: 1;
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
@@ -1622,8 +1632,8 @@ th[aria-sort="descending"] .sort-icon::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 20px;
+  block-size: 20px;
   padding: 0;
   border-radius: 5px;
   border: 1px solid var(--border);
