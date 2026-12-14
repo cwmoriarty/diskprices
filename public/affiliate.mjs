@@ -3,7 +3,7 @@
 
 export const DEFAULT_AFFILIATE_CONFIG = Object.freeze({
   amazonTag: 'diskprices0e6-20',
-  ebayCampaignId: '',
+  ebayCampaignId: '5339281850',
   ebayRotationId: '711-53200-19255-0',
   bestbuyImpactUrl: '',
   bestbuyImpactPartnerId: '',
@@ -123,7 +123,7 @@ export function normalizeAffiliateConfig(raw = {}) {
 export function extractPublicAffiliateConfig(env = {}) {
   return normalizeAffiliateConfig({
     amazonTag: env.AMAZON_PARTNER_TAG || DEFAULT_AFFILIATE_CONFIG.amazonTag,
-    ebayCampaignId: env.EBAY_CAMPAIGN_ID || '',
+    ebayCampaignId: env.EBAY_CAMPAIGN_ID || DEFAULT_AFFILIATE_CONFIG.ebayCampaignId,
     ebayRotationId: env.EBAY_ROTATION_ID || DEFAULT_AFFILIATE_CONFIG.ebayRotationId,
     bestbuyImpactUrl: env.BESTBUY_IMPACT_BASE_URL || '',
     bestbuyImpactPartnerId: env.BESTBUY_IMPACT_PARTNER_ID || '',
