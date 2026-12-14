@@ -12,7 +12,7 @@ export default defineConfig({
       CATALOG_KV: bindings.kv({ id: "0c513c1802164358ab10684302c82f02" }),
     },
     triggers: [
-      // Runs every 2 hours, alternating batch 0 and batch 1 so every retailer refreshes every 4 hours
+      // Runs every 2 hours, rotating across batches 0, 1, and 2 (official APIs) so every retailer refreshes every 6 hours
       triggers.scheduled({ schedule: "0 */2 * * *" }),
     ],
     observability: {

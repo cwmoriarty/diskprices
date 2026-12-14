@@ -36,6 +36,7 @@ fs.writeFileSync(htmlPath, html, 'utf8');
 
 let appJs = fs.readFileSync(appJsPath, 'utf8');
 appJs = appJs.replace(/from '\.\/planner\.mjs(?:\?v=[^']*)?'/, `from './planner.mjs?v=${shortSha}'`);
+appJs = appJs.replace(/from '\.\/affiliate\.mjs(?:\?v=[^']*)?'/, `from './affiliate.mjs?v=${shortSha}'`);
 fs.writeFileSync(appJsPath, appJs, 'utf8');
 
 console.log(`[stamp] Updated .libleft & asset versions -> ${shortSha} (${updated})`);

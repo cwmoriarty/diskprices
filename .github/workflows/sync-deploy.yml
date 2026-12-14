@@ -6,14 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       batch:
-        description: 'Retailer batch to sync (both, 0, or 1)'
+        description: 'Retailer batch to sync (all, 0, 1, or 2)'
         required: false
-        default: 'both'
+        default: 'all'
         type: choice
         options:
-          - both
+          - all
           - '0'
           - '1'
+          - '2'
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
       - name: Trigger live edge retailer sync
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
-          BATCH: ${{ inputs.batch || 'both' }}
+          BATCH: ${{ inputs.batch || 'all' }}
         run: |
           if [ -z "$SYNC_TOKEN" ]; then
             echo "SYNC_TOKEN secret is not configured." >&2
@@ -46,9 +47,10 @@ jobs:
             echo "$body" | jq '{ok, batch: .summary.batch, storageCount: .summary.storageCount, ramCount: .summary.ramCount, cpuCount: .summary.cpuCount, results: [.summary.results[] | {slug, status, count, error}]}'
           }
 
-          if [ "$BATCH" = "both" ]; then
+          if [ "$BATCH" = "all" ] || [ "$BATCH" = "both" ]; then
             sync_batch 0
             sync_batch 1
+            sync_batch 2
           else
             sync_batch "$BATCH"
           fi
@@ -82,6 +84,8 @@ jobs:
           AMAZON_CREATORS_CREDENTIAL_SECRET: ${{ secrets.AMAZON_CREATORS_CREDENTIAL_SECRET }}
           AMAZON_PARTNER_TAG: ${{ secrets.AMAZON_PARTNER_TAG }}
           BESTBUY_API_KEY: ${{ secrets.BESTBUY_API_KEY }}
+          BESTBUY_IMPACT_BASE_URL: ${{ secrets.BESTBUY_IMPACT_BASE_URL }}
+          BESTBUY_IMPACT_PARTNER_ID: ${{ secrets.BESTBUY_IMPACT_PARTNER_ID }}
         run: npm run sync
 
       - name: Stamp libleft build metadata

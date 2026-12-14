@@ -3,6 +3,7 @@
 // and streams static UI assets from Firebase Hosting origin (https://diskprices-app.web.app).
 import { getAllAdapters } from "../src/adapters/index.mjs";
 import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
+import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 
@@ -70,7 +71,7 @@ function toPublicSource(src) {
   };
 }
 
-async function rebuildUnifiedCatalog(kv, allAdapters) {
+async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
   const allStorage = [];
   const allRam = [];
   const allCpu = [];
@@ -120,6 +121,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
   allSources.sort((a, b) => (b.item_count - a.item_count) || a.name.localeCompare(b.name));
 
   const generatedAt = new Date().toISOString();
+  const affiliate = extractPublicAffiliateConfig(env);
   await Promise.all([
     kv.put(
       "catalog:storage",
@@ -129,6 +131,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
         generatedAt,
         liveApi: false,
         edgeSync: true,
+        affiliate,
         count: allStorage.length,
         items: allStorage,
         sources: allSources,
@@ -142,6 +145,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
         generatedAt,
         liveApi: false,
         edgeSync: true,
+        affiliate,
         count: allRam.length,
         items: allRam,
         sources: allSources,
@@ -155,6 +159,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
         generatedAt,
         liveApi: false,
         edgeSync: true,
+        affiliate,
         count: allCpu.length,
         items: allCpu,
         sources: allSources,
@@ -166,6 +171,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters) {
         generatedAt,
         edgeSync: true,
         syncing: false,
+        affiliate,
         sources: allSources,
       })
     ),
@@ -274,14 +280,14 @@ async function runEdgeSync(env, batchFilter) {
     }
   }
 
-  const rebuilt = await rebuildUnifiedCatalog(kv, allAdapters);
+  const rebuilt = await rebuildUnifiedCatalog(kv, allAdapters, env);
   return { batch: batchFilter, ...rebuilt, results };
 }
 
 export default {
   async scheduled(controller, env) {
     const hour = new Date(controller.scheduledTime || Date.now()).getUTCHours();
-    const batch = Math.floor(hour / 2) % 2;
+    const batch = Math.floor(hour / 2) % 3;
     const summary = await runEdgeSync(env, batch);
     console.log(JSON.stringify({ event: "scheduled_sync_complete", ...summary }));
   },
@@ -353,6 +359,14 @@ export default {
         status: 405,
         headers: { Allow: "GET, HEAD" },
       });
+    }
+
+    if (url.pathname === "/api/affiliate") {
+      return jsonResponse(
+        { affiliate: extractPublicAffiliateConfig(env) },
+        200,
+        { "Cache-Control": "public, max-age=300" }
+      );
     }
 
     // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots

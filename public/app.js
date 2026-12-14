@@ -6,6 +6,13 @@ import {
   getCpuMetricValue,
   getPeerDiscountPct,
 } from './planner.mjs';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  buildRetailerCheckLinks,
+  buildToolbarJumpLinks,
+  decorateOutboundListingUrl,
+  normalizeAffiliateConfig,
+} from './affiliate.mjs';
 
 const STORAGE_DISK_GROUPS = [
   {
@@ -222,6 +229,7 @@ const state = {
   generatedAt: null,
   liveApiAvailable: false,
   edgeSync: false,
+  affiliate: normalizeAffiliateConfig(DEFAULT_AFFILIATE_CONFIG),
 };
 
 const els = {
@@ -634,10 +642,26 @@ async function loadCategoryData(category) {
   if (Array.isArray(data.sources)) {
     state.sources = data.sources;
   }
+  if (data.affiliate && typeof data.affiliate === 'object') {
+    state.affiliate = normalizeAffiliateConfig({ ...state.affiliate, ...data.affiliate });
+  }
   if (data.generatedAt) {
     state.generatedAt = data.generatedAt;
   }
   updateTabCountBadges();
+}
+
+async function loadAffiliateConfig() {
+  try {
+    const res = await fetch('/api/affiliate');
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      const data = await res.json();
+      if (data?.affiliate && typeof data.affiliate === 'object') {
+        state.affiliate = normalizeAffiliateConfig({ ...state.affiliate, ...data.affiliate });
+      }
+    }
+  } catch {}
 }
 
 function updateTabCountBadges() {
@@ -779,8 +803,6 @@ function compareItems(a, b, key, dir) {
   return a.price_per_gb - b.price_per_gb || a.total_price - b.total_price;
 }
 
-const AMAZON_PARTNER_TAG = 'diskprices0e6-20';
-
 function updateExternalSearchLinks() {
   const parts = [];
   if (state.q.trim()) parts.push(state.q.trim());
@@ -823,14 +845,17 @@ function updateExternalSearchLinks() {
   }
 
   const query = parts.join(' ').trim();
-  const qEnc = encodeURIComponent(query);
-  const ebayCat = state.category === 'ram' ? '170083' : state.category === 'cpu' ? '164' : '56083';
-  const ebayCond = state.conditions.size === 1 && state.conditions.has('new') ? '&LH_ItemCondition=1000' : '';
+  const conditionNewOnly = state.conditions.size === 1 && state.conditions.has('new');
+  const jumps = buildToolbarJumpLinks({ category: state.category, query, conditionNewOnly }, state.affiliate);
 
-  els.jumpEbay.href = `https://www.ebay.com/sch/i.html?_nkw=${qEnc}&_sacat=${ebayCat}&_sop=15${ebayCond}`;
-  els.jumpAmazon.href = `https://www.amazon.com/s?k=${qEnc}&s=price-asc-rank&tag=${AMAZON_PARTNER_TAG}`;
-  els.jumpBestbuy.href = `https://www.bestbuy.com/site/searchpage.jsp?st=${qEnc}&sp=%2Bcurrentprice%20skuidsaas`;
-  els.jumpNewegg.href = `https://www.newegg.com/p/pl?d=${qEnc}&Order=1`;
+  const applyJump = (el, info) => {
+    el.href = safeUrl(info.url);
+    el.rel = info.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+  };
+  applyJump(els.jumpEbay, jumps.ebay);
+  applyJump(els.jumpAmazon, jumps.amazon);
+  applyJump(els.jumpBestbuy, jumps.bestbuy);
+  applyJump(els.jumpNewegg, jumps.newegg);
 }
 
 /* ---------------- Sidebar Rendering ---------------- */
@@ -1896,11 +1921,12 @@ function buildRowElement(item) {
     rawValue: item.title,
     className: 'cell-name',
     build: (td) => {
+      const primaryLink = decorateOutboundListingUrl(item, state.affiliate, { placement: 'row' });
       const a = document.createElement('a');
       a.className = 'item-link';
-      a.href = safeUrl(item.url);
+      a.href = safeUrl(primaryLink.url);
       a.target = '_blank';
-      a.rel = 'noopener noreferrer';
+      a.rel = primaryLink.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
       const txt = document.createElement('span');
       txt.textContent = item.title;
       a.append(txt, makeExtIcon(13));
@@ -1914,10 +1940,42 @@ function buildRowElement(item) {
       if (item.price_per_core) extras.push(`${fmtMoney(item.price_per_core, item.currency, 2)}/core`);
       if (item.buying_option === 'auction') extras.push('Auction');
       if (item.buying_option === 'best_offer') extras.push('Best Offer');
-      if (extras.length > 0) {
+
+      const checkLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'row' });
+      if (extras.length > 0 || checkLinks.length > 0) {
         const meta = document.createElement('span');
         meta.className = 'sub-meta';
-        meta.textContent = extras.join(' · ');
+        if (extras.length > 0) {
+          meta.append(document.createTextNode(extras.join(' · ')));
+        }
+        if (checkLinks.length > 0) {
+          if (extras.length > 0) {
+            const sep = document.createElement('span');
+            sep.className = 'sub-meta-sep';
+            sep.setAttribute('aria-hidden', 'true');
+            sep.textContent = ' · ';
+            meta.append(sep);
+          }
+          const checkWrap = document.createElement('span');
+          checkWrap.className = 'row-check-links';
+          checkLinks.forEach((lnk, idx) => {
+            if (idx > 0) {
+              const dot = document.createElement('span');
+              dot.setAttribute('aria-hidden', 'true');
+              dot.textContent = ' · ';
+              checkWrap.append(dot);
+            }
+            const ca = document.createElement('a');
+            ca.className = 'row-check-link';
+            ca.href = safeUrl(lnk.url);
+            ca.target = '_blank';
+            ca.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+            ca.setAttribute('aria-label', lnk.ariaLabel);
+            ca.textContent = lnk.label;
+            checkWrap.append(ca);
+          });
+          meta.append(checkWrap);
+        }
         td.append(meta);
       }
     },
@@ -2375,6 +2433,27 @@ function openCompareDialog() {
       dl.append(dt, dd);
     }
 
+    const compareCheckLinks = buildRetailerCheckLinks(item, state.category, state.affiliate, { placement: 'compare' });
+    let compareChecksEl = null;
+    if (compareCheckLinks.length > 0) {
+      compareChecksEl = document.createElement('div');
+      compareChecksEl.className = 'compare-check-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'compare-check-label';
+      lbl.textContent = 'Check:';
+      compareChecksEl.append(lbl);
+      for (const lnk of compareCheckLinks) {
+        const ca = document.createElement('a');
+        ca.className = 'compare-check-link';
+        ca.href = safeUrl(lnk.url);
+        ca.target = '_blank';
+        ca.rel = lnk.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+        ca.setAttribute('aria-label', lnk.ariaLabel);
+        ca.append(document.createTextNode(lnk.label), makeExtIcon(11));
+        compareChecksEl.append(ca);
+      }
+    }
+
     const actions = document.createElement('div');
     actions.className = 'compare-card-actions';
     const removeBtn = document.createElement('button');
@@ -2388,15 +2467,17 @@ function openCompareDialog() {
       else openCompareDialog();
       renderTableBody(getFilteredItems());
     });
+    const buyInfo = decorateOutboundListingUrl(item, state.affiliate, { placement: 'compare' });
     const buy = document.createElement('a');
     buy.className = 'btn btn-primary btn-xs';
-    buy.href = safeUrl(item.url);
+    buy.href = safeUrl(buyInfo.url);
     buy.target = '_blank';
-    buy.rel = 'noopener noreferrer';
+    buy.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
     buy.textContent = 'View listing';
     actions.append(removeBtn, buy);
 
-    card.append(metric, title, dl, actions);
+    if (compareChecksEl) card.append(metric, title, dl, compareChecksEl, actions);
+    else card.append(metric, title, dl, actions);
     return card;
   });
 
@@ -2729,7 +2810,7 @@ async function boot() {
   }
 
   try {
-    await loadCategoryData(state.category);
+    await Promise.all([loadCategoryData(state.category), loadAffiliateConfig()]);
     applyAndRender();
     for (const cat of ['storage', 'ram', 'cpu']) {
       if (cat !== state.category) loadCategoryData(cat).catch(() => {});

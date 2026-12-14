@@ -1,18 +1,26 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { buildBestBuyAffiliateUrl, extractPublicAffiliateConfig } from '../../public/affiliate.mjs';
 
 const BESTBUY_QUERIES = [
   { category: 'storage', filter: 'categoryPath.id=abcat0504001&onlineAvailability=true' }, // Hard Drives & Storage
   { category: 'storage', filter: 'search=NVMe+SSD&onlineAvailability=true' },
+  { category: 'storage', filter: 'search=external+SSD&onlineAvailability=true' },
   { category: 'ram', filter: 'categoryPath.id=abcat0506000&onlineAvailability=true' }, // Computer Memory (RAM)
   { category: 'cpu', filter: 'categoryPath.id=abcat0507010&onlineAvailability=true' }, // CPUs / Processors
 ];
 
-export function normalizeBestBuyItem(item, { category }) {
-  if (!item || !item.sku || !item.name || !item.url) return null;
+export function normalizeBestBuyItem(item, { category, affiliateConfig } = {}) {
+  if (!item || !item.sku || !item.name || !(item.affiliateUrl || item.url)) return null;
   const price = Number(item.salePrice ?? item.regularPrice);
   if (!Number.isFinite(price) || price <= 0) return null;
+
+  const baseUrl = item.affiliateUrl || item.url;
+  const decorated = buildBestBuyAffiliateUrl(baseUrl, affiliateConfig, {
+    subId: `dp-listing-${category}`,
+    sku: String(item.sku),
+  });
 
   const raw = {
     retailer: 'bestbuy',
@@ -28,7 +36,7 @@ export function normalizeBestBuyItem(item, { category }) {
     condition: item.condition || 'new',
     defaultCondition: 'new',
     inStock: item.onlineAvailability !== false,
-    url: item.url,
+    url: decorated.url,
   };
 
   return category === 'ram'
@@ -45,7 +53,7 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
     kind: 'official_api',
     categories: 'storage,ram,cpu',
     locale: 'us',
-    batch: 1,
+    batch: 2,
     website: 'https://www.bestbuy.com',
     requiresKeys: 'BESTBUY_API_KEY',
     isConfigured() {
@@ -55,13 +63,14 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
       const apiKey = runtimeEnv.BESTBUY_API_KEY;
       if (!apiKey) return { listings: [], skipped: true };
 
+      const affiliateConfig = extractPublicAffiliateConfig(runtimeEnv);
       const seen = new Set();
       const listings = [];
       const warnings = [];
-      const show = 'sku,name,salePrice,regularPrice,onlineAvailability,url,manufacturer,modelNumber,condition,shippingCost';
+      const show = 'sku,name,salePrice,regularPrice,onlineAvailability,url,affiliateUrl,manufacturer,modelNumber,condition,shippingCost';
 
       for (const query of BESTBUY_QUERIES) {
-        for (let page = 1; page <= 3; page++) {
+        for (let page = 1; page <= 2; page++) {
           const url = `https://api.bestbuy.com/v1/products(${query.filter})?apiKey=${encodeURIComponent(apiKey)}&show=${show}&pageSize=100&page=${page}&format=json`;
           try {
             const res = await fetch(url);
@@ -73,7 +82,7 @@ export function createBestBuyAdapter(runtimeEnv = typeof process !== 'undefined'
             const products = data.products || [];
             for (const item of products) {
               if (seen.has(item.sku)) continue;
-              const parsed = normalizeBestBuyItem(item, { category: query.category });
+              const parsed = normalizeBestBuyItem(item, { category: query.category, affiliateConfig });
               if (parsed) {
                 seen.add(item.sku);
                 listings.push(parsed);

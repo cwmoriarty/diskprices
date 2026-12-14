@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadEnv } from './env.mjs';
 import { getSummaryStats, listSources, openDb, queryListings } from './db.mjs';
 import { runSync } from './sync.mjs';
+import { extractPublicAffiliateConfig } from '../public/affiliate.mjs';
 
 loadEnv();
 
@@ -101,10 +102,17 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
         });
       }
 
+      if (pathname === '/api/affiliate' && req.method === 'GET') {
+        return sendJson(req, res, 200, {
+          affiliate: extractPublicAffiliateConfig(process.env),
+        });
+      }
+
       if (pathname === '/api/sources' && req.method === 'GET') {
         return sendJson(req, res, 200, {
           syncing: Boolean(syncInFlight),
           lastSyncSummary,
+          affiliate: extractPublicAffiliateConfig(process.env),
           sources: publicSources(listSources(db)),
         });
       }
@@ -129,6 +137,7 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
             locale: locale || 'all',
             generatedAt: new Date().toISOString(),
             liveApi: true,
+            affiliate: extractPublicAffiliateConfig(process.env),
             count: items.length,
             items,
             sources,

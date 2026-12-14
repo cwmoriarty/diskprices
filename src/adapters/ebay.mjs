@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { buildEbayAffiliateUrl } from '../../public/affiliate.mjs';
 
 const MARKETPLACE_TO_LOCALE = {
   EBAY_US: { locale: 'us', currency: 'USD' },
@@ -47,15 +48,18 @@ function mapBuyingOption(options) {
   return 'buy_now';
 }
 
-export function normalizeEbayItem(item, { category, locale = 'us', currency = 'USD' }) {
+export function normalizeEbayItem(item, { category, locale = 'us', currency = 'USD', campaignId = '' }) {
   if (!item || !item.itemId || !item.title) return null;
   const priceObj = item.price || item.currentBidPrice;
   const price = Number(priceObj?.value);
   if (!Number.isFinite(price) || price <= 0) return null;
 
   const shipping = extractShippingCost(item);
-  const url = item.itemAffiliateWebUrl || item.itemWebUrl;
-  if (!url) return null;
+  const baseUrl = item.itemAffiliateWebUrl || item.itemWebUrl;
+  if (!baseUrl) return null;
+  const url = item.itemAffiliateWebUrl
+    ? item.itemAffiliateWebUrl
+    : buildEbayAffiliateUrl(baseUrl, { ebayCampaignId: campaignId }, { customId: `dp-listing-${category}` }).url;
 
   const raw = {
     retailer: 'ebay',
@@ -112,7 +116,7 @@ export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? 
     kind: 'official_api',
     categories: 'storage,ram,cpu',
     locale: 'us',
-    batch: 0,
+    batch: 2,
     website: 'https://www.ebay.com',
     requiresKeys: 'EBAY_CLIENT_ID,EBAY_CLIENT_SECRET',
     isConfigured() {
@@ -170,6 +174,7 @@ export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? 
                 category: query.category,
                 locale: meta.locale,
                 currency: meta.currency,
+                campaignId,
               });
               if (parsed) {
                 seen.add(key);

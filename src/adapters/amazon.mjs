@@ -1,6 +1,7 @@
 import { parseStorageListing } from '../parsers/storage.mjs';
 import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
+import { buildAmazonAffiliateUrl } from '../../public/affiliate.mjs';
 
 const REGION_TOKEN_URL = {
   na: 'https://api.amazon.com/auth/o2/token',
@@ -36,13 +37,14 @@ const AMAZON_QUERIES = [
   { category: 'cpu', keywords: 'Intel Core desktop processor LGA1700 LGA1851' },
 ];
 
-export function normalizeAmazonItem(item, { category, locale = 'us', currency = 'USD' }) {
+export function normalizeAmazonItem(item, { category, locale = 'us', currency = 'USD', partnerTag = '' }) {
   if (!item || !item.asin) return null;
   const title = item.itemInfo?.title?.displayValue;
-  const url = item.detailPageURL;
+  const rawUrl = item.detailPageURL;
   const offer = item.offersV2?.listings?.[0] || item.offers?.listings?.[0];
   const price = Number(offer?.price?.money?.amount ?? offer?.price?.amount);
-  if (!title || !url || !Number.isFinite(price) || price <= 0) return null;
+  if (!title || !rawUrl || !Number.isFinite(price) || price <= 0) return null;
+  const url = partnerTag ? buildAmazonAffiliateUrl(rawUrl, { amazonTag: partnerTag }).url : rawUrl;
 
   const conditionVal = offer?.condition?.value || 'New';
   const raw = {
@@ -97,7 +99,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
     kind: 'official_api',
     categories: 'storage,ram,cpu',
     locale: 'us',
-    batch: 1,
+    batch: 2,
     website: 'https://www.amazon.com',
     requiresKeys: 'AMAZON_CREATORS_CREDENTIAL_ID,AMAZON_CREATORS_CREDENTIAL_SECRET,AMAZON_PARTNER_TAG',
     isConfigured() {
@@ -159,6 +161,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
               category: query.category,
               locale: meta.locale,
               currency: meta.currency,
+              partnerTag,
             });
             if (parsed) {
               seen.add(item.asin);

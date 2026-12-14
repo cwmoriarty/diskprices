@@ -1712,6 +1712,38 @@ dialog.modal.modal-xl {
   font-family: var(--font-mono);
 }
 
+.compare-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.72rem;
+}
+
+.compare-check-label {
+  color: var(--text-muted);
+}
+
+.compare-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background-color: var(--card);
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.compare-check-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .compare-card-actions {
   margin-top: auto;
   padding-top: 8px;
@@ -1736,6 +1768,23 @@ dialog.modal.modal-xl {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-muted);
+}
+
+.row-check-links {
+  display: inline;
+  white-space: nowrap;
+}
+
+.row-check-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--border-strong);
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.row-check-link:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .cond-tag {
