@@ -449,6 +449,33 @@
           <span class="tabular" id="shown-count"></span>
           <button type="button" class="btn btn-secondary btn-sm" id="show-all-btn" hidden>Show all rows</button>
         </div>
+
+        <details class="tool-disclosure guide-disclosure" id="guide-details">
+          <summary class="tool-disclosure-summary">
+            <span>Buying Guide</span>
+            <span class="meta-pill">CMR · RAID · Condition · ECC</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="guide-grid">
+              <article class="guide-card">
+                <h3>CMR vs. SMR</h3>
+                <p>Choose CMR drives (Exos, Ultrastar, Red Plus/Pro, IronWolf, MG series) for NAS and ZFS arrays. SMR drives slow down sustained writes and RAID rebuilds.</p>
+              </article>
+              <article class="guide-card">
+                <h3>RAID Usable Math</h3>
+                <p>RAID 5 / Z1 uses 1 drive for parity, RAID 6 / Z2 uses 2, and RAID 1 / 10 halves raw capacity. Use the RAID Planner above to compare net cost per usable TB.</p>
+              </article>
+              <article class="guide-card">
+                <h3>New vs. Recertified</h3>
+                <p>Factory-recertified enterprise drives typically include 2-year warranties at a much lower price per TB. Seller-refurbished drives usually carry 90-day coverage; new retail drives offer 3–5 years.</p>
+              </article>
+              <article class="guide-card">
+                <h3>RAM &amp; ECC Fit</h3>
+                <p>Desktops take UDIMM and laptops take SO-DIMM. Server RDIMM and LRDIMM kits require ECC-capable workstation or server boards and cannot mix with unbuffered modules.</p>
+              </article>
+            </div>
+          </div>
+        </details>
       </section>
 
       <footer class="page-footer">

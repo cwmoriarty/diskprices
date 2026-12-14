@@ -2,6 +2,7 @@
 // Serves live KV-backed catalog APIs refreshed on a 2-hour alternating cron schedule,
 // and streams static UI assets from Firebase Hosting origin (https://diskprices-app.web.app).
 import { getAllAdapters } from "../src/adapters/index.mjs";
+import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 
@@ -272,6 +273,44 @@ export default {
     if (url.hostname === "www.diskprices.app") {
       url.hostname = "diskprices.app";
       return Response.redirect(url.toString(), 301);
+    }
+
+    // eBay Marketplace Account Deletion/Closure Notification webhook
+    // Spec: GET ?challenge_code=... -> SHA-256(challengeCode + verificationToken + endpoint)
+    //       POST -> acknowledge with 200 OK (diskprices.app stores zero eBay user PII)
+    if (url.pathname === "/api/ebay-deletion") {
+      if (request.method === "GET") {
+        const challengeCode = url.searchParams.get("challenge_code");
+        if (!challengeCode) {
+          return jsonResponse({ error: "Missing challenge_code" }, 400, { "Cache-Control": "no-store" });
+        }
+        if (!env.EBAY_VERIFICATION_TOKEN) {
+          return jsonResponse({ error: "Verification token not configured" }, 503, { "Cache-Control": "no-store" });
+        }
+        const endpoint = env.EBAY_DELETION_ENDPOINT || DEFAULT_EBAY_DELETION_ENDPOINT;
+        const challengeResponse = await computeEbayChallengeResponse(
+          challengeCode,
+          env.EBAY_VERIFICATION_TOKEN,
+          endpoint
+        );
+        return jsonResponse({ challengeResponse }, 200, { "Cache-Control": "no-store" });
+      }
+      if (request.method === "POST") {
+        let meta = {};
+        try {
+          const body = await request.json();
+          meta = {
+            topic: body?.metadata?.topic || null,
+            notificationId: body?.notification?.notificationId || null,
+          };
+        } catch {}
+        console.log(JSON.stringify({ event: "ebay_account_deletion_ack", ...meta }));
+        return jsonResponse({ ok: true }, 200, { "Cache-Control": "no-store" });
+      }
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: { Allow: "GET, POST" },
+      });
     }
 
     // Authenticated manual sync trigger (only active when SYNC_TOKEN secret is set)

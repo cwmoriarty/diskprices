@@ -2121,9 +2121,41 @@ dialog.modal::backdrop {
   }
 }
 
+.guide-disclosure {
+  margin-top: 16px;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.guide-card {
+  padding: 12px 14px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.guide-card h3 {
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.guide-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
-  .extras-strip {
+  .extras-strip,
+  .guide-grid {
     grid-template-columns: 1fr;
   }
 
