@@ -339,11 +339,9 @@ const els = {
   eccSelect: document.getElementById('ecc-select'),
   minSpeedSelect: document.getElementById('min-speed-select'),
   kitSelect: document.getElementById('kit-select'),
-  cpuMetricSelect: document.getElementById('cpu-metric-select'),
   cpuBenchOnly: document.getElementById('cpu-bench-only'),
   cpuBenchCount: document.getElementById('cpu-bench-count'),
   cpuSocketGroups: document.getElementById('cpu-socket-groups'),
-  gpuMetricSelect: document.getElementById('gpu-metric-select'),
   gpuBenchOnly: document.getElementById('gpu-bench-only'),
   gpuBenchCount: document.getElementById('gpu-bench-count'),
   gpuTierList: document.getElementById('gpu-tier-list'),
@@ -1361,7 +1359,6 @@ function renderFilterControls() {
     els.minSpeedSelect.value = String(state.minSpeed);
     els.kitSelect.value = state.kit;
   } else if (state.category === 'cpu') {
-    els.cpuMetricSelect.value = state.cpuMetric;
     els.cpuBenchOnly.checked = state.cpuBenchOnly;
     let benchCount = 0;
     const sockCounts = new Map();
@@ -1421,7 +1418,6 @@ function renderFilterControls() {
     }
     els.cpuSocketGroups.replaceChildren(frag);
   } else {
-    els.gpuMetricSelect.value = state.gpuMetric;
     els.gpuBenchOnly.checked = state.gpuBenchOnly;
     let benchCount = 0;
     const tierCounts = new Map();
@@ -3257,26 +3253,8 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.cpuMetricSelect.addEventListener('change', () => {
-    state.cpuMetric = els.cpuMetricSelect.value;
-    state.xyYMode = state.cpuMetric;
-    state.sortKey = getCpuPrimarySortKey(state.cpuMetric);
-    state.sortDir = 'ascending';
-    state.showAll = false;
-    applyAndRender();
-  });
-
   els.cpuBenchOnly.addEventListener('change', () => {
     state.cpuBenchOnly = els.cpuBenchOnly.checked;
-    state.showAll = false;
-    applyAndRender();
-  });
-
-  els.gpuMetricSelect.addEventListener('change', () => {
-    state.gpuMetric = els.gpuMetricSelect.value;
-    state.xyYMode = state.gpuMetric;
-    state.sortKey = getGpuPrimarySortKey(state.gpuMetric);
-    state.sortDir = 'ascending';
     state.showAll = false;
     applyAndRender();
   });
