@@ -140,19 +140,19 @@ function getCpuPrimarySortKey(metric = state.cpuMetric) {
 
 function getCpuColumns(metric = state.cpuMetric) {
   const primaryCol = metric === 'gb6_multi'
-    ? { key: 'price_per_gb6_1k', label: '$/1k GB6', type: 'number', numeric: true, primary: true }
+    ? { key: 'price_per_gb6_1k', label: '$/GB', type: 'number', numeric: true, primary: true }
     : metric === 'gb6_single'
-      ? { key: 'price_per_gb6_single_1k', label: '$/1k 1T', type: 'number', numeric: true, primary: true }
-      : { key: 'price_per_passmark_1k', label: '$/1k PM', type: 'number', numeric: true, primary: true };
+      ? { key: 'price_per_gb6_single_1k', label: '$/GB 1T', type: 'number', numeric: true, primary: true }
+      : { key: 'price_per_passmark_1k', label: '$/PM', type: 'number', numeric: true, primary: true };
   const secondaryCol = metric === 'passmark'
-    ? { key: 'price_per_gb6_1k', label: '$/1k GB6', type: 'number', numeric: true }
-    : { key: 'price_per_passmark_1k', label: '$/1k PM', type: 'number', numeric: true };
+    ? { key: 'price_per_gb6_1k', label: '$/GB', type: 'number', numeric: true }
+    : { key: 'price_per_passmark_1k', label: '$/PM', type: 'number', numeric: true };
   return [
     primaryCol,
     secondaryCol,
     { key: 'total_price', label: 'Price', type: 'number', numeric: true },
     { key: 'passmark_score', label: 'PassMark', type: 'number', numeric: true },
-    { key: 'gb6_multi', label: 'GB6', type: 'number', numeric: true },
+    { key: 'gb6_multi', label: 'GB', type: 'number', numeric: true },
     { key: 'cpu_cores', label: 'Cores', type: 'number', numeric: true },
     { key: 'cpu_socket', label: 'Socket', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'text' },
@@ -1762,7 +1762,7 @@ function renderPriceBreakdown() {
   els.breakdownSummaryLabel.textContent = isStorage
     ? 'Price by Type'
     : isCpu
-      ? `Price by Socket (${state.cpuMetric === 'gb6_multi' ? 'GB6' : state.cpuMetric === 'gb6_single' ? 'GB6 1T' : 'PassMark'})`
+      ? `Price by Socket (${state.cpuMetric === 'gb6_multi' ? 'GB' : state.cpuMetric === 'gb6_single' ? 'GB 1T' : 'PassMark'})`
       : isGpu
         ? `Price by Class (${state.gpuMetric === 'vram' ? '$/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? 'Vulkan' : state.gpuMetric === 'gb6_opencl' ? 'OpenCL' : 'G3D'})`
         : 'Price by DDR';
@@ -1785,7 +1785,7 @@ function renderPriceBreakdown() {
   const unit = isStorage
     ? '/TB'
     : isCpu
-      ? '/1k'
+      ? (state.cpuMetric === 'gb6_multi' ? '/GB' : state.cpuMetric === 'gb6_single' ? '/GB 1T' : '/PM')
       : isGpu
         ? (state.gpuMetric === 'vram' ? '/GB' : '/1k')
         : '/GB';
@@ -2094,9 +2094,9 @@ function buildRowElement(item) {
     });
   } else if (state.category === 'cpu') {
     const primaryVal = getCpuMetricValue(item, state.cpuMetric);
-    const primaryLabel = state.cpuMetric === 'gb6_multi' ? '$/1k GB6' : state.cpuMetric === 'gb6_single' ? '$/1k 1T' : '$/1k PM';
+    const primaryLabel = state.cpuMetric === 'gb6_multi' ? '$/GB' : state.cpuMetric === 'gb6_single' ? '$/GB 1T' : '$/PM';
     const secondaryVal = state.cpuMetric === 'passmark' ? item.price_per_gb6_1k : item.price_per_passmark_1k;
-    const secondaryLabel = state.cpuMetric === 'passmark' ? '$/1k GB6' : '$/1k PM';
+    const secondaryLabel = state.cpuMetric === 'passmark' ? '$/GB' : '$/PM';
 
     addCell({
       label: primaryLabel,
@@ -2159,7 +2159,7 @@ function buildRowElement(item) {
       },
     });
     addCell({
-      label: 'GB6',
+      label: 'GB',
       numeric: true,
       rawValue: item.gb6_multi ?? '',
       build: (td) => {
@@ -2488,10 +2488,10 @@ function renderTableBody(filtered) {
               ? 'Lowest $/GB VRAM'
               : 'Lowest $/1k G3D')
         : state.cpuMetric === 'gb6_multi'
-          ? 'Lowest $/1k GB6'
+          ? 'Lowest $/GB'
           : state.cpuMetric === 'gb6_single'
-            ? 'Lowest $/1k 1T'
-            : 'Lowest $/1k PM';
+            ? 'Lowest $/GB 1T'
+            : 'Lowest $/PM';
 
   els.shownCount.textContent = sorted.length === 0
     ? `0 ${noun}`
@@ -2532,7 +2532,7 @@ function renderTableBody(filtered) {
         ? [...scored].sort((a, b) => getCpuMetricValue(a, state.cpuMetric) - getCpuMetricValue(b, state.cpuMetric))[0]
         : sorted[0];
       const metricVal = getCpuMetricValue(best, state.cpuMetric);
-      const unit = state.cpuMetric === 'gb6_multi' ? '/1k GB6' : state.cpuMetric === 'gb6_single' ? '/1k 1T' : '/1k PM';
+      const unit = state.cpuMetric === 'gb6_multi' ? '/GB' : state.cpuMetric === 'gb6_single' ? '/GB 1T' : '/PM';
       const labelStr = best.cpu_model || best.title;
 
       els.postureBest.textContent = Number.isFinite(metricVal)
@@ -2664,7 +2664,7 @@ function renderXySelectedCard(point) {
     if (item.vram_gb) specBits.push(`${item.vram_gb}GB ${item.vram_type || ''}`.trim());
   } else if (state.category === 'cpu') {
     if (item.passmark_score) specBits.push(`PM ${item.passmark_score.toLocaleString()}`);
-    if (item.gb6_multi) specBits.push(`GB6 ${item.gb6_multi.toLocaleString()}`);
+    if (item.gb6_multi) specBits.push(`GB ${item.gb6_multi.toLocaleString()}`);
     if (item.cpu_cores) specBits.push(`${item.cpu_cores}C`);
     if (item.cpu_socket) specBits.push(item.cpu_socket);
   } else if (state.category === 'ram') {
@@ -3075,7 +3075,7 @@ function openCompareDialog() {
             ? `${fmtMoney(itemMetric, item.currency, 2)}${state.gpuMetric === 'vram' ? '/GB VRAM' : state.gpuMetric === 'gb6_vulkan' ? '/1k Vulkan' : state.gpuMetric === 'gb6_opencl' ? '/1k OpenCL' : '/1k G3D'}`
             : fmtMoney(item.total_price, item.currency, 2))
           : Number.isFinite(itemMetric)
-            ? `${fmtMoney(itemMetric, item.currency, 2)}/1k ${state.cpuMetric === 'gb6_multi' ? 'GB6' : state.cpuMetric === 'gb6_single' ? '1T' : 'PM'}`
+            ? `${fmtMoney(itemMetric, item.currency, 2)}/${state.cpuMetric === 'gb6_multi' ? 'GB' : state.cpuMetric === 'gb6_single' ? 'GB 1T' : 'PM'}`
             : fmtMoney(item.total_price, item.currency, 2);
 
     const title = document.createElement('div');
@@ -3109,9 +3109,9 @@ function openCompareDialog() {
         : state.category === 'cpu'
           ? [
               ['Price', fmtMoney(item.total_price, item.currency, 2)],
-              ['PassMark', item.passmark_score ? `${item.passmark_score.toLocaleString()} (${fmtMoney(item.price_per_passmark_1k, item.currency, 2)}/1k)` : '—'],
-              ['GB6 Multi', item.gb6_multi ? `${item.gb6_multi.toLocaleString()} (${fmtMoney(item.price_per_gb6_1k, item.currency, 2)}/1k)` : '—'],
-              ['GB6 Single', item.gb6_single ? `${item.gb6_single.toLocaleString()} (${fmtMoney(item.price_per_gb6_single_1k, item.currency, 2)}/1k)` : '—'],
+              ['PassMark', item.passmark_score ? `${item.passmark_score.toLocaleString()} (${fmtMoney(item.price_per_passmark_1k, item.currency, 2)}/PM)` : '—'],
+              ['GB Multi', item.gb6_multi ? `${item.gb6_multi.toLocaleString()} (${fmtMoney(item.price_per_gb6_1k, item.currency, 2)}/GB)` : '—'],
+              ['GB Single', item.gb6_single ? `${item.gb6_single.toLocaleString()} (${fmtMoney(item.price_per_gb6_single_1k, item.currency, 2)}/GB 1T)` : '—'],
               ['Cores', item.cpu_cores ? (item.cpu_threads ? `${item.cpu_cores}C / ${item.cpu_threads}T` : `${item.cpu_cores}C`) : '—'],
               ['Socket', item.cpu_socket || '—'],
               ['TDP', item.cpu_tdp ? `${item.cpu_tdp}W` : '—'],

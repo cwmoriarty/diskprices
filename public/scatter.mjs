@@ -88,15 +88,15 @@ function extractYMetric(item, category, yMode) {
   }
   if (category === 'cpu') {
     if (yMode === 'gb6_multi') {
-      return { y: item.gb6_multi, yLabel: 'Geekbench 6 Multi', unitFmt: (p) => `$${p.toFixed(2)}/1k GB6`, ratio: item.price_per_gb6_1k };
+      return { y: item.gb6_multi, yLabel: 'Geekbench 6 Multi', unitFmt: (p) => `$${p.toFixed(2)}/GB`, ratio: item.price_per_gb6_1k };
     }
     if (yMode === 'gb6_single') {
-      return { y: item.gb6_single, yLabel: 'Geekbench 6 Single', unitFmt: (p) => `$${p.toFixed(2)}/1k 1T`, ratio: item.price_per_gb6_single_1k };
+      return { y: item.gb6_single, yLabel: 'Geekbench 6 Single', unitFmt: (p) => `$${p.toFixed(2)}/GB 1T`, ratio: item.price_per_gb6_single_1k };
     }
     if (yMode === 'cores') {
       return { y: item.cpu_cores, yLabel: 'Cores', unitFmt: (p) => `$${p.toFixed(2)}/core`, ratio: item.price_per_core };
     }
-    return { y: item.passmark_score, yLabel: 'PassMark CPU Mark', unitFmt: (p) => `$${p.toFixed(2)}/1k PM`, ratio: item.price_per_passmark_1k };
+    return { y: item.passmark_score, yLabel: 'PassMark CPU Mark', unitFmt: (p) => `$${p.toFixed(2)}/PM`, ratio: item.price_per_passmark_1k };
   }
   if (category === 'ram') {
     if (yMode === 'speed') {

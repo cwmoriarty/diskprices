@@ -190,7 +190,7 @@ function summarizeLowest(items, category) {
   }
   if (category === 'cpu') {
     const best = items.filter((x) => x.price_per_passmark_1k > 0).sort((a, b) => a.price_per_passmark_1k - b.price_per_passmark_1k)[0];
-    return best ? `from $${best.price_per_passmark_1k.toFixed(2)}/1k PassMark` : '';
+    return best ? `from $${best.price_per_passmark_1k.toFixed(2)}/PM` : '';
   }
   if (category === 'gpu') {
     const best = items.filter((x) => x.price_per_g3d_1k > 0).sort((a, b) => a.price_per_g3d_1k - b.price_per_g3d_1k)[0];

@@ -24,7 +24,7 @@ function formatUnitMetric(item) {
   if (item.category === 'ram') return `${fmtMoney(item.price_per_gb, item.currency)}/GB`;
   if (item.category === 'cpu') {
     const v = getCpuMetricValue(item, 'passmark');
-    return Number.isFinite(v) ? `${fmtMoney(v, item.currency)}/1k PassMark` : fmtMoney(item.total_price, item.currency);
+    return Number.isFinite(v) ? `${fmtMoney(v, item.currency)}/PM` : fmtMoney(item.total_price, item.currency);
   }
   if (item.category === 'gpu') {
     const v = getGpuMetricValue(item, 'g3d');
@@ -54,7 +54,7 @@ function formatSpecsLine(item) {
     if (item.cpu_cores) bits.push(item.cpu_threads ? `${item.cpu_cores}C/${item.cpu_threads}T` : `${item.cpu_cores}C`);
     if (item.cpu_socket) bits.push(item.cpu_socket);
     if (item.passmark_score) bits.push(`PassMark ${item.passmark_score.toLocaleString()}`);
-    if (item.gb6_multi) bits.push(`GB6 ${item.gb6_multi.toLocaleString()}`);
+    if (item.gb6_multi) bits.push(`GB ${item.gb6_multi.toLocaleString()}`);
   } else if (item.category === 'gpu') {
     if (item.vram_gb) bits.push(`${item.vram_gb} GB ${item.vram_type || ''}`.trim());
     if (item.g3d_score) bits.push(`G3D ${item.g3d_score.toLocaleString()}`);
@@ -167,7 +167,7 @@ const FEED_META = {
     sitePath: '/ram',
   },
   cpu: {
-    title: 'diskprices.app — Best CPU Value Deals ($/1k PassMark)',
+    title: 'diskprices.app — Best CPU Value Deals ($/PM)',
     description: 'Live AMD Ryzen, Intel Core, EPYC, and Xeon processor deals ranked by benchmark value.',
     feedPath: '/feeds/cpus.xml',
     sitePath: '/cpus',

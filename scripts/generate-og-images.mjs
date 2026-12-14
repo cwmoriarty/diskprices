@@ -14,7 +14,7 @@ const CARDS = [
     kicker: 'LIVE HARDWARE PRICE INDEX',
     headline: 'CPU, GPU, RAM, SSD/HDD Prices',
     sub: 'Sorted by price per TB, GB, and benchmark score across independent retailers.',
-    pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/1k PM', 'GPUs · $/1k G3D'],
+    pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/PM', 'GPUs · $/1k G3D'],
     axisY: 'Performance / Capacity',
     dots: [
       [58, 222, '#74c69d', true], [112, 178, '#74c69d', true], [176, 134, '#6cb6ff', true],
@@ -63,7 +63,7 @@ const CARDS = [
     headline: 'CPU Prices per Benchmark Score',
     sub: 'Filter by socket, core count, and price per cpubenchmark.net PassMark or Geekbench 6 score.',
     pills: ['AM5 / AM4', 'LGA1851 / 1700', 'EPYC SP3 / SP5', 'Xeon Server'],
-    axisY: 'PassMark / GB6',
+    axisY: 'PassMark / GB',
     dots: [
       [54, 218, '#6cb6ff', true], [108, 166, '#f07178', true], [174, 116, '#f07178', true],
       [256, 78, '#f07178', true], [348, 52, '#f07178', true],
