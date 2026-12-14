@@ -216,11 +216,10 @@ const GPU_VRAM_PRESETS = [
 ];
 
 const CPU_CORE_PRESETS = [
-  { label: '≥6C', min: 6 },
+  { label: '≥4C', min: 4 },
   { label: '≥8C', min: 8 },
-  { label: '≥12C', min: 12 },
   { label: '≥16C', min: 16 },
-  { label: '≥24C', min: 24 },
+  { label: '≥20C', min: 20 },
 ];
 
 const RAM_CAP_PRESETS = [
