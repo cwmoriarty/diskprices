@@ -224,10 +224,10 @@ const CPU_CORE_PRESETS = [
 ];
 
 const RAM_CAP_PRESETS = [
+  { label: '≥8 GB', min: 8 },
   { label: '≥16 GB', min: 16 },
   { label: '≥32 GB', min: 32 },
   { label: '≥64 GB', min: 64 },
-  { label: '≥128 GB', min: 128 },
 ];
 
 const THEME_KEY = 'diskprices_theme_v1';
