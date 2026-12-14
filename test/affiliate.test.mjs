@@ -17,6 +17,7 @@ import {
   extractPublicAffiliateConfig,
   isTrustedHttpsOrigin,
   isTrustedHttpsSite,
+  tagAmazonInputUrl,
 } from '../public/affiliate.mjs';
 import { normalizeBestBuyItem } from '../src/adapters/bestbuy.mjs';
 import { normalizeAmazonItem } from '../src/adapters/amazon.mjs';
@@ -347,4 +348,22 @@ test('buildAmazonSpotlightLinks emits tagged ASIN links with verified static pri
     assert.ok(pick.checkedAt.length > 0);
     assert.equal(pick.url.includes('synack'), false);
   }
+});
+
+test('tagAmazonInputUrl normalizes Amazon product/search URLs and rejects non-Amazon hosts', () => {
+  const dp = tagAmazonInputUrl('https://www.amazon.com/Some-Drive/dp/b01airp8wy/ref=sr_1_1?tag=other-20&qid=123');
+  assert.equal(dp.ok, true);
+  assert.equal(dp.url, 'https://www.amazon.com/dp/B01AIRP8WY?tag=diskprices0e6-20');
+  assert.equal(dp.asin, 'B01AIRP8WY');
+
+  const bare = tagAmazonInputUrl('amazon.com/s?k=18tb+hdd');
+  assert.equal(bare.ok, true);
+  assert.equal(new URL(bare.url).searchParams.get('tag'), 'diskprices0e6-20');
+  assert.equal(new URL(bare.url).searchParams.get('k'), '18tb hdd');
+
+  const bad = tagAmazonInputUrl('https://example.com/dp/B01AIRP8WY');
+  assert.equal(bad.ok, false);
+
+  const spoof = tagAmazonInputUrl('https://amazon.com.evil.test/dp/B01AIRP8WY');
+  assert.equal(spoof.ok, false);
 });

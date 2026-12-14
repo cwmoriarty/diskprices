@@ -607,3 +607,40 @@ export function buildAmazonSpotlightLinks(category, rawCfg = DEFAULT_AFFILIATE_C
     };
   });
 }
+
+const AMAZON_ASIN_RE = /\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/ASIN)\/([A-Z0-9]{10})(?:[/?#]|$)/i;
+
+export function tagAmazonInputUrl(rawInput, rawCfg = DEFAULT_AFFILIATE_CONFIG) {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) return { ok: false, url: '', error: 'Paste or drop an Amazon URL.' };
+
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, url: '', error: 'Enter a valid Amazon URL (e.g. https://www.amazon.com/dp/B01AIRP8WY).' };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, url: '', error: 'Only https:// Amazon URLs are supported.' };
+  }
+  parsed.protocol = 'https:';
+
+  const asinMatch = parsed.pathname.match(AMAZON_ASIN_RE);
+  if (asinMatch) {
+    parsed.pathname = `/dp/${asinMatch[1].toUpperCase()}`;
+    parsed.search = '';
+    parsed.hash = '';
+  }
+
+  const tagged = buildAmazonAffiliateUrl(parsed.toString(), rawCfg);
+  if (!tagged.sponsored) {
+    return { ok: false, url: '', error: 'URL must be an Amazon domain (such as amazon.com).' };
+  }
+  return { ok: true, url: tagged.url, asin: asinMatch ? asinMatch[1].toUpperCase() : null, error: '' };
+}

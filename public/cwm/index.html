@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
+  <title>Amazon Linker — diskprices.app</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("diskprices_theme_v1");
+        if (t === "light") {
+          document.documentElement.dataset.theme = "light";
+        } else if (t === "system") {
+          delete document.documentElement.dataset.theme;
+        } else {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cwm/cwm.css">
+</head>
+<body class="cwm-page">
+  <main class="cwm-shell">
+    <header class="cwm-header">
+      <a href="/" class="cwm-back">← diskprices.app</a>
+      <h1>Amazon Linker</h1>
+      <p class="cwm-lead">Drop or paste an Amazon URL to add <code>tag=diskprices0e6-20</code>.</p>
+    </header>
+
+    <section class="cwm-card" id="drop-zone">
+      <form id="linker-form" novalidate>
+        <div class="cwm-field">
+          <label for="amazon-url" class="cwm-label">Amazon URL</label>
+          <span id="url-hint" class="cwm-hint">Paste or drag any amazon.com link here.</span>
+          <input
+            id="amazon-url"
+            name="amazon-url"
+            type="url"
+            class="cwm-input"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://www.amazon.com/dp/..."
+            aria-describedby="url-hint"
+            aria-invalid="false"
+            data-error="url-error"
+          >
+          <div id="url-error" class="cwm-error" hidden>
+            <span role="img" aria-label="Error">!</span>
+            <span id="url-error-text">Enter a valid Amazon URL.</span>
+          </div>
+        </div>
+      </form>
+
+      <div class="cwm-result" id="result-box" hidden>
+        <label for="tagged-url" class="cwm-label">Tagged link</label>
+        <input id="tagged-url" type="text" class="cwm-output tabular" readonly>
+        <div class="cwm-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="copy-btn">Copy</button>
+          <a class="btn btn-secondary btn-sm" id="open-btn" href="#" target="_blank" rel="noopener noreferrer sponsored">Open Amazon ↗</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="clear-btn">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="cwm-footer">
+      <p>As an Amazon Associate I earn from qualifying purchases.</p>
+    </footer>
+  </main>
+
+  <div role="status" aria-live="polite" aria-atomic="true" class="visually-hidden" id="sr-status"></div>
+
+  <div class="libleft">
+    <div class="libleft-brand">👨‍💻 <a href="https://cwmoriarty.com">cwmoriarty.com</a></div>
+  </div>
+
+  <script type="module" src="/cwm/cwm.js"></script>
+</body>
+</html>
