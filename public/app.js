@@ -62,7 +62,7 @@ const DISK_TYPE_LABELS = Object.fromEntries(STORAGE_DISK_GROUPS.flatMap((g) => g
 
 const CONDITION_OPTIONS = [
   { id: 'new', label: 'New' },
-  { id: 'recertified', label: 'Recertified' },
+  { id: 'recertified', label: 'Recert' },
   { id: 'refurbished', label: 'Refurb' },
   { id: 'used', label: 'Used' },
   { id: 'open_box', label: 'Open Box' },
