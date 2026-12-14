@@ -53,8 +53,8 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     const htmlRes = await fetch(`${base}/`);
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
-    assert.match(html, /Drives &amp; Storage/);
-    assert.match(html, /RAM \/ Memory/);
+    assert.match(html, /<span>Storage<\/span>/);
+    assert.match(html, /<span>RAM<\/span>/);
 
     const storageRes = await fetch(`${base}/api/listings?category=storage`);
     assert.equal(storageRes.status, 200);

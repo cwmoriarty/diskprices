@@ -1157,7 +1157,7 @@ function renderQuickPresets() {
 
 function renderPlannerControls() {
   const isStorage = state.category === 'storage';
-  els.plannerSummaryLabel.textContent = isStorage ? 'NAS / RAID Array Planner' : 'RAM Capacity & Slot Planner';
+  els.plannerSummaryLabel.textContent = isStorage ? 'RAID Planner' : 'RAM Planner';
   els.raidPlannerControls.hidden = !isStorage;
   els.ramPlannerControls.hidden = isStorage;
 
@@ -1212,7 +1212,7 @@ function renderPlannerControls() {
 function renderPriceBreakdown() {
   const items = getCurrentItems();
   const isStorage = state.category === 'storage';
-  els.breakdownSummaryLabel.textContent = isStorage ? 'Price Breakdown by Drive Type' : 'Price Breakdown by DDR Generation';
+  els.breakdownSummaryLabel.textContent = isStorage ? 'Price by Type' : 'Price by DDR';
   const labels = isStorage
     ? DISK_TYPE_LABELS
     : Object.fromEntries(RAM_TYPE_OPTIONS.map((r) => [r.id, r.label]));
@@ -1655,7 +1655,7 @@ function renderTableBody(filtered) {
     const td = document.createElement('td');
     td.colSpan = (state.category === 'ram' ? RAM_COLUMNS : STORAGE_COLUMNS).length + 1;
     td.className = 'empty-cell';
-    td.textContent = 'No matching listings. Broaden filters or cross-check on eBay, Amazon, Best Buy, or Newegg above.';
+    td.textContent = 'No matches. Broaden filters or search above.';
     tr.append(td);
     els.tableBody.replaceChildren(tr);
   } else {
@@ -1672,15 +1672,15 @@ function renderTableBody(filtered) {
   els.resultSummary.textContent = `${countStr} ${noun}`;
   els.mobileCount.textContent = `${countStr} ${noun}`;
   els.postureCount.textContent = countStr;
-  els.postureLabel.textContent = state.category === 'storage' ? 'Lowest price / TB' : 'Lowest price / GB';
+  els.postureLabel.textContent = state.category === 'storage' ? 'Lowest $/TB' : 'Lowest $/GB';
 
   els.shownCount.textContent = sorted.length === 0
-    ? `0 ${noun} matching`
-    : `Showing ${visible.length.toLocaleString()} of ${sorted.length.toLocaleString()} ${noun}`;
+    ? `0 ${noun}`
+    : `${visible.length.toLocaleString()} of ${sorted.length.toLocaleString()} ${noun}`;
 
   if (sorted.length > visible.length) {
     els.showAllBtn.hidden = false;
-    els.showAllBtn.textContent = `Show all ${sorted.length.toLocaleString()} rows`;
+    els.showAllBtn.textContent = `Show all ${sorted.length.toLocaleString()}`;
   } else {
     els.showAllBtn.hidden = true;
   }
@@ -1690,20 +1690,20 @@ function renderTableBody(filtered) {
       const bestBuildRow = [...sorted].sort((a, b) => (getBuildForItem(a)?.totalCost ?? 1e12) - (getBuildForItem(b)?.totalCost ?? 1e12))[0];
       const plan = getBuildForItem(bestBuildRow);
       els.postureLabel.textContent = state.category === 'storage'
-        ? `Lowest ${state.raidLayout.toUpperCase()} build`
-        : `Lowest ${state.ramTargetGb} GB build`;
+        ? `${state.raidLayout.toUpperCase()} build`
+        : `${state.ramTargetGb} GB build`;
       els.postureBest.textContent = fmtMoney(plan.totalCost, bestBuildRow.currency, 0);
       els.postureSub.textContent = state.category === 'storage'
-        ? `${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${plan.usableTb} TB usable`
+        ? `${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${plan.usableTb} TB`
         : `${plan.kits}× (${plan.totalSticks} DIMMs) · ${bestBuildRow.retailer_name}`;
 
       els.bestDealBanner.replaceChildren();
       els.bestDealBanner.append(
-        document.createTextNode('Lowest build: '),
+        document.createTextNode('Build: '),
         Object.assign(document.createElement('strong'), { textContent: fmtMoney(plan.totalCost, bestBuildRow.currency, 0) }),
         document.createTextNode(
           state.category === 'storage'
-            ? ` (${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${fmtMoney(plan.usablePricePerTb, bestBuildRow.currency, 2)}/usable TB)`
+            ? ` (${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${fmtMoney(plan.usablePricePerTb, bestBuildRow.currency, 2)}/TB)`
             : ` (${plan.kits}× ${bestBuildRow.kit_label} · ${plan.totalGb} GB)`
         )
       );
@@ -1720,7 +1720,7 @@ function renderTableBody(filtered) {
 
       els.bestDealBanner.replaceChildren();
       els.bestDealBanner.append(
-        document.createTextNode('Best match: '),
+        document.createTextNode('Best: '),
         Object.assign(document.createElement('strong'), { textContent: `${bestPrice}${unit}` }),
         document.createTextNode(` · ${cap} · ${best.retailer_name}`)
       );
@@ -1728,7 +1728,7 @@ function renderTableBody(filtered) {
   } else {
     els.postureBest.textContent = '—';
     els.postureSub.textContent = 'No matches';
-    els.bestDealBanner.textContent = 'No matches in current filter';
+    els.bestDealBanner.textContent = 'No matches';
   }
 }
 

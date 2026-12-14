@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>diskprices.app — Storage Drive &amp; RAM Price Comparison</title>
-  <meta name="description" content="Compare hard drives, SSDs, flash storage, and DDR3/DDR4/DDR5 RAM sorted by price per terabyte and price per gigabyte across multiple retailers.">
+  <title>diskprices.app — Disk &amp; RAM Prices</title>
+  <meta name="description" content="Disk and RAM prices sorted by price per TB and GB.">
   <link rel="canonical" href="https://diskprices.app/">
-  <meta property="og:title" content="diskprices.app — Storage Drive &amp; RAM Price Comparison">
-  <meta property="og:description" content="Independent price-per-TB and price-per-GB comparison table for storage drives and memory across multiple retailers.">
+  <meta property="og:title" content="diskprices.app — Disk &amp; RAM Prices">
+  <meta property="og:description" content="Disk and RAM prices sorted by price per TB and GB.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://diskprices.app/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -63,12 +63,12 @@
         </a>
 
         <div class="posture-card">
-          <div class="posture-label" id="posture-label">Lowest price / TB</div>
+          <div class="posture-label" id="posture-label">Lowest $/TB</div>
           <div class="posture-figure-row">
             <span class="posture-figure tabular" id="posture-best">—</span>
             <span class="posture-pct tabular" id="posture-count">0 / 0</span>
           </div>
-          <div class="posture-sub" id="posture-sub">Loading catalog…</div>
+          <div class="posture-sub" id="posture-sub">Loading…</div>
         </div>
       </div>
 
@@ -88,7 +88,7 @@
 
         <div class="filter-section">
           <div class="filter-head">
-            <span class="nav-group-label">Total price ($)</span>
+            <span class="nav-group-label">Price ($)</span>
             <button type="button" class="link-btn" id="clear-price-btn">Any</button>
           </div>
           <div class="range-row">
@@ -103,7 +103,7 @@
             <span class="nav-group-label">Condition</span>
             <span class="mini-actions">
               <button type="button" class="link-btn" data-toggle-group="condition" data-mode="all">All</button>
-              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="new">New only</button>
+              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="new">New</button>
             </span>
           </div>
           <div class="check-list" id="condition-list"></div>
@@ -134,7 +134,7 @@
         <div id="storage-only-filters">
           <div class="filter-section">
             <div class="filter-head">
-              <label class="nav-group-label" for="interface-select">Interface &amp; tech</label>
+              <label class="nav-group-label" for="interface-select">Interface</label>
             </div>
             <div class="select-stack">
               <select id="interface-select" aria-label="Filter by interface">
@@ -143,7 +143,7 @@
               <label class="filter-check-row" for="cmr-only">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="cmr-only">
-                  <span class="check-row-label">CMR only (exclude SMR)</span>
+                  <span class="check-row-label">CMR only</span>
                 </span>
                 <span class="check-row-count tabular" id="cmr-count">0</span>
               </label>
@@ -192,8 +192,8 @@
             <div class="select-stack">
               <select id="ecc-select" aria-label="ECC filter">
                 <option value="all">ECC: Any</option>
-                <option value="no">Non-ECC only</option>
-                <option value="yes">ECC only</option>
+                <option value="no">Non-ECC</option>
+                <option value="yes">ECC</option>
               </select>
               <select id="min-speed-select" aria-label="Minimum memory speed">
                 <option value="0">Speed: Any</option>
@@ -206,10 +206,10 @@
               </select>
               <select id="kit-select" aria-label="Kit module count">
                 <option value="all">Kit: Any</option>
-                <option value="1">1× Single module</option>
-                <option value="2">2× Dual kit</option>
-                <option value="4">4× Quad kit</option>
-                <option value="8+">8×+ Server kit</option>
+                <option value="1">1× module</option>
+                <option value="2">2× kit</option>
+                <option value="4">4× kit</option>
+                <option value="8+">8×+ kit</option>
               </select>
             </div>
           </div>
@@ -225,7 +225,7 @@
 
       <div class="sidebar-footer">
         <div class="sidebar-tools">
-          <button type="button" class="btn btn-secondary btn-xs" id="reset-filters-btn">Reset filters</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="reset-filters-btn">Reset</button>
           <button type="button" class="btn btn-secondary btn-xs" id="sources-btn">Sources</button>
           <button type="button" class="btn btn-secondary btn-xs" id="legal-btn">Disclosures</button>
           <select id="locale-select" class="sidebar-select" aria-label="Region">
@@ -249,8 +249,8 @@
       <header class="page-header">
         <div class="header-top-row">
           <div class="title-block">
-            <h1 id="main-title" tabindex="-1">Storage &amp; RAM Prices</h1>
-            <p class="lead">Live price-per-TB and price-per-GB index across independent retailers and marketplaces.</p>
+            <h1 id="main-title" tabindex="-1">Disk &amp; RAM Prices</h1>
+            <p class="lead">Disk prices sorted by price-per-GB.</p>
           </div>
 
           <div class="header-controls">
@@ -287,11 +287,11 @@
         <div class="tabs-bar">
           <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
             <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
-              <span>Drives &amp; Storage</span>
+              <span>Storage</span>
               <span class="meta-pill tabular" id="tab-storage-count">—</span>
             </button>
             <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
-              <span>RAM / Memory</span>
+              <span>RAM</span>
               <span class="meta-pill tabular" id="tab-ram-count">—</span>
             </button>
           </div>
@@ -306,23 +306,23 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <label for="search-input" class="visually-hidden">Search listings</label>
-            <input id="search-input" type="search" placeholder="Search drives, brands, models, ECC, DDR5, SKUs…" autocomplete="off">
+            <label for="search-input" class="visually-hidden">Search</label>
+            <input id="search-input" type="search" placeholder="Search model, brand, SKU…" autocomplete="off">
             <kbd class="keycap" aria-hidden="true">/</kbd>
           </div>
 
-          <div class="quick-presets" id="quick-presets" aria-label="Quick filter presets"></div>
+          <div class="quick-presets" id="quick-presets" aria-label="Quick presets"></div>
 
           <div class="toolbar-bottom">
             <div class="toolbar-left-meta">
               <span class="toolbar-meta tabular" id="best-deal-banner"></span>
               <div class="toolbar-actions">
-                <button type="button" class="tool-btn" id="copy-link-btn" title="Copy URL with active filters">Copy link</button>
-                <button type="button" class="tool-btn" id="export-csv-btn" title="Download filtered results as CSV">CSV</button>
+                <button type="button" class="tool-btn" id="copy-link-btn" title="Copy filtered link">Copy link</button>
+                <button type="button" class="tool-btn" id="export-csv-btn" title="Download CSV">CSV</button>
               </div>
             </div>
-            <div class="tool-links" aria-label="Search external marketplaces with current filters">
-              <span class="jump-label">Cross-check on:</span>
+            <div class="tool-links" aria-label="Search external stores">
+              <span class="jump-label">Search:</span>
               <a class="tool-link" id="jump-ebay" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer">
                 <span>eBay</span>
                 <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
@@ -346,13 +346,13 @@
         <div class="extras-strip">
           <details class="tool-disclosure" id="planner-details">
             <summary class="tool-disclosure-summary">
-              <span id="planner-summary-label">NAS / RAID Array Planner</span>
+              <span id="planner-summary-label">RAID Planner</span>
               <span class="meta-pill tabular" id="planner-badge" hidden>Active</span>
             </summary>
             <div class="disclosure-body">
               <div class="planner-controls" id="raid-planner-controls">
                 <label class="planner-field">
-                  <span>RAID / ZFS layout</span>
+                  <span>Layout</span>
                   <select id="raid-layout">
                     <option value="single">Single / JBOD</option>
                     <option value="raid1">RAID 1 (Mirror)</option>
@@ -362,19 +362,19 @@
                   </select>
                 </label>
                 <label class="planner-field">
-                  <span>Target usable (TB)</span>
-                  <input type="number" id="raid-target-tb" min="0" step="any" placeholder="e.g. 40">
+                  <span>Usable (TB)</span>
+                  <input type="number" id="raid-target-tb" min="0" step="any" placeholder="40">
                 </label>
                 <label class="planner-field">
-                  <span>Max bays</span>
+                  <span>Bays</span>
                   <select id="raid-max-bays">
-                    <option value="0">Any bays</option>
-                    <option value="2">Up to 2 bays</option>
-                    <option value="4">Up to 4 bays</option>
-                    <option value="6">Up to 6 bays</option>
-                    <option value="8">Up to 8 bays</option>
-                    <option value="12">Up to 12 bays</option>
-                    <option value="16">Up to 16 bays</option>
+                    <option value="0">Any</option>
+                    <option value="2">≤2 bays</option>
+                    <option value="4">≤4 bays</option>
+                    <option value="6">≤6 bays</option>
+                    <option value="8">≤8 bays</option>
+                    <option value="12">≤12 bays</option>
+                    <option value="16">≤16 bays</option>
                   </select>
                 </label>
                 <div class="planner-actions">
@@ -383,7 +383,7 @@
                     <label class="filter-check-row planner-sort-toggle" for="planner-sort-cost">
                       <span class="check-row-left">
                         <input type="checkbox" class="chk" id="planner-sort-cost" checked>
-                        <span>Sort by total build cost</span>
+                        <span>Sort by build cost</span>
                       </span>
                     </label>
                     <button type="button" class="link-btn" id="clear-planner-btn">Clear</button>
@@ -393,17 +393,17 @@
 
               <div class="planner-controls" id="ram-planner-controls" hidden>
                 <label class="planner-field">
-                  <span>Target system RAM (GB)</span>
-                  <input type="number" id="ram-target-gb" min="0" step="any" placeholder="e.g. 64">
+                  <span>Target (GB)</span>
+                  <input type="number" id="ram-target-gb" min="0" step="any" placeholder="64">
                 </label>
                 <label class="planner-field">
-                  <span>Motherboard DIMM slots</span>
+                  <span>DIMM slots</span>
                   <select id="ram-max-slots">
-                    <option value="0">Any slots</option>
-                    <option value="2">2 slots (ITX / Laptop)</option>
-                    <option value="4">4 slots (Desktop)</option>
-                    <option value="8">8 slots (Workstation / HEDT)</option>
-                    <option value="16">16 slots (Server)</option>
+                    <option value="0">Any</option>
+                    <option value="2">2 slots</option>
+                    <option value="4">4 slots</option>
+                    <option value="8">8 slots</option>
+                    <option value="16">16 slots</option>
                   </select>
                 </label>
                 <div class="planner-actions">
@@ -412,7 +412,7 @@
                     <label class="filter-check-row planner-sort-toggle" for="ram-planner-sort-cost">
                       <span class="check-row-left">
                         <input type="checkbox" class="chk" id="ram-planner-sort-cost" checked>
-                        <span>Sort by total build cost</span>
+                        <span>Sort by build cost</span>
                       </span>
                     </label>
                     <button type="button" class="link-btn" id="clear-ram-planner-btn">Clear</button>
@@ -424,8 +424,8 @@
 
           <details class="tool-disclosure" id="breakdown-details">
             <summary class="tool-disclosure-summary">
-              <span id="breakdown-summary-label">Price Breakdown by Type</span>
-              <span class="meta-pill tabular" id="breakdown-pill">Click a bar to filter</span>
+              <span id="breakdown-summary-label">Price by Type</span>
+              <span class="meta-pill tabular" id="breakdown-pill">Click to filter</span>
             </summary>
             <div class="disclosure-body">
               <div class="breakdown-list" id="breakdown-list"></div>
@@ -453,11 +453,11 @@
 
       <footer class="page-footer">
         <p>
-          Prices, shipping, warranties, and stock status come from public retailer catalogs and official APIs and can change at any time. Verify final terms on the retailer's site before purchasing.
-          <button type="button" class="inline-link-btn" id="footer-legal-btn">Legal, privacy &amp; affiliate disclosures</button>.
+          Prices and stock change frequently. Verify terms on the retailer's site.
+          <button type="button" class="inline-link-btn" id="footer-legal-btn">Disclosures</button>.
         </p>
         <p class="footer-meta">
-          Independent comparison utility · No ad trackers · Retailer inquiries: <code class="email-code">diskprices@cwmoriarty.com</code>
+          No ad trackers · Contact: <code class="email-code">diskprices@cwmoriarty.com</code>
         </p>
       </footer>
     </main>
@@ -466,12 +466,12 @@
   <div role="status" aria-live="polite" aria-atomic="true" class="visually-hidden" id="sr-status"></div>
 
   <dialog id="sources-dialog" class="modal modal-wide" closedby="any" aria-labelledby="sources-dialog-title">
-    <h2 id="sources-dialog-title" class="modal-title">Retailer Sources</h2>
+    <h2 id="sources-dialog-title" class="modal-title">Sources</h2>
     <p class="modal-body">
-      Indexed retailer catalogs refresh automatically every few hours. Every listing links directly to the merchant's product page.
+      Catalogs refresh automatically. Links go directly to each retailer.
     </p>
     <div class="dialog-toolbar">
-      <button type="button" class="btn btn-primary btn-sm" id="sync-now-btn">Refresh live prices</button>
+      <button type="button" class="btn btn-primary btn-sm" id="sync-now-btn">Refresh</button>
       <span class="sync-status tabular" id="sync-status"></span>
     </div>
     <div class="sources-table-wrap">
@@ -495,31 +495,31 @@
   </dialog>
 
   <dialog id="legal-dialog" class="modal modal-wide" closedby="any" aria-labelledby="legal-dialog-title">
-    <h2 id="legal-dialog-title" class="modal-title">Legal, Privacy &amp; Disclosures</h2>
+    <h2 id="legal-dialog-title" class="modal-title">Disclosures</h2>
     <div class="legal-stack">
       <section>
-        <h3>Accuracy &amp; Pricing</h3>
-        <p>Listings, capacities, normalized per-TB/GB prices, warranties, and stock statuses are compiled automatically from public retailer catalogs and official APIs for informational comparison only. Prices and availability change frequently. Always confirm exact specifications, condition, shipping, taxes, and return terms on the retailer's page before buying.</p>
+        <h3>Pricing</h3>
+        <p>Prices, specs, and stock are pulled automatically and change often. Verify final terms on the retailer's page before buying.</p>
       </section>
       <section>
-        <h3>Independence &amp; Trademarks</h3>
-        <p><strong>diskprices.app</strong> is an independent hardware price comparison tool. All brand names, model numbers, and trademarks belong to their respective owners. Listing a retailer or product does not imply affiliation, sponsorship, or endorsement.</p>
+        <h3>Trademarks</h3>
+        <p><strong>diskprices.app</strong> is independent. All brands and trademarks belong to their owners.</p>
       </section>
       <section>
-        <h3>Affiliate Disclosure</h3>
-        <p>When marketplace affiliate parameters (such as eBay Partner Network or Amazon Associates tags) are active, qualifying purchases made through outbound links may earn a commission at no extra cost to you. Sorting order is strictly mathematical and never influenced by commissions.</p>
+        <h3>Affiliates</h3>
+        <p>Outbound marketplace links may earn a commission at no extra cost to you. Sorting is strictly by price.</p>
       </section>
       <section>
-        <h3>Privacy &amp; Data</h3>
-        <p>This site sets no advertising or analytics cookies and collects no personal information. Only your light/dark theme selection and saved watchlist items are stored locally in your browser via <code>localStorage</code>.</p>
+        <h3>Privacy</h3>
+        <p>No ad cookies or personal tracking. Theme and saved items stay in browser <code>localStorage</code>.</p>
       </section>
       <section>
-        <h3>Keyboard Shortcuts</h3>
-        <p><kbd class="inline-kbd">/</kbd> focus search · <kbd class="inline-kbd">Esc</kbd> clear search or close dialog · <kbd class="inline-kbd">1</kbd> Drives &amp; Storage · <kbd class="inline-kbd">2</kbd> RAM / Memory · <kbd class="inline-kbd">c</kbd> open Compare modal · <kbd class="inline-kbd">?</kbd> open this dialog.</p>
+        <h3>Shortcuts</h3>
+        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Storage · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
       </section>
       <section>
-        <h3>Retailer Contact</h3>
-        <p>Every listed item links directly to the merchant's own product page. Retailers wishing to add an official feed, update attribution, or opt out of catalog indexing can email <code class="email-code">diskprices@cwmoriarty.com</code>.</p>
+        <h3>Retailers</h3>
+        <p>To add a feed or opt out, email <code class="email-code">diskprices@cwmoriarty.com</code>.</p>
       </section>
     </div>
     <form method="dialog" class="modal-actions">
@@ -534,11 +534,11 @@
   </div>
 
   <dialog id="compare-dialog" class="modal modal-xl" closedby="any" aria-labelledby="compare-dialog-title">
-    <h2 id="compare-dialog-title" class="modal-title">Side-by-Side Comparison</h2>
-    <p class="modal-body">Comparing pinned listings. Lowest normalized price is highlighted.</p>
+    <h2 id="compare-dialog-title" class="modal-title">Compare</h2>
+    <p class="modal-body">Lowest unit price highlighted.</p>
     <div class="compare-grid" id="compare-grid"></div>
     <form method="dialog" class="modal-actions">
-      <button type="button" class="btn btn-secondary btn-sm" id="modal-clear-compare-btn">Clear pins</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="modal-clear-compare-btn">Clear</button>
       <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
     </form>
   </dialog>
