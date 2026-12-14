@@ -21,6 +21,7 @@ function nowStamp() {
 }
 
 const sha = process.env.GITHUB_SHA || gitValue('git log -1 --format="%H"', 'main');
+const shortSha = sha.slice(0, 7);
 const updated = gitValue('git log -1 --format="%cd" --date=format:"%Y-%m-%d %H:%M"', nowStamp());
 
 let html = fs.readFileSync(htmlPath, 'utf8');
@@ -28,5 +29,7 @@ html = html.replace(
   /(<a class="libleft-updated" href=")[^"]+("[^>]*><span>Updated<\/span><span class="tabular">)[^<]+(<\/span><\/a>)/,
   `$1${repoUrl}/commit/${sha}$2${updated}$3`
 );
+html = html.replace(/href="\/styles\.css(?:\?v=[^"]*)?"/, `href="/styles.css?v=${shortSha}"`);
+html = html.replace(/src="\/app\.js(?:\?v=[^"]*)?"/, `src="/app.js?v=${shortSha}"`);
 fs.writeFileSync(htmlPath, html, 'utf8');
-console.log(`[stamp] Updated .libleft -> ${sha.slice(0, 7)} (${updated})`);
+console.log(`[stamp] Updated .libleft & asset versions -> ${shortSha} (${updated})`);
