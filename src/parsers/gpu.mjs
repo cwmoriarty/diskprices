@@ -64,8 +64,11 @@ export function extractGpuModel(title) {
   let m = s.match(/\b(?:GeForce\s+)?RTX\s+(5090|5080|5070\s*Ti|5070|5060\s*Ti|5060|5050|4090|4080\s*Super|4080|4070\s*Ti\s*Super|4070\s*Ti|4070\s*Super|4070|4060\s*Ti|4060|3090\s*Ti|3090|3080\s*Ti|3080|3070\s*Ti|3070|3060\s*Ti|3060|3050|2080\s*Ti|2080\s*Super|2080|2070\s*Super|2070|2060\s*Super|2060)\b/i);
   if (m) return `NVIDIA GeForce RTX ${m[1].replace(/\s+/g, ' ').replace(/\bti\b/i, 'Ti').replace(/\bsuper\b/i, 'Super')}`;
 
-  m = s.match(/\b(?:GeForce\s+)?GTX\s+(1660\s*Ti|1660\s*Super|1660|1650\s*Super|1650|1080\s*Ti|1080|1070\s*Ti|1070|1060|1050\s*Ti|1050)\b/i);
+  m = s.match(/\b(?:GeForce\s+)?GTX\s+(1660\s*Ti|1660\s*Super|1660|1650\s*Super|1650|1080\s*Ti|1080|1070\s*Ti|1070|1060|1050\s*Ti|1050|980\s*Ti)\b/i);
   if (m) return `NVIDIA GeForce GTX ${m[1].replace(/\s+/g, ' ').replace(/\bti\b/i, 'Ti').replace(/\bsuper\b/i, 'Super')}`;
+
+  m = s.match(/\bTITAN\s+(RTX|Xp|V)\b/i);
+  if (m) return `NVIDIA TITAN ${m[1].toUpperCase() === 'XP' ? 'Xp' : m[1].toUpperCase()}`;
 
   m = s.match(/\b(?:GeForce\s+)?GT\s+(1030|730|710)\b/i);
   if (m) return `NVIDIA GeForce GT ${m[1]}`;
@@ -106,6 +109,9 @@ export function extractGpuModel(title) {
   m = s.match(/\bTesla\s+(V100|P100|P40|P4|T4|M60|M40|M10|M2090|K80|K40|K20X|K20)\b/i);
   if (m) return `NVIDIA Tesla ${m[1].toUpperCase()}`;
 
+  m = s.match(/\bGRID\s+(K2)\b/i);
+  if (m) return `NVIDIA GRID ${m[1].toUpperCase()}`;
+
   m = s.match(/\bUCSC-GPU-(H200|H100|L40S|L40|L4|A100|A40|A30|A16|A10|A2|V100|P100|P40|P4|T4)\b/i);
   if (m) {
     const code = m[1].toUpperCase();
@@ -117,7 +123,7 @@ export function extractGpuModel(title) {
   if (m) return `AMD Radeon RX ${m[1].replace(/\s+/g, ' ').toUpperCase()}`;
 
   // 7. AMD Radeon PRO & Instinct
-  m = s.match(/\bRadeon\s+Pro\s+(W7900|W7800|W7700|W7600|W7500|W6800|W6600|W6400|W5700|W5500|WX\s*7100|WX\s*5100|WX\s*4100|WX\s*3200|WX\s*3100|WX\s*2100)\b/i);
+  m = s.match(/\bRadeon\s+Pro\s+(VII|W7900|W7800|W7700|W7600|W7500|W6800|W6600|W6400|W5700|W5500|WX\s*7100|WX\s*5100|WX\s*4100|WX\s*3200|WX\s*3100|WX\s*2100)\b/i);
   if (m) return `AMD Radeon PRO ${m[1].toUpperCase().replace(/WX(\d)/, 'WX $1')}`;
 
   m = s.match(/\bInstinct\s+(MI300X|MI250X|MI250|MI210|MI100|MI50)\b/i);
@@ -192,11 +198,15 @@ export function parseGpuListing(raw) {
   const g3d = bench?.g3d || null;
   const gb6OpenCL = bench?.gb6OpenCL || null;
   const gb6Vulkan = bench?.gb6Vulkan || null;
+  const fp16Tflops = bench?.fp16Tflops ?? null;
+  const vramBwGbs = bench?.bandwidthGbs ?? null;
+  const tensorGen = bench ? (bench.tensorGen ?? 0) : null;
 
   const pricePerG3d1k = g3d ? Number(((totalPrice / g3d) * 1000).toFixed(2)) : null;
   const pricePerGb6OpenCL1k = gb6OpenCL ? Number(((totalPrice / gb6OpenCL) * 1000).toFixed(2)) : null;
   const pricePerGb6Vulkan1k = gb6Vulkan ? Number(((totalPrice / gb6Vulkan) * 1000).toFixed(2)) : null;
   const pricePerVramGb = vramGb && vramGb >= 1 ? Number((totalPrice / vramGb).toFixed(2)) : null;
+  const pricePerTflop = fp16Tflops && fp16Tflops > 0 ? Number((totalPrice / fp16Tflops).toFixed(2)) : null;
 
   // Primary unit metric stored in price_per_gb for consistent backend sorting
   const primarySortMetric = pricePerG3d1k ?? pricePerGb6Vulkan1k ?? pricePerVramGb ?? totalPrice;
@@ -273,5 +283,9 @@ export function parseGpuListing(raw) {
     price_per_gb6_opencl_1k: pricePerGb6OpenCL1k,
     price_per_gb6_vulkan_1k: pricePerGb6Vulkan1k,
     price_per_vram_gb: pricePerVramGb,
+    fp16_tflops: fp16Tflops,
+    vram_bw_gbs: vramBwGbs,
+    tensor_gen: tensorGen,
+    price_per_tflop: pricePerTflop,
   };
 }

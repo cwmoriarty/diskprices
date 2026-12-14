@@ -3,6 +3,8 @@ import {
   calcRaidBuild,
   calcRamBuild,
   computeMarketBreakdown,
+  estimateLocalLlmFit,
+  formatTensorGen,
   getCpuMetricValue,
   getGpuMetricValue,
   getPeerDiscountPct,
@@ -152,6 +154,7 @@ function getGpuPrimarySortKey(metric = state.gpuMetric) {
   if (metric === 'gb6_vulkan') return 'price_per_gb6_vulkan_1k';
   if (metric === 'gb6_opencl') return 'price_per_gb6_opencl_1k';
   if (metric === 'vram') return 'price_per_vram_gb';
+  if (metric === 'tflop') return 'price_per_tflop';
   return 'price_per_g3d_1k';
 }
 
@@ -162,13 +165,19 @@ function getGpuColumns(metric = state.gpuMetric) {
       ? { key: 'price_per_gb6_opencl_1k', label: '$/OpenCL', hint: '$ per 1k Geekbench OpenCL — lower is better', type: 'number', numeric: true, primary: true }
       : metric === 'vram'
         ? { key: 'price_per_vram_gb', label: '$/VRAM', hint: '$ per GB VRAM — lower is better', type: 'number', numeric: true, primary: true }
-        : { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true, primary: true };
+        : metric === 'tflop'
+          ? { key: 'price_per_tflop', label: '$/TFLOP', hint: '$ per FP16 TFLOP — lower is better', type: 'number', numeric: true, primary: true }
+          : { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true, primary: true };
   const secondaryCol = metric === 'vram'
     ? { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true }
     : { key: 'price_per_vram_gb', label: '$/VRAM', hint: '$ per GB VRAM — lower is better', type: 'number', numeric: true };
+  const tertiaryCol = metric === 'tflop'
+    ? { key: 'price_per_g3d_1k', label: '$/G3D', hint: '$ per 1k PassMark G3D — lower is better', type: 'number', numeric: true }
+    : { key: 'price_per_tflop', label: '$/TFLOP', hint: '$ per FP16 TFLOP — lower is better', type: 'number', numeric: true };
   return [
     primaryCol,
     secondaryCol,
+    tertiaryCol,
     { key: 'total_price', label: '$', hint: 'Total $ — lower is better', type: 'number', numeric: true },
     { key: 'condition', label: 'Condition', type: 'text' },
     { key: 'retailer_name', label: 'Retailer', type: 'text' },
@@ -232,6 +241,7 @@ const state = {
   retailers: null,
   brand: 'all',
   cpuBrands: null,
+  gpuBrands: null,
   iface: 'all',
   cmrOnly: false,
   dealsOnly: false,
@@ -255,6 +265,7 @@ const state = {
   cpuSockets: null,
   gpuMetric: 'g3d',
   gpuBenchOnly: false,
+  gpuTensor3Only: false,
   gpuTiers: new Set(GPU_TIER_OPTIONS.map((t) => t.id)),
   xyYMode: null,
   xyLogX: false,
@@ -327,6 +338,8 @@ const els = {
   cpuSocketGroups: document.getElementById('cpu-socket-groups'),
   gpuBenchOnly: document.getElementById('gpu-bench-only'),
   gpuBenchCount: document.getElementById('gpu-bench-count'),
+  gpuTensor3Only: document.getElementById('gpu-tensor3-only'),
+  gpuTensor3Count: document.getElementById('gpu-tensor3-count'),
   gpuTierList: document.getElementById('gpu-tier-list'),
   xyDetails: document.getElementById('xy-details'),
   xySummaryLabel: document.getElementById('xy-summary-label'),
@@ -601,6 +614,7 @@ const CLEAN_PATH_PRESETS = {
     category: 'gpu',
     apply: () => {
       state.minCap = '16';
+      state.gpuMetric = 'vram';
       state.activePreset = 'gpu_vram16';
     },
   },
@@ -653,8 +667,9 @@ function readStateFromUrl() {
   state.cpuMetric = (metric === 'gb6_multi' || metric === 'gb6_single') ? metric : 'passmark';
   if (params.has('bench')) state.cpuBenchOnly = params.get('bench') === '1';
   const gpuMetric = params.get('gpu_metric');
-  state.gpuMetric = (gpuMetric === 'gb6_vulkan' || gpuMetric === 'gb6_opencl' || gpuMetric === 'vram') ? gpuMetric : 'g3d';
+  state.gpuMetric = (gpuMetric === 'gb6_vulkan' || gpuMetric === 'gb6_opencl' || gpuMetric === 'vram' || gpuMetric === 'tflop') ? gpuMetric : 'g3d';
   if (params.has('gpu_bench')) state.gpuBenchOnly = params.get('gpu_bench') === '1';
+  if (params.has('tensor3')) state.gpuTensor3Only = params.get('tensor3') === '1';
   if (params.has('gpu_tiers')) {
     state.gpuTiers = new Set(params.get('gpu_tiers').split(',').filter(Boolean));
   }
@@ -662,9 +677,15 @@ function readStateFromUrl() {
   if (cat === 'cpu') {
     state.brand = 'all';
     state.cpuBrands = rawBrand !== 'all' ? new Set(rawBrand.split(',').filter(Boolean)) : null;
+    state.gpuBrands = null;
+  } else if (cat === 'gpu') {
+    state.brand = 'all';
+    state.gpuBrands = rawBrand !== 'all' ? new Set(rawBrand.split(',').filter(Boolean)) : null;
+    state.cpuBrands = null;
   } else {
     state.brand = rawBrand;
     state.cpuBrands = null;
+    state.gpuBrands = null;
   }
   state.iface = params.get('iface') || 'all';
   if (params.has('cmr')) state.cmrOnly = params.get('cmr') === '1';
@@ -713,11 +734,12 @@ function writeStateToUrl() {
       params.set('retailers', [...state.retailers].join(','));
     }
   }
-  if (state.category === 'cpu') {
-    if (state.cpuBrands !== null) {
+  if (state.category === 'cpu' || state.category === 'gpu') {
+    const brandSet = state.category === 'cpu' ? state.cpuBrands : state.gpuBrands;
+    if (brandSet !== null) {
       const activeBrands = new Set(getCurrentItems().map((i) => i.brand).filter(Boolean));
-      if (state.cpuBrands.size !== activeBrands.size) {
-        params.set('brand', [...state.cpuBrands].join(','));
+      if (brandSet.size !== activeBrands.size) {
+        params.set('brand', [...brandSet].join(','));
       }
     }
   } else if (state.brand !== 'all') {
@@ -761,6 +783,7 @@ function writeStateToUrl() {
   if (state.category === 'gpu') {
     if (state.gpuMetric !== 'g3d') params.set('gpu_metric', state.gpuMetric);
     if (state.gpuBenchOnly) params.set('gpu_bench', '1');
+    if (state.gpuTensor3Only) params.set('tensor3', '1');
     if (state.gpuTiers.size !== GPU_TIER_OPTIONS.length) {
       params.set('gpu_tiers', [...state.gpuTiers].join(','));
     }
@@ -887,7 +910,8 @@ function getBuildForItem(item) {
 /* ---------------- Filtering & External Marketplace Links ---------------- */
 function getFilteredItems() {
   const items = getCurrentItems();
-  state.peerMedians = buildPeerMedians(items, state.category, state.cpuMetric);
+  const activePeerMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  state.peerMedians = buildPeerMedians(items, state.category, activePeerMetric);
   const plannerOn = isPlannerActive();
   const qTokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const minCapVal = state.minCap !== '' ? Number(state.minCap) : null;
@@ -920,6 +944,8 @@ function getFilteredItems() {
     if (maxPriceVal != null && Number.isFinite(maxPriceVal) && item.total_price > maxPriceVal) return false;
     if (state.category === 'cpu') {
       if (state.cpuBrands !== null && !state.cpuBrands.has(item.brand)) return false;
+    } else if (state.category === 'gpu') {
+      if (state.gpuBrands !== null && !state.gpuBrands.has(item.brand)) return false;
     } else if (state.brand !== 'all' && item.brand !== state.brand) {
       return false;
     }
@@ -951,6 +977,7 @@ function getFilteredItems() {
       }
     } else {
       if (!state.gpuTiers.has(item.gpu_tier)) return false;
+      if (state.gpuTensor3Only && (!Number.isFinite(item.tensor_gen) || item.tensor_gen < 3)) return false;
       if (state.gpuBenchOnly) {
         const scoreVal = getGpuMetricValue(item, state.gpuMetric);
         if (!Number.isFinite(scoreVal) || scoreVal <= 0) return false;
@@ -1122,19 +1149,20 @@ function renderFilterControls() {
     )
   );
 
-  // Brand filter (checkboxes for CPU, dropdown for Storage / RAM / GPU)
+  // Brand filter (checkboxes for CPU & GPU, dropdown for Storage / RAM)
   const brandCounts = new Map();
   for (const item of items) {
     if (item.brand) brandCounts.set(item.brand, (brandCounts.get(item.brand) || 0) + 1);
   }
   const sortedBrands = [...brandCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const isCpuBrandChecks = state.category === 'cpu';
-  els.brandSelectWrap.hidden = isCpuBrandChecks;
-  els.brandCheckList.hidden = !isCpuBrandChecks;
-  els.brandMiniActions.hidden = !isCpuBrandChecks;
+  const useBrandChecks = state.category === 'cpu' || state.category === 'gpu';
+  els.brandSelectWrap.hidden = useBrandChecks;
+  els.brandCheckList.hidden = !useBrandChecks;
+  els.brandMiniActions.hidden = !useBrandChecks;
 
-  if (isCpuBrandChecks) {
+  if (useBrandChecks) {
     const allBrandNames = sortedBrands.map(([b]) => b);
+    const brandStateKey = state.category === 'cpu' ? 'cpuBrands' : 'gpuBrands';
     els.brandCheckList.replaceChildren(
       ...sortedBrands.map(([b, cnt]) =>
         makeCheckboxRow({
@@ -1143,13 +1171,13 @@ function renderFilterControls() {
           value: b,
           label: b,
           count: cnt,
-          checked: state.cpuBrands === null || state.cpuBrands.has(b),
+          checked: state[brandStateKey] === null || state[brandStateKey].has(b),
           onChange: (checked) => {
-            if (state.cpuBrands === null) {
-              state.cpuBrands = new Set(allBrandNames);
+            if (state[brandStateKey] === null) {
+              state[brandStateKey] = new Set(allBrandNames);
             }
-            if (checked) state.cpuBrands.add(b);
-            else state.cpuBrands.delete(b);
+            if (checked) state[brandStateKey].add(b);
+            else state[brandStateKey].delete(b);
             state.showAll = false;
             applyAndRender();
           },
@@ -1340,14 +1368,18 @@ function renderFilterControls() {
     els.cpuSocketGroups.replaceChildren(frag);
   } else {
     els.gpuBenchOnly.checked = state.gpuBenchOnly;
+    if (els.gpuTensor3Only) els.gpuTensor3Only.checked = state.gpuTensor3Only;
     let benchCount = 0;
+    let tensor3Count = 0;
     const tierCounts = new Map();
     for (const item of items) {
       const mVal = getGpuMetricValue(item, state.gpuMetric);
       if (Number.isFinite(mVal) && mVal > 0) benchCount++;
+      if (Number.isFinite(item.tensor_gen) && item.tensor_gen >= 3) tensor3Count++;
       if (item.gpu_tier) tierCounts.set(item.gpu_tier, (tierCounts.get(item.gpu_tier) || 0) + 1);
     }
     els.gpuBenchCount.textContent = String(benchCount);
+    if (els.gpuTensor3Count) els.gpuTensor3Count.textContent = String(tensor3Count);
     els.gpuTierList.replaceChildren(
       ...GPU_TIER_OPTIONS.map((t) =>
         makeCheckboxRow({
@@ -1413,6 +1445,7 @@ function resetCategoryFilters() {
   state.retailers = null;
   state.brand = 'all';
   state.cpuBrands = null;
+  state.gpuBrands = null;
   state.iface = 'all';
   state.cmrOnly = false;
   state.dealsOnly = false;
@@ -1428,6 +1461,7 @@ function resetCategoryFilters() {
   state.cpuBenchOnly = false;
   state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
   state.gpuBenchOnly = false;
+  state.gpuTensor3Only = false;
   state.buyingOptions = new Set(['buy_now', 'best_offer', 'auction']);
 }
 
@@ -1908,12 +1942,16 @@ function buildDetailSpecs(item, category) {
   } else {
     add('$/G3D', Number.isFinite(item.price_per_g3d_1k) ? fmtMoney(item.price_per_g3d_1k, item.currency, 2) : '');
     add('$/VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '');
-    add('$/Vulkan', Number.isFinite(item.price_per_gb6_vulkan_1k) ? fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2) : '');
+    add('$/TFLOP', Number.isFinite(item.price_per_tflop) ? fmtMoney(item.price_per_tflop, item.currency, 2) : '');
     add('$', priceText);
+    add('VRAM', item.vram_gb ? `${item.vram_gb} GB${item.vram_type ? ` ${item.vram_type}` : ''}` : '');
+    add('FP16', Number.isFinite(item.fp16_tflops) ? `${item.fp16_tflops} TFLOPS` : '');
+    add('Bandwidth', Number.isFinite(item.vram_bw_gbs) ? `${item.vram_bw_gbs.toLocaleString()} GB/s` : '');
+    add('Tensor cores', formatTensorGen(item.tensor_gen));
+    add('Local LLM fit', estimateLocalLlmFit(item.vram_gb));
     add('PassMark G3D', item.g3d_score ? item.g3d_score.toLocaleString() : '');
     add('GB Vulkan', item.gb6_vulkan ? item.gb6_vulkan.toLocaleString() : '');
     add('GB OpenCL', item.gb6_opencl ? item.gb6_opencl.toLocaleString() : '');
-    add('VRAM', item.vram_gb ? `${item.vram_gb} GB${item.vram_type ? ` ${item.vram_type}` : ''}` : '');
     add('Class', GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier);
     add('TDP', item.gpu_tdp ? `${item.gpu_tdp}W` : '');
     add('Interface', item.interface);
@@ -2248,9 +2286,13 @@ function buildRowElement(item) {
         ? '$/OpenCL'
         : state.gpuMetric === 'vram'
           ? '$/VRAM'
-          : '$/G3D';
+          : state.gpuMetric === 'tflop'
+            ? '$/TFLOP'
+            : '$/G3D';
     const secondaryVal = state.gpuMetric === 'vram' ? item.price_per_g3d_1k : item.price_per_vram_gb;
     const secondaryLabel = state.gpuMetric === 'vram' ? '$/G3D' : '$/VRAM';
+    const tertiaryVal = state.gpuMetric === 'tflop' ? item.price_per_g3d_1k : item.price_per_tflop;
+    const tertiaryLabel = state.gpuMetric === 'tflop' ? '$/G3D' : '$/TFLOP';
 
     addCell({
       label: primaryLabel,
@@ -2273,6 +2315,12 @@ function buildRowElement(item) {
       label: secondaryLabel,
       numeric: true,
       rawValue: secondaryVal ?? '',
+    });
+    addCell({
+      text: Number.isFinite(tertiaryVal) ? fmtMoney(tertiaryVal, item.currency, 2) : '—',
+      label: tertiaryLabel,
+      numeric: true,
+      rawValue: tertiaryVal ?? '',
     });
     addCell({ label: '$', numeric: true, rawValue: item.total_price, build: renderPriceCell });
   }
@@ -2456,7 +2504,9 @@ function renderTableBody(filtered) {
             ? 'Lowest $/OpenCL'
             : state.gpuMetric === 'vram'
               ? 'Lowest $/VRAM'
-              : 'Lowest $/G3D')
+              : state.gpuMetric === 'tflop'
+                ? 'Lowest $/TFLOP'
+                : 'Lowest $/G3D')
         : state.cpuMetric === 'gb6_multi'
           ? 'Lowest $/GB'
           : state.cpuMetric === 'gb6_single'
@@ -2532,7 +2582,9 @@ function renderTableBody(filtered) {
           ? '/OpenCL'
           : state.gpuMetric === 'vram'
             ? '/VRAM'
-            : '/G3D';
+            : state.gpuMetric === 'tflop'
+              ? '/TFLOP'
+              : '/G3D';
       const labelStr = best.gpu_model || best.title;
 
       els.postureBest.textContent = Number.isFinite(metricVal)
@@ -2633,9 +2685,10 @@ function renderXySelectedCard(point) {
 
   const specBits = [];
   if (state.category === 'gpu') {
-    if (item.g3d_score) specBits.push(`G3D ${item.g3d_score.toLocaleString()}`);
-    if (item.gb6_vulkan) specBits.push(`GB ${item.gb6_vulkan.toLocaleString()}`);
     if (item.vram_gb) specBits.push(`${item.vram_gb}GB ${item.vram_type || ''}`.trim());
+    if (item.fp16_tflops) specBits.push(`${item.fp16_tflops} TF`);
+    if (item.vram_bw_gbs) specBits.push(`${item.vram_bw_gbs} GB/s`);
+    if (item.g3d_score) specBits.push(`G3D ${item.g3d_score.toLocaleString()}`);
   } else if (state.category === 'cpu') {
     if (item.passmark_score) specBits.push(`PM ${item.passmark_score.toLocaleString()}`);
     if (item.gb6_multi) specBits.push(`GB ${item.gb6_multi.toLocaleString()}`);
@@ -2813,12 +2866,14 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.retailers = null;
   state.brand = 'all';
   state.cpuBrands = null;
+  state.gpuBrands = null;
   state.iface = 'all';
   state.cmrOnly = false;
   state.cpuSockets = null;
   state.cpuBenchOnly = false;
   state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
   state.gpuBenchOnly = false;
+  state.gpuTensor3Only = false;
   state.xyYMode = null;
   state.xyHiddenSeries.clear();
   state.xySelectedId = null;
@@ -2846,7 +2901,7 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
       : nextCat === 'cpu'
         ? 'CPUs sorted by $/PM and $/GB.'
         : nextCat === 'gpu'
-          ? 'GPUs sorted by $/G3D and $/VRAM.'
+          ? 'GPUs sorted by $/G3D, $/VRAM, and $/TFLOP.'
           : 'Storage sorted by $/TB.';
   }
   document.title = nextCat === 'ram'
@@ -3080,10 +3135,12 @@ function openCompareDialog() {
           : [
               ['$', fmtMoney(item.total_price, item.currency, 2)],
               ['PassMark G3D', item.g3d_score ? `${item.g3d_score.toLocaleString()} (${fmtMoney(item.price_per_g3d_1k, item.currency, 2)}/G3D)` : '—'],
-              ['GB Vulkan', item.gb6_vulkan ? `${item.gb6_vulkan.toLocaleString()} (${fmtMoney(item.price_per_gb6_vulkan_1k, item.currency, 2)}/Vulkan)` : '—'],
-              ['GB OpenCL', item.gb6_opencl ? `${item.gb6_opencl.toLocaleString()} (${fmtMoney(item.price_per_gb6_opencl_1k, item.currency, 2)}/OpenCL)` : '—'],
               ['VRAM', item.vram_gb ? `${item.vram_gb} GB ${item.vram_type || ''}`.trim() : '—'],
               ['$/VRAM', Number.isFinite(item.price_per_vram_gb) ? fmtMoney(item.price_per_vram_gb, item.currency, 2) : '—'],
+              ['FP16', Number.isFinite(item.fp16_tflops) ? `${item.fp16_tflops} TF (${fmtMoney(item.price_per_tflop, item.currency, 2)}/TF)` : '—'],
+              ['Bandwidth', Number.isFinite(item.vram_bw_gbs) ? `${item.vram_bw_gbs.toLocaleString()} GB/s` : '—'],
+              ['Tensor', formatTensorGen(item.tensor_gen) || '—'],
+              ['Local LLM', estimateLocalLlmFit(item.vram_gb) || '—'],
               ['TDP', item.gpu_tdp ? `${item.gpu_tdp}W` : '—'],
               ['Class', GPU_TIER_LABELS[item.gpu_tier] || item.gpu_tier || '—'],
               ['Condition', CONDITION_LABELS[item.condition] || item.condition],
@@ -3161,7 +3218,7 @@ function exportFilteredCsv() {
     : state.category === 'ram'
       ? ['price_per_gb', 'total_price', 'currency', 'capacity_gb', 'kit_label', 'ram_type', 'speed_mts', 'cas_latency', 'ram_form_factor', 'ecc', 'condition', 'brand', 'retailer', 'title', 'url']
       : state.category === 'gpu'
-        ? ['price_per_g3d_1k', 'price_per_gb6_vulkan_1k', 'price_per_gb6_opencl_1k', 'price_per_vram_gb', 'total_price', 'currency', 'g3d_score', 'gb6_vulkan', 'gb6_opencl', 'gpu_model', 'gpu_vendor', 'gpu_tier', 'vram_gb', 'vram_type', 'gpu_tdp', 'condition', 'retailer', 'title', 'url']
+        ? ['price_per_g3d_1k', 'price_per_vram_gb', 'price_per_tflop', 'price_per_gb6_vulkan_1k', 'price_per_gb6_opencl_1k', 'total_price', 'currency', 'g3d_score', 'fp16_tflops', 'vram_bw_gbs', 'tensor_gen', 'gb6_vulkan', 'gb6_opencl', 'gpu_model', 'gpu_vendor', 'gpu_tier', 'vram_gb', 'vram_type', 'gpu_tdp', 'condition', 'retailer', 'title', 'url']
         : ['price_per_passmark_1k', 'price_per_gb6_1k', 'price_per_gb6_single_1k', 'total_price', 'currency', 'passmark_score', 'gb6_multi', 'gb6_single', 'cpu_model', 'cpu_socket', 'cpu_cores', 'cpu_threads', 'cpu_tdp', 'condition', 'brand', 'retailer', 'title', 'url'];
   const lines = [headers.join(',')];
   for (const row of sorted) {
@@ -3396,6 +3453,12 @@ function wireEvents() {
     applyAndRender();
   });
 
+  els.gpuTensor3Only?.addEventListener('change', () => {
+    state.gpuTensor3Only = els.gpuTensor3Only.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
   els.xyYSelect.addEventListener('change', () => {
     state.xyYMode = els.xyYSelect.value;
     renderXyScatter(lastScatterFiltered);
@@ -3452,7 +3515,8 @@ function wireEvents() {
     } else if (grp === 'retailer') {
       state.retailers = mode === 'all' ? null : new Set();
     } else if (grp === 'brand') {
-      state.cpuBrands = mode === 'all' ? null : new Set();
+      if (state.category === 'gpu') state.gpuBrands = mode === 'all' ? null : new Set();
+      else state.cpuBrands = mode === 'all' ? null : new Set();
     } else if (grp === 'disk_type') {
       state.diskTypes = mode === 'all' ? new Set(ALL_DISK_TYPE_IDS) : new Set();
     } else if (grp === 'ram_type') {
@@ -3540,7 +3604,7 @@ async function boot() {
       : state.category === 'cpu'
         ? 'CPUs sorted by $/PM and $/GB.'
         : state.category === 'gpu'
-          ? 'GPUs sorted by $/G3D and $/VRAM.'
+          ? 'GPUs sorted by $/G3D, $/VRAM, and $/TFLOP.'
           : 'Storage sorted by $/TB.';
   }
 
@@ -3554,7 +3618,7 @@ async function boot() {
     els.tableBody.replaceChildren();
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 10;
+    td.colSpan = getActiveColumns().length + 1;
     td.className = 'empty-cell';
     td.textContent = `Failed to load listings: ${err.message}`;
     tr.append(td);

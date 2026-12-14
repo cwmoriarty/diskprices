@@ -313,12 +313,19 @@
           </div>
         </details>
 
-        <details class="filter-section" data-cat-filter="gpu" hidden>
+        <details class="filter-section" data-cat-filter="gpu" open hidden>
           <summary class="filter-head">
-            <span class="nav-group-label">Benchmarks</span>
+            <span class="nav-group-label">Benchmarks &amp; ML</span>
           </summary>
           <div class="filter-body">
             <div class="check-list">
+              <label class="filter-check-row" for="gpu-tensor3-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-tensor3-only">
+                  <span class="check-row-label">Tensor cores (Gen 3+)</span>
+                </span>
+                <span class="check-row-count tabular" id="gpu-tensor3-count">0</span>
+              </label>
               <label class="filter-check-row" for="gpu-bench-only">
                 <span class="check-row-left">
                   <input type="checkbox" class="chk" id="gpu-bench-only">
@@ -586,7 +593,7 @@
         <details class="tool-disclosure guide-disclosure" id="guide-details">
           <summary class="tool-disclosure-summary">
             <span>Buying Guide</span>
-            <span class="meta-pill">CMR · RAID · Condition · ECC</span>
+            <span class="meta-pill">CMR · RAID · Condition · ECC · Local LLM</span>
           </summary>
           <div class="disclosure-body">
             <div class="guide-grid">
@@ -605,6 +612,10 @@
               <article class="guide-card">
                 <h3>RAM &amp; ECC Fit</h3>
                 <p>Desktops take UDIMM and laptops take SO-DIMM. Server RDIMM and LRDIMM kits require ECC-capable workstation or server boards and cannot mix with unbuffered modules.</p>
+              </article>
+              <article class="guide-card">
+                <h3>Local LLM VRAM &amp; $/TFLOP</h3>
+                <p>In 4-bit quantization (Q4_K_M), 70B models need ~40 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Filter by Tensor cores (Gen 3+) for native BF16/FP16 inference speed, and compare $/VRAM and $/TFLOP.</p>
               </article>
             </div>
           </div>

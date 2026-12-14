@@ -18,7 +18,31 @@ export function getGpuMetricValue(item, gpuMetric = 'g3d') {
   if (gpuMetric === 'gb6_vulkan') return item.price_per_gb6_vulkan_1k;
   if (gpuMetric === 'gb6_opencl') return item.price_per_gb6_opencl_1k;
   if (gpuMetric === 'vram') return item.price_per_vram_gb;
+  if (gpuMetric === 'tflop') return item.price_per_tflop;
   return item.price_per_g3d_1k;
+}
+
+export function estimateLocalLlmFit(vramGb) {
+  const v = Number(vramGb);
+  if (!Number.isFinite(v) || v <= 0) return '';
+  if (v >= 80) return '70B Q8 / 120B+ Q4';
+  if (v >= 40) return '70B Q4';
+  if (v >= 20) return '30B–32B Q4';
+  if (v >= 12) return '13B–14B Q4';
+  if (v >= 8) return '7B–8B Q4';
+  return 'Small / Embeddings';
+}
+
+export function formatTensorGen(tensorGen) {
+  if (tensorGen == null) return '';
+  const n = Number(tensorGen);
+  if (!Number.isFinite(n)) return '';
+  if (n >= 5) return 'Gen 5 (FP4/FP8/BF16)';
+  if (n === 4) return 'Gen 4 (FP8/BF16)';
+  if (n === 3) return 'Gen 3 (BF16/TF32)';
+  if (n === 2) return 'Gen 2 (FP16)';
+  if (n === 1) return 'Gen 1 (FP16)';
+  return 'None (no Tensor hw)';
 }
 
 export function buildPeerMedians(items, category, metricKey = 'passmark') {

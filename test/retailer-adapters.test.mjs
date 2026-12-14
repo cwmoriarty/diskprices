@@ -12,6 +12,8 @@ import {
   normalizeImpactItem,
 } from '../src/adapters/impact.mjs';
 import { getAllAdapters } from '../src/adapters/index.mjs';
+import { normalizeTechMikeProduct } from '../src/adapters/techmikeny.mjs';
+import { parseBigCommerceCards } from '../src/adapters/bigcommerce.mjs';
 
 test('decodeXmlEntities decodes XML entities and CDATA sections', () => {
   assert.equal(decodeXmlEntities('<![CDATA[WD &amp; Seagate 18TB &quot;Exos&quot;]]>'), 'WD & Seagate 18TB "Exos"');
@@ -186,4 +188,68 @@ test('Newegg and Impact adapters register cleanly in batch 3 without exposing un
   const configuredImpact = createImpactAdapters({ IMPACT_ACCOUNT_SID: 'IR123', IMPACT_AUTH_TOKEN: 'tok' });
   assert.equal(configuredImpact.length, IMPACT_RETAILERS.length);
   assert.equal(configuredImpact.every((a) => a.isConfigured()), true);
+});
+
+test('TechMikeNY Agent API and BigCommerce (PCSP / Unix Surplus) parsers normalize GPUs and CPUs cleanly', () => {
+  const tmGpu = normalizeTechMikeProduct(
+    {
+      handle: 'nvidia-tesla-t4-16gb',
+      title: 'Nvidia Tesla T4 16GB GDDR6 70W PCIe 3.0 x16 HHHL Single-Slot GPU',
+      description: 'vRAM Capacity: 16GB',
+      productType: 'Video Graphics Adapter',
+      url: 'https://techmikeny.com/products/nvidia-tesla-t4-16gb',
+      available: true,
+      price: { amount: '899.95', currency: 'USD' },
+      image: { url: 'https://cdn.shopify.com/s/files/1/0006/t4.jpg' },
+      warranty: { years: 1 },
+      variants: [{ sku: 'TESLA_T4', available: true, price: { amount: '899.95' } }],
+    },
+    { category: 'gpu' }
+  );
+  assert.ok(tmGpu);
+  assert.equal(tmGpu.retailer, 'techmikeny');
+  assert.equal(tmGpu.gpu_model, 'NVIDIA Tesla T4');
+  assert.equal(tmGpu.vram_gb, 16);
+  assert.equal(tmGpu.fp16_tflops, 65);
+  assert.equal(tmGpu.tensor_gen, 2);
+  assert.equal(tmGpu.warranty, '1 yr');
+  assert.ok(tmGpu.image_url.includes('width=400'));
+
+  const tmCpu = normalizeTechMikeProduct(
+    {
+      handle: 'xeon-e5-2680-v3',
+      title: 'SR1XP Intel Xeon E5-2680 V3 2.50Ghz 12-Core 120W Haswell Processor LGA 2011',
+      productType: 'Server Processors',
+      url: 'https://techmikeny.com/products/xeon-e5-2680-v3',
+      available: true,
+      price: { amount: '4.95', currency: 'USD' },
+      variants: [{ sku: 'SR1XP', available: true }],
+    },
+    { category: 'cpu' }
+  );
+  assert.ok(tmCpu);
+  assert.equal(tmCpu.cpu_model, 'Xeon E5-2680 v3');
+  assert.equal(tmCpu.cpu_cores, 12);
+
+  const sampleBcHtml = `
+    <article class="card pcsp-snippet" data-entity-id="1823405" data-sku="HGP0F" data-name="Dell - NVIDIA RTX A4000 - 16GB GDDR6 Graphics Card - Used (HGP0F)" data-product-brand="Dell" data-product-price="1009.79">
+      <figure><a href="https://pcserverandparts.com/dell-rtx-a4000/"><img src="https://cdn11.bigcommerce.com/a4000.jpg"></a></figure>
+      <a href="/cart.php?action=add&product_id=1823405">Add to Cart</a>
+    </article>
+    <article class="card" data-entity-id="999" data-name="Sold Out GPU" data-product-price="500">
+      <a href="/sold-out/"><img src="https://cdn11.bigcommerce.com/x.jpg"></a>
+      <span>Out of Stock</span>
+    </article>
+  `;
+  const cards = parseBigCommerceCards(sampleBcHtml, { host: 'pcserverandparts.com' });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].externalId, '1823405');
+  assert.equal(cards[0].price, 1009.79);
+  assert.equal(cards[0].imageUrl, 'https://cdn11.bigcommerce.com/a4000.jpg');
+
+  const all = getAllAdapters({});
+  for (const slug of ['techmikeny', 'pcserverandparts', 'unixsurplus']) {
+    const adapter = all.find((a) => a.slug === slug);
+    assert.ok(adapter && adapter.batch === 2 && adapter.isConfigured(), `Expected batch-2 configured adapter: ${slug}`);
+  }
 });

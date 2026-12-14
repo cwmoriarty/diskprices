@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseGpuListing } from '../src/parsers/gpu.mjs';
-import { buildPeerMedians, computeMarketBreakdown, getGpuMetricValue, getPeerDiscountPct } from '../public/planner.mjs';
+import {
+  buildPeerMedians,
+  computeMarketBreakdown,
+  estimateLocalLlmFit,
+  formatTensorGen,
+  getGpuMetricValue,
+  getPeerDiscountPct,
+} from '../public/planner.mjs';
 
 test('GPU parser extracts desktop RTX/Radeon/Arc specs and computes $/1k G3D, GB6, and $/GB VRAM', () => {
   const rtx = parseGpuListing({
@@ -114,4 +121,53 @@ test('GPU peer medians and market breakdown compute per-class discounts', () => 
   const breakdown = computeMarketBreakdown(items, 'gpu', { desktop: 'Desktop', workstation: 'Workstation' }, 'g3d');
   assert.equal(breakdown[0].key, 'desktop');
   assert.equal(breakdown[0].min, 15);
+});
+
+test('GPU parser enriches FP16 TFLOPS, memory bandwidth, Tensor gen, $/TFLOP, and local LLM fit', () => {
+  const rtx3090 = parseGpuListing({
+    retailer: 'techmikeny',
+    retailerName: 'TechMikeNY',
+    externalId: 'ml-3090',
+    title: 'NVIDIA GeForce RTX 3090 24GB GDDR6X PCIe 4.0 GPU',
+    price: 712,
+    url: 'https://techmikeny.com/products/rtx-3090',
+  });
+  assert.ok(rtx3090);
+  assert.equal(rtx3090.fp16_tflops, 35.6);
+  assert.equal(rtx3090.vram_bw_gbs, 936);
+  assert.equal(rtx3090.tensor_gen, 3);
+  assert.equal(rtx3090.price_per_tflop, 20);
+  assert.equal(getGpuMetricValue(rtx3090, 'tflop'), 20);
+  assert.equal(estimateLocalLlmFit(rtx3090.vram_gb), '30B–32B Q4');
+  assert.equal(formatTensorGen(rtx3090.tensor_gen), 'Gen 3 (BF16/TF32)');
+
+  const p40 = parseGpuListing({
+    retailer: 'unixsurplus',
+    retailerName: 'Unix Surplus',
+    externalId: 'ml-p40',
+    title: 'NVIDIA Tesla P40 24GB GDDR5 PCIe 3.0 Accelerator',
+    price: 236,
+    url: 'https://unixsurplus.com/tesla-p40/',
+  });
+  assert.ok(p40);
+  assert.equal(p40.fp16_tflops, 11.8);
+  assert.equal(p40.vram_bw_gbs, 346);
+  assert.equal(p40.tensor_gen, 0);
+  assert.equal(p40.price_per_tflop, 20);
+  assert.equal(formatTensorGen(p40.tensor_gen), 'None (no Tensor hw)');
+
+  const proVii = parseGpuListing({
+    retailer: 'unixsurplus',
+    retailerName: 'Unix Surplus',
+    externalId: 'ml-provii',
+    title: 'AMD Radeon Pro VII 16GB HBM2 Workstation GPU',
+    price: 350,
+    url: 'https://unixsurplus.com/radeon-pro-vii/',
+  });
+  assert.ok(proVii);
+  assert.equal(proVii.gpu_model, 'AMD Radeon PRO VII');
+  assert.equal(proVii.vram_bw_gbs, 1024);
+  assert.equal(proVii.fp16_tflops, 26.5);
+  assert.equal(estimateLocalLlmFit(80), '70B Q8 / 120B+ Q4');
+  assert.equal(estimateLocalLlmFit(48), '70B Q4');
 });

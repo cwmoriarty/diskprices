@@ -93,6 +93,10 @@ const LISTINGS_DDL = `
     price_per_gb6_opencl_1k REAL,
     price_per_gb6_vulkan_1k REAL,
     price_per_vram_gb REAL,
+    fp16_tflops REAL,
+    vram_bw_gbs INTEGER,
+    tensor_gen INTEGER,
+    price_per_tflop REAL,
 
     updated_at TEXT NOT NULL
   );
@@ -190,6 +194,10 @@ export function initSchema(db) {
     ['price_per_gb6_opencl_1k', 'REAL'],
     ['price_per_gb6_vulkan_1k', 'REAL'],
     ['price_per_vram_gb', 'REAL'],
+    ['fp16_tflops', 'REAL'],
+    ['vram_bw_gbs', 'INTEGER'],
+    ['tensor_gen', 'INTEGER'],
+    ['price_per_tflop', 'REAL'],
   ];
   for (const [name, typeDef] of migrations) {
     if (!cols.has(name)) {
@@ -271,6 +279,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       gpu_model, gpu_vendor, gpu_partner, gpu_tier, vram_gb, vram_type, gpu_tdp,
       g3d_score, gb6_opencl, gb6_vulkan,
       price_per_g3d_1k, price_per_gb6_opencl_1k, price_per_gb6_vulkan_1k, price_per_vram_gb,
+      fp16_tflops, vram_bw_gbs, tensor_gen, price_per_tflop,
       updated_at
     ) VALUES (
       @id, @category, @retailer, @retailer_name, @locale, @currency,
@@ -285,6 +294,7 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
       @gpu_model, @gpu_vendor, @gpu_partner, @gpu_tier, @vram_gb, @vram_type, @gpu_tdp,
       @g3d_score, @gb6_opencl, @gb6_vulkan,
       @price_per_g3d_1k, @price_per_gb6_opencl_1k, @price_per_gb6_vulkan_1k, @price_per_vram_gb,
+      @fp16_tflops, @vram_bw_gbs, @tensor_gen, @price_per_tflop,
       @updated_at
     )
   `);
@@ -371,6 +381,10 @@ export function replaceRetailerListings(db, retailerSlug, rows) {
         price_per_gb6_opencl_1k: row.price_per_gb6_opencl_1k ?? null,
         price_per_gb6_vulkan_1k: row.price_per_gb6_vulkan_1k ?? null,
         price_per_vram_gb: row.price_per_vram_gb ?? null,
+        fp16_tflops: row.fp16_tflops ?? null,
+        vram_bw_gbs: row.vram_bw_gbs ?? null,
+        tensor_gen: row.tensor_gen ?? null,
+        price_per_tflop: row.price_per_tflop ?? null,
         updated_at: row.updated_at ?? new Date().toISOString(),
       });
     }

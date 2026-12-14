@@ -178,7 +178,7 @@ export function parseCpuListing(raw) {
       && !/\b(bundle|combo|motherboard|rtx|gaming\s*pc|liquid\s*cooler)\b/i.test(title);
     if (!isBoxedWithStockCooler) return null;
   }
-  if (/\b(desktop|laptop|server|motherboard|cooler|heatsink)\b/i.test(productType) && !/\b(cpu|processor)\b/i.test(productType)) {
+  if (/\b(desktop|laptop|server|motherboard|cooler|heatsink)\b/i.test(productType) && !/\b(cpus?|processors?)\b/i.test(productType)) {
     return null;
   }
   if (!CPU_SIGNAL_RE.test(`${title} ${productType} ${tags}`)) return null;

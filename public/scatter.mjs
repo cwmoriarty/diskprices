@@ -23,9 +23,11 @@ export function getScatterYOptions(category) {
   if (category === 'gpu') {
     return [
       { id: 'g3d', label: 'PassMark G3D Mark' },
+      { id: 'vram', label: 'VRAM (GB)' },
+      { id: 'fp16', label: 'FP16 TFLOPS' },
+      { id: 'bw', label: 'Memory BW (GB/s)' },
       { id: 'gb6_vulkan', label: 'Geekbench 6 Vulkan' },
       { id: 'gb6_opencl', label: 'Geekbench 6 OpenCL' },
-      { id: 'vram', label: 'VRAM (GB)' },
     ];
   }
   if (category === 'cpu') {
@@ -83,6 +85,13 @@ function extractYMetric(item, category, yMode) {
     }
     if (yMode === 'vram') {
       return { y: item.vram_gb, yLabel: 'VRAM (GB)', unitFmt: (p) => `$${p.toFixed(2)}/VRAM`, ratio: item.price_per_vram_gb };
+    }
+    if (yMode === 'fp16') {
+      return { y: item.fp16_tflops, yLabel: 'FP16 TFLOPS', unitFmt: (p) => `$${p.toFixed(2)}/TFLOP`, ratio: item.price_per_tflop };
+    }
+    if (yMode === 'bw') {
+      const ratio = item.vram_bw_gbs > 0 ? (item.total_price / item.vram_bw_gbs) * 100 : null;
+      return { y: item.vram_bw_gbs, yLabel: 'Memory BW (GB/s)', unitFmt: (p) => `$${p.toFixed(2)}/100 GB/s`, ratio };
     }
     return { y: item.g3d_score, yLabel: 'PassMark G3D Mark', unitFmt: (p) => `$${p.toFixed(2)}/G3D`, ratio: item.price_per_g3d_1k };
   }
@@ -197,6 +206,12 @@ export function fmtCompactAxisVal(v, kind = 'number') {
   }
   if (kind === 'gb') {
     return `${Math.round(v)} GB`;
+  }
+  if (kind === 'tflop') {
+    return `${v >= 100 ? Math.round(v) : Number(v.toFixed(1))} TF`;
+  }
+  if (kind === 'bw') {
+    return `${Math.round(v)} GB/s`;
   }
   if (v >= 100000) return `${Math.round(v / 1000)}k`;
   if (v >= 10000) return `${(v / 1000).toFixed(0)}k`;
@@ -388,7 +403,11 @@ export function renderScatterSvg({
     ? 'tb'
     : (category === 'ram' && yMode === 'capacity') || (category === 'gpu' && yMode === 'vram')
       ? 'gb'
-      : 'number';
+      : category === 'gpu' && yMode === 'fp16'
+        ? 'tflop'
+        : category === 'gpu' && yMode === 'bw'
+          ? 'bw'
+          : 'number';
 
   // Grid & axes
   const gridGroup = svgEl('g', { class: 'xy-grid' });
