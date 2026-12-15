@@ -88,6 +88,9 @@ test('GPU parser rejects multi-GPU racks, baseboards, waterblocks, risers, and a
     { title: 'EK-Quantum Vector2 RTX 4090 Water Block Backplate', price: 189.99 },
     { title: 'PCIe 4.0 x16 Vertical GPU Riser Cable Bracket', price: 39.99 },
     { title: 'Custom Gaming PC with NVIDIA RTX 5080 and Ryzen 7 9800X3D', price: 2999 },
+    { title: 'NVIDIA TESLA p40 m40 K80 graphics card heat dissipation modification', price: 45 },
+    { title: 'Dell Precision 7560 8GB GDDR6 nVidia RTX A4000 Video Card Graphics GPU RRCT6', price: 160 },
+    { title: 'Clevo NVIDIA RTX 2080 8GB MXM 3.1 GPU N18E-G3', price: 390 },
   ];
   for (const item of badTitles) {
     assert.equal(

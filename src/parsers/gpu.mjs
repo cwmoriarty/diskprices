@@ -2,7 +2,7 @@ import { cleanTitle, normalizeCondition, parseWarranty, roundPrice, sanitizeImag
 import { estimateLlmTokPerSec, lookupGpuBenchmark } from '../data/gpu-benchmarks.mjs';
 
 const EXCLUDE_GPU_RE =
-  /\b(water\s*block|waterblock|gpu\s*block|backplate|riser\s*card|pcie\s*riser|gpu\s*riser|gpu\s*bracket|support\s*bracket|anti[-\s]?sag|vertical\s*mount|power\s*cable|12vhpwr|16[-\s]?pin\s*cable|adapter\s*cable|mezzanine\s+gpu\s+adapter|gpu\s+adapter|nvlink\s*bridge|sli\s*bridge|replacement\s*fan|cooling\s*fan|shroud|heatsink\s*only|thermal\s*pad|egpu\s*enclosure|thunderbolt\s*enclosure|docking\s*station|gpu\s*rack|compute\s*nodes?|baseboard|gpu\s*server|server\s*chassis|barebone|workstation\s*pc|gaming\s*pc|desktop\s*pc|laptop|notebook|motherboard|power\s*supply|\d+x\s*(a100|h100|h200|l40|rtx|v100))\b/i;
+  /\b(water\s*block|waterblock|gpu\s*block|backplate|riser\s*card|pcie\s*riser|gpu\s*riser|gpu\s*bracket|support\s*bracket|anti[-\s]?sag|vertical\s*mount|power\s*cable|12vhpwr|16[-\s]?pin\s*cable|adapter\s*cable|mezzanine\s+gpu\s+adapter|gpu\s+adapter|nvlink\s*bridge|sli\s*bridge|replacement\s*fan|cooling\s*fan|heat\s*dissipation|cooling\s*(?:mod|kit|shroud)|fan\s*(?:mod|shroud|kit|replacement)|modification|cooler\s*only|shroud|heatsink\s*only|thermal\s*pad|dummy\s*card|mxm(?:\s*3\.\d)?|dgff|mobile\s+gpu|laptop\s+gpu|precision\s+7\d{3}|zbook\s+\d+|clevo|egpu\s*enclosure|thunderbolt\s*enclosure|docking\s*station|gpu\s*rack|compute\s*nodes?|baseboard|gpu\s*server|server\s*chassis|barebone|workstation\s*pc|gaming\s*pc|desktop\s*pc|laptop|notebook|motherboard|power\s*supply|\d+x\s*(a100|h100|h200|l40|rtx|v100))\b/i;
 
 const BOARD_PARTNERS = [
   ['ASUS', /\b(asus|rog\s+strix|rog\s+matrix|tuf\s+gaming|proart|dual\s+rtx)\b/i],

@@ -6,7 +6,7 @@ const REJECT_TITLE_RE = new RegExp([
   '\\b(adapter|converter|cable|cord|dock|docking\\s+station|duplicator|cloner)\\b',
   '\\b(card\\s+reader|usb\\s+hub|multi-port\\s+hub|charger|power\\s+adapter|power\\s+supply)\\b',
   '\\b(heatsink\\s+only|thermal\\s+pad|cooling\\s+fan|handheld\\s+fan|earbuds|speaker)\\b',
-  '\\b(carrying\\s+case|travel\\s+case|protective\\s+case|sleeve|pouch|bag|sticker)\\b',
+  '\\b(carrying\\s+case|travel\\s+case|protective\\s+case|hard\\s*disk\\s+case|hdd\\s+case|ssd\\s+case|drive\\s+case|disk\\s+case|sleeve|pouch|bag|sticker)\\b',
   '\\b(raid\\s+controller|hba\\s+card|pcie\\s+card|riser\\s+card|network\\s+card|nic)\\b',
   '\\b(diskless|empty\\s+bay|no\\s+drive|drives?\\s+not\\s+included|barebone|chassis)\\b',
   '\\b(tray\\s+only|caddy\\s+only|replacement\\s+tray|hard\\s+drive\\s+tray)\\b',
@@ -269,6 +269,15 @@ export function parseStorageListing(raw) {
   }
 
   const meta = DISK_TYPE_MAP.get(diskType);
+  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $41 16TB unbranded portable SSDs)
+  if (meta.technology === 'SSD' && capacityGb >= 2000 && pricePerTb < 28) {
+    return null;
+  }
+  // Reject multi-option variation titles listing 3+ distinct TB sizes (e.g. "1TB 2TB 4TB")
+  const distinctTbSizes = new Set([...scrubCapacityNoise(title).matchAll(/\b(\d+(?:\.\d+)?)\s*tb\b/gi)].map((m) => m[1]));
+  if (distinctTbSizes.size >= 3) {
+    return null;
+  }
   const condition = normalizeCondition(
     `${raw.condition || ''} ${title} ${tags}`,
     raw.defaultCondition || 'new'
