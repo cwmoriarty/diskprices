@@ -2823,6 +2823,11 @@ dialog.modal::backdrop {
   filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.95)) drop-shadow(0 0 2px rgba(248, 113, 113, 0.8));
 }
 
+.xy-dot.is-edge {
+  stroke-dasharray: 2 1.5;
+  stroke-width: 1.5;
+}
+
 .xy-dot.is-marked {
   stroke: var(--impact);
   stroke-width: 1.75;

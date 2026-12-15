@@ -290,24 +290,7 @@ export function buildScatterModel(items, {
     };
   }
 
-  const xs = allPoints.map((p) => p.x).sort((a, b) => a - b);
-  const medianX = computeMedian(xs) || xs[0];
-  const rawMaxX = xs[xs.length - 1];
-  const pRefIdx = Math.min(xs.length - 2, Math.max(0, Math.floor((xs.length - 1) * 0.92)));
-  const pRefX = xs[pRefIdx] ?? rawMaxX;
-  const hasExtremeOutliers = xs.length >= 10 && rawMaxX > Math.max(medianX * 4, pRefX * 1.8);
-
   let points = allPoints;
-  let clippedCount = 0;
-  if (clipOutliers && !logX && hasExtremeOutliers) {
-    const cap = pRefX * 1.15;
-    points = allPoints.filter((p) => p.x <= cap);
-    clippedCount = allPoints.length - points.length;
-    if (points.length < 4) {
-      points = allPoints;
-      clippedCount = 0;
-    }
-  }
 
   // Median value ray (y / x) — points above-left beat market median
   const slopes = points.map((p) => p.y / p.x);
@@ -363,7 +346,19 @@ export function buildScatterModel(items, {
     frontierIds = new Set(frontier.map((p) => p.id));
   }
 
+  // If fewer than 10% of plotted dots sit above a price point, cap the X-axis there and pin them to the far right edge
+  const plotXs = points.map((p) => p.x).sort((a, b) => a - b);
+  const rawMaxX = plotXs[plotXs.length - 1];
+  const maxAboveCount = Math.floor((plotXs.length - 1) * 0.1);
+  const cutIdx = Math.max(0, plotXs.length - 1 - maxAboveCount);
+  const p90X = plotXs[cutIdx] ?? rawMaxX;
+  const hasExtremeOutliers = maxAboveCount >= 1 && rawMaxX > p90X;
+
+  let clippedCount = 0;
   for (const pt of points) {
+    const isEdge = Boolean(clipOutliers && !logX && hasExtremeOutliers && pt.x > p90X);
+    pt.clamped = isEdge;
+    if (isEdge) clippedCount += 1;
     const slope = pt.y / pt.x;
     if (frontierIds.has(pt.id) || (medianSlope && slope >= medianSlope * 1.15)) {
       pt.valueTier = 'great';
@@ -374,7 +369,9 @@ export function buildScatterModel(items, {
     }
   }
 
-  const visXs = points.map((p) => p.x);
+  const inChartPoints = points.filter((p) => !p.clamped);
+  const scalePoints = inChartPoints.length > 0 ? inChartPoints : points;
+  const visXs = scalePoints.map((p) => p.x);
   const visYs = points.map((p) => p.y);
   const minXRaw = Math.min(...visXs);
   const maxXRaw = Math.max(...visXs);
@@ -385,6 +382,10 @@ export function buildScatterModel(items, {
   const xMax = logX ? maxXRaw * 1.15 : maxXRaw + Math.max(10, (maxXRaw - minXRaw) * 0.06);
   const yMin = 0;
   const yMax = maxYRaw * 1.08;
+
+  // Keep the frontier line inside the chart scale (exclude far-edge clamped points from the polyline)
+  frontier = computeParetoFrontier(inChartPoints);
+  frontierIds = new Set(frontier.map((p) => p.id));
 
   return {
     points,
@@ -602,7 +603,7 @@ export function renderScatterSvg({
   const placedLabels = [];
 
   for (const pt of ordered) {
-    const cx = mapX(pt.x);
+    const cx = pt.clamped ? pad.left + plotW : mapX(pt.x);
     const cy = mapY(pt.y);
     const isFrontier = model.frontierIds.has(pt.id);
     const isSelected = pt.id === selectedId;
@@ -613,6 +614,7 @@ export function renderScatterSvg({
     const r = isSelected ? 6.5 : isFrontier ? 5.2 : 4.2;
     const classes = ['xy-dot', seriesCls];
     if (isFrontier) classes.push('is-frontier');
+    if (pt.clamped) classes.push('is-edge');
     if (pt.valueTier === 'great') classes.push('is-great-value');
     else if (pt.valueTier === 'bad') classes.push('is-bad-value');
     if (isSelected) classes.push('is-selected');

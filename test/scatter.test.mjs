@@ -35,7 +35,9 @@ test('buildScatterModel handles GPU, CPU, RAM, and Storage modes + outlier trimm
   const clipped = buildScatterModel(gpus, { category: 'gpu', yMode: 'g3d', clipOutliers: true, logX: false });
   assert.equal(clipped.hasExtremeOutliers, true);
   assert.equal(clipped.clippedCount, 1);
-  assert.equal(clipped.points.length, 13);
+  assert.equal(clipped.points.length, 14);
+  assert.equal(clipped.points.filter((p) => p.clamped).length, 1);
+  assert.ok(clipped.xMax < 2000);
   assert.ok(clipped.frontier.length >= 2);
   assert.equal(clipped.seriesList.length, 2);
 
