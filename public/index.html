@@ -101,16 +101,16 @@
           <button type="button" class="link-btn" id="reset-filters-btn">Reset all</button>
         </div>
 
-        <details class="filter-section" data-cat-filter="storage">
+        <details class="filter-section" data-cat-filter="storage" open>
           <summary class="filter-head">
             <span class="nav-group-label">Interface</span>
           </summary>
           <div class="filter-body">
-            <div class="select-stack">
-              <select id="interface-select" aria-label="Filter by interface">
-                <option value="all">Interface: Any</option>
-              </select>
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="interface" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="interface" data-mode="none">None</button>
             </div>
+            <div class="check-list" id="interface-list"></div>
           </div>
         </details>
 
@@ -160,7 +160,7 @@
           </div>
         </details>
 
-        <details class="filter-section" data-cat-filter="ram" hidden>
+        <details class="filter-section" data-cat-filter="ram" open hidden>
           <summary class="filter-head">
             <span class="nav-group-label">Generation</span>
           </summary>

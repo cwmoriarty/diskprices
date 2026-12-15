@@ -86,6 +86,18 @@ const RAM_TYPE_OPTIONS = [
   { id: 'ddr2', label: 'DDR2' },
 ];
 
+const DEFAULT_INTERFACES = ['SATA', 'SAS', 'NVMe', 'PCIe 5.0', 'PCIe 4.0', 'PCIe 3.0'];
+const DEFAULT_RAM_TYPES = ['ddr5', 'ddr4'];
+const DEFAULT_CPU_SOCKETS = ['AM5', 'AM4', 'LGA1851', 'LGA1700'];
+
+function setEqualsList(setVal, list) {
+  if (!setVal || setVal.size !== list.length) return false;
+  for (const item of list) {
+    if (!setVal.has(item)) return false;
+  }
+  return true;
+}
+
 const RAM_FF_OPTIONS = [
   { id: 'udimm', label: 'Desktop (UDIMM)' },
   { id: 'sodimm', label: 'Laptop (SO-DIMM)' },
@@ -292,7 +304,7 @@ const state = {
   brand: 'all',
   cpuBrands: null,
   gpuBrands: null,
-  iface: 'all',
+  ifaces: new Set(DEFAULT_INTERFACES),
   driveKind: 'all',
   cmrOnly: false,
   hideArrayPulls: false,
@@ -311,14 +323,14 @@ const state = {
   gpuMaxCards: 0,
   gpuPlannerSortCost: true,
   diskTypes: new Set(ALL_DISK_TYPE_IDS),
-  ramTypes: new Set(RAM_TYPE_OPTIONS.map((r) => r.id)),
+  ramTypes: new Set(DEFAULT_RAM_TYPES),
   ramFormFactors: new Set(RAM_FF_OPTIONS.map((r) => r.id)),
   ecc: 'all',
   minSpeed: 0,
   kit: 'all',
   cpuMetric: 'passmark',
   cpuBenchOnly: false,
-  cpuSockets: null,
+  cpuSockets: new Set(DEFAULT_CPU_SOCKETS),
   gpuMetric: 'g3d',
   gpuBenchOnly: false,
   gpuTensor3Only: false,
@@ -414,7 +426,7 @@ const els = {
   brandSelectWrap: document.getElementById('brand-select-wrap'),
   brandSelect: document.getElementById('brand-select'),
   brandCheckList: document.getElementById('brand-check-list'),
-  interfaceSelect: document.getElementById('interface-select'),
+  interfaceList: document.getElementById('interface-list'),
   driveKindSelect: document.getElementById('drive-kind-select'),
   cmrOnly: document.getElementById('cmr-only'),
   cmrCount: document.getElementById('cmr-count'),
@@ -804,7 +816,8 @@ function readStateFromUrl() {
     state.ramFormFactors = new Set(params.get('ram_ff').split(',').filter(Boolean));
   }
   if (params.has('sockets')) {
-    state.cpuSockets = new Set(params.get('sockets').split(',').filter(Boolean));
+    const rawSockets = params.get('sockets');
+    state.cpuSockets = rawSockets === 'all' ? null : new Set(rawSockets.split(',').filter(Boolean));
   }
   const metric = params.get('metric');
   state.cpuMetric = (metric === 'gb6_multi' || metric === 'gb6_single') ? metric : 'passmark';
@@ -835,7 +848,10 @@ function readStateFromUrl() {
     state.cpuBrands = null;
     state.gpuBrands = null;
   }
-  state.iface = params.get('iface') || 'all';
+  if (params.has('iface')) {
+    const rawIface = params.get('iface');
+    state.ifaces = rawIface === 'all' ? null : new Set(rawIface.split(',').filter(Boolean));
+  }
   state.driveKind = params.get('kind') || 'all';
   if (params.has('cmr')) state.cmrOnly = params.get('cmr') === '1';
   if (params.has('no_array')) state.hideArrayPulls = params.get('no_array') === '1';
@@ -901,7 +917,11 @@ function writeStateToUrl() {
   if (state.dealsOnly) params.set('deals', '1');
   if (state.savedOnly) params.set('saved', '1');
   if (state.category === 'storage') {
-    if (state.iface !== 'all') params.set('iface', state.iface);
+    if (state.ifaces === null) {
+      params.set('iface', 'all');
+    } else if (!setEqualsList(state.ifaces, DEFAULT_INTERFACES)) {
+      params.set('iface', [...state.ifaces].join(','));
+    }
     if (state.driveKind !== 'all') params.set('kind', state.driveKind);
     if (state.cmrOnly) params.set('cmr', '1');
     if (state.hideArrayPulls) params.set('no_array', '1');
@@ -922,7 +942,7 @@ function writeStateToUrl() {
     params.set('disk_types', [...state.diskTypes].join(','));
   }
   if (state.category === 'ram') {
-    if (state.ramTypes.size !== RAM_TYPE_OPTIONS.length) {
+    if (!setEqualsList(state.ramTypes, DEFAULT_RAM_TYPES)) {
       params.set('ram_types', [...state.ramTypes].join(','));
     }
     if (state.ramFormFactors.size !== RAM_FF_OPTIONS.length) {
@@ -935,7 +955,9 @@ function writeStateToUrl() {
   if (state.category === 'cpu') {
     if (state.cpuMetric !== 'passmark') params.set('metric', state.cpuMetric);
     if (state.cpuBenchOnly) params.set('bench', '1');
-    if (state.cpuSockets !== null) {
+    if (state.cpuSockets === null) {
+      params.set('sockets', 'all');
+    } else if (!setEqualsList(state.cpuSockets, DEFAULT_CPU_SOCKETS)) {
       params.set('sockets', [...state.cpuSockets].join(','));
     }
   }
@@ -1131,7 +1153,7 @@ function getFilteredItems() {
 
     if (state.category === 'storage') {
       if (!state.diskTypes.has(item.disk_type)) return false;
-      if (state.iface !== 'all' && item.interface !== state.iface) return false;
+      if (state.ifaces !== null && !state.ifaces.has(item.interface)) return false;
       if (state.driveKind !== 'all' && item.drive_kind !== state.driveKind) return false;
       if (state.cmrOnly && item.recording_tech !== 'CMR') return false;
       if (state.hideArrayPulls && item.array_pull) return false;
@@ -1398,12 +1420,30 @@ function renderFilterControls() {
       if (item.array_pull) arrayPullTotal++;
       if (!item.drive_count || item.drive_count <= 1) singleTotal++;
     }
-    const ifaceOptions = [new Option('Interface: Any', 'all')];
-    for (const [ifName] of [...ifaceCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-      ifaceOptions.push(new Option(ifName, ifName));
+    const activeIfaces = [...ifaceCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (els.interfaceList) {
+      els.interfaceList.replaceChildren(
+        ...activeIfaces.map(([ifName, count]) =>
+          makeCheckboxRow({
+            id: `iface-${ifName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`,
+            name: 'interface',
+            value: ifName,
+            label: ifName,
+            count,
+            checked: state.ifaces === null || state.ifaces.has(ifName),
+            onChange: (checked) => {
+              if (state.ifaces === null) {
+                state.ifaces = new Set(activeIfaces.map(([n]) => n));
+              }
+              if (checked) state.ifaces.add(ifName);
+              else state.ifaces.delete(ifName);
+              state.showAll = false;
+              applyAndRender();
+            },
+          })
+        )
+      );
     }
-    els.interfaceSelect.replaceChildren(...ifaceOptions);
-    els.interfaceSelect.value = ifaceCounts.has(state.iface) ? state.iface : 'all';
 
     if (els.driveKindSelect) {
       const kindOptions = [new Option('Kind: Any', 'all')];
@@ -1666,7 +1706,7 @@ function resetCategoryFilters() {
   state.brand = 'all';
   state.cpuBrands = null;
   state.gpuBrands = null;
-  state.iface = 'all';
+  state.ifaces = new Set(DEFAULT_INTERFACES);
   state.driveKind = 'all';
   state.cmrOnly = false;
   state.hideArrayPulls = false;
@@ -1675,12 +1715,12 @@ function resetCategoryFilters() {
   state.savedOnly = false;
   state.activePreset = null;
   state.diskTypes = new Set(ALL_DISK_TYPE_IDS);
-  state.ramTypes = new Set(RAM_TYPE_OPTIONS.map((r) => r.id));
+  state.ramTypes = new Set(DEFAULT_RAM_TYPES);
   state.ramFormFactors = new Set(RAM_FF_OPTIONS.map((r) => r.id));
   state.ecc = 'all';
   state.minSpeed = 0;
   state.kit = 'all';
-  state.cpuSockets = null;
+  state.cpuSockets = new Set(DEFAULT_CPU_SOCKETS);
   state.cpuBenchOnly = false;
   state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
   state.gpuBenchOnly = false;
@@ -3321,12 +3361,13 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.brand = 'all';
   state.cpuBrands = null;
   state.gpuBrands = null;
-  state.iface = 'all';
+  state.ifaces = new Set(DEFAULT_INTERFACES);
   state.driveKind = 'all';
   state.cmrOnly = false;
   state.hideArrayPulls = false;
   state.singleDrivesOnly = false;
-  state.cpuSockets = null;
+  state.ramTypes = new Set(DEFAULT_RAM_TYPES);
+  state.cpuSockets = new Set(DEFAULT_CPU_SOCKETS);
   state.cpuBenchOnly = false;
   state.gpuTiers = new Set(GPU_TIER_OPTIONS.map((t) => t.id));
   state.gpuBenchOnly = false;
@@ -3882,12 +3923,6 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.interfaceSelect.addEventListener('change', () => {
-    state.iface = els.interfaceSelect.value;
-    state.showAll = false;
-    applyAndRender();
-  });
-
   els.driveKindSelect?.addEventListener('change', () => {
     state.driveKind = els.driveKindSelect.value;
     state.showAll = false;
@@ -4067,6 +4102,8 @@ function wireEvents() {
     } else if (grp === 'brand') {
       if (state.category === 'gpu') state.gpuBrands = mode === 'all' ? null : new Set();
       else state.cpuBrands = mode === 'all' ? null : new Set();
+    } else if (grp === 'interface') {
+      state.ifaces = mode === 'all' ? null : new Set();
     } else if (grp === 'disk_type') {
       state.diskTypes = mode === 'all' ? new Set(ALL_DISK_TYPE_IDS) : new Set();
     } else if (grp === 'ram_type') {
