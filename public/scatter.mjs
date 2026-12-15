@@ -356,7 +356,7 @@ export function buildScatterModel(items, {
 
   let clippedCount = 0;
   for (const pt of points) {
-    const isEdge = Boolean(clipOutliers && !logX && hasExtremeOutliers && pt.x > p90X);
+    const isEdge = Boolean(clipOutliers && hasExtremeOutliers && pt.x > p90X);
     pt.clamped = isEdge;
     if (isEdge) clippedCount += 1;
     const slope = pt.y / pt.x;

@@ -327,7 +327,7 @@ const state = {
   gpuPcieOnly: false,
   gpuTiers: new Set(GPU_TIER_OPTIONS.map((t) => t.id)),
   xyYMode: null,
-  xyLogX: false,
+  xyLogX: true,
   xyClipOutliers: true,
   xyHiddenSeries: new Set(),
   xySelectedId: null,
@@ -3142,8 +3142,8 @@ function renderXyScatter(filtered) {
     }
   }
 
-  els.xyLogX.setAttribute('aria-pressed', String(state.xyLogX));
-  els.xyClipOutliers.setAttribute('aria-pressed', String(state.xyClipOutliers));
+  if (els.xyLogX) els.xyLogX.setAttribute('aria-pressed', String(state.xyLogX));
+  if (els.xyClipOutliers) els.xyClipOutliers.setAttribute('aria-pressed', String(state.xyClipOutliers));
 
   const model = buildScatterModel(lastScatterFiltered, {
     category: state.category,
@@ -3156,8 +3156,9 @@ function renderXyScatter(filtered) {
   els.xySummaryLabel.textContent = 'XY Plot';
   if (els.xyPill) els.xyPill.textContent = '';
 
-  els.xyClipOutliers.hidden = !model.hasExtremeOutliers || state.xyLogX;
-  els.xyClipOutliers.textContent = 'Trim';
+  if (els.xyClipOutliers) {
+    els.xyClipOutliers.hidden = true;
+  }
 
   els.xyLegend.replaceChildren(
     ...model.seriesList.map((s) => {
@@ -3988,12 +3989,12 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.xyLogX.addEventListener('click', () => {
+  els.xyLogX?.addEventListener('click', () => {
     state.xyLogX = !state.xyLogX;
     renderXyScatter(lastScatterFiltered);
   });
 
-  els.xyClipOutliers.addEventListener('click', () => {
+  els.xyClipOutliers?.addEventListener('click', () => {
     state.xyClipOutliers = !state.xyClipOutliers;
     renderXyScatter(lastScatterFiltered);
   });

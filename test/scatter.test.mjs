@@ -41,8 +41,8 @@ test('buildScatterModel handles GPU, CPU, RAM, and Storage modes + outlier trimm
   assert.ok(clipped.frontier.length >= 2);
   assert.equal(clipped.seriesList.length, 2);
 
-  // Full range in log mode retains all 14 points
-  const logModel = buildScatterModel(gpus, { category: 'gpu', yMode: 'g3d', clipOutliers: true, logX: true });
+  // Unclipped log mode retains full range without clamping
+  const logModel = buildScatterModel(gpus, { category: 'gpu', yMode: 'g3d', clipOutliers: false, logX: true });
   assert.equal(logModel.clippedCount, 0);
   assert.equal(logModel.points.length, 14);
 
