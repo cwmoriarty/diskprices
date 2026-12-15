@@ -1196,11 +1196,18 @@ function getFilteredItems() {
   });
 }
 
+function getListingValuePct(item, marketInfo = null) {
+  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+  const info = marketInfo || evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
+  if (Number.isFinite(info?.discountPct)) return info.discountPct;
+  const fallback = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
+  return Number.isFinite(fallback) ? fallback : NaN;
+}
+
 function getItemSortVal(item, key) {
   if (key === 'value_pct') {
-    const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-    const info = evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
-    return Number.isFinite(info?.discountPct) ? info.discountPct : NaN;
+    const pct = getListingValuePct(item);
+    return Number.isFinite(pct) ? -pct : NaN;
   }
   return item[key];
 }
@@ -2529,7 +2536,7 @@ function buildRowElement(item) {
 
   const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
   const marketInfo = evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
-  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
+  const valuePct = getListingValuePct(item, marketInfo);
   const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
   const savedEntry = state.savedMap[item.id];
 
@@ -2537,18 +2544,20 @@ function buildRowElement(item) {
     if (marketInfo?.grade === 'check') {
       const c = document.createElement('span');
       c.className = 'grade-tag grade-check';
+      c.title = 'Unusually low price — verify listing';
       c.textContent = 'Check';
       td.append(c);
-    } else if (marketInfo?.grade === 'great') {
+    } else if (Number.isFinite(valuePct) && valuePct >= 25) {
       const g = document.createElement('span');
       g.className = 'grade-tag grade-great';
-      g.textContent = discountPct >= 12 ? `Great -${discountPct}%` : 'Great';
+      g.title = `${valuePct}% below ${peerLabel} median`;
+      g.textContent = `Great -${valuePct}%`;
       td.append(g);
-    } else if (discountPct >= 12) {
+    } else if (Number.isFinite(valuePct) && valuePct >= 12) {
       const v = document.createElement('span');
       v.className = 'value-tag';
-      v.title = `${discountPct}% below ${peerLabel} median`;
-      v.textContent = `-${discountPct}%`;
+      v.title = `${valuePct}% below ${peerLabel} median`;
+      v.textContent = `-${valuePct}%`;
       td.append(v);
     }
   };
@@ -2608,7 +2617,7 @@ function buildRowElement(item) {
     addCell({
       label: 'Value',
       numeric: true,
-      rawValue: Number.isFinite(marketInfo?.discountPct) ? marketInfo.discountPct : '',
+      rawValue: Number.isFinite(valuePct) ? -valuePct : '',
       build: (td) => {
         appendMarketPill(td, peerLabel);
         if (!td.hasChildNodes()) td.textContent = '—';
