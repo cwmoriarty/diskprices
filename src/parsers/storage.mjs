@@ -269,8 +269,9 @@ export function parseStorageListing(raw) {
   }
 
   const meta = DISK_TYPE_MAP.get(diskType);
-  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $41 16TB unbranded portable SSDs)
-  if (meta.technology === 'SSD' && capacityGb >= 2000 && pricePerTb < 28) {
+  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $41 16TB unbranded portable SSDs, even if title says "Hard Drive")
+  const isSsdListing = meta.technology === 'SSD' || /\b(ssd|solid\s*state)\b/i.test(title);
+  if (isSsdListing && capacityGb >= 2000 && pricePerTb < 28) {
     return null;
   }
   // Reject multi-option variation titles listing 3+ distinct TB sizes (e.g. "1TB 2TB 4TB")
