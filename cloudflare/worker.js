@@ -4,8 +4,9 @@
 import { getAllAdapters } from "../src/adapters/index.mjs";
 import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
 import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
-import { buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
+import { buildRobotsTxt, buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
 import { buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
+import { updateCategoryPriceHistory } from "../src/history.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 
@@ -129,7 +130,23 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
 
   const generatedAt = new Date().toISOString();
   const affiliate = extractPublicAffiliateConfig(env);
+
+  const [prevHistStorage, prevHistRam, prevHistCpu, prevHistGpu] = await Promise.all([
+    kv.get("history:storage", "json"),
+    kv.get("history:ram", "json"),
+    kv.get("history:cpu", "json"),
+    kv.get("history:gpu", "json"),
+  ]);
+  const storageHist = updateCategoryPriceHistory(prevHistStorage, allStorage, generatedAt);
+  const ramHist = updateCategoryPriceHistory(prevHistRam, allRam, generatedAt);
+  const cpuHist = updateCategoryPriceHistory(prevHistCpu, allCpu, generatedAt);
+  const gpuHist = updateCategoryPriceHistory(prevHistGpu, allGpu, generatedAt);
+
   await Promise.all([
+    kv.put("history:storage", JSON.stringify(storageHist.historyDoc)),
+    kv.put("history:ram", JSON.stringify(ramHist.historyDoc)),
+    kv.put("history:cpu", JSON.stringify(cpuHist.historyDoc)),
+    kv.put("history:gpu", JSON.stringify(gpuHist.historyDoc)),
     kv.put(
       "catalog:storage",
       JSON.stringify({
@@ -139,8 +156,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: allStorage.length,
-        items: allStorage,
+        count: storageHist.enrichedItems.length,
+        items: storageHist.enrichedItems,
         sources: allSources,
       })
     ),
@@ -153,8 +170,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: allRam.length,
-        items: allRam,
+        count: ramHist.enrichedItems.length,
+        items: ramHist.enrichedItems,
         sources: allSources,
       })
     ),
@@ -167,8 +184,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: allCpu.length,
-        items: allCpu,
+        count: cpuHist.enrichedItems.length,
+        items: cpuHist.enrichedItems,
         sources: allSources,
       })
     ),
@@ -181,8 +198,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: allGpu.length,
-        items: allGpu,
+        count: gpuHist.enrichedItems.length,
+        items: gpuHist.enrichedItems,
         sources: allSources,
       })
     ),
@@ -365,42 +382,44 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
-    // Canonicalize category paths across dedicated domains (ramprices.app, cpuprices.app, diskprices.app)
+    // Canonicalize category & preset paths across dedicated domains (ramprices.app, cpuprices.app, diskprices.app)
     const cleanPath = url.pathname.replace(/\/+$/, "") || "/";
+    const RAM_PATHS = new Set(["/ram", "/ddr5-ram", "/server-ram"]);
+    const CPU_PATHS = new Set(["/cpus", "/am5-cpus"]);
+    const DISK_PATHS = new Set(["/storage", "/gpus", "/nas-drives", "/nvme-ssds", "/gaming-gpus", "/ai-gpus", "/low-power-gpus"]);
+
     if (url.hostname === "diskprices.app") {
-      if (cleanPath === "/ram") {
-        const dest = new URL(`/${url.search}`, "https://ramprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (RAM_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/ram" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://ramprices.app").toString(), 301);
       }
-      if (cleanPath === "/cpus") {
-        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (CPU_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/cpus" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://cpuprices.app").toString(), 301);
       }
     } else if (url.hostname === "ramprices.app") {
       if (cleanPath === "/ram") {
-        const dest = new URL(`/${url.search}`, "https://ramprices.app");
-        return Response.redirect(dest.toString(), 301);
+        return Response.redirect(new URL(`/${url.search}`, "https://ramprices.app").toString(), 301);
       }
-      if (cleanPath === "/cpus") {
-        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (CPU_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/cpus" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://cpuprices.app").toString(), 301);
       }
-      if (cleanPath === "/storage" || cleanPath === "/gpus") {
-        const dest = new URL(`${cleanPath === "/storage" ? "/" : cleanPath}${url.search}`, "https://diskprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (DISK_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/storage" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://diskprices.app").toString(), 301);
       }
     } else if (url.hostname === "cpuprices.app") {
       if (cleanPath === "/cpus") {
-        const dest = new URL(`/${url.search}`, "https://cpuprices.app");
-        return Response.redirect(dest.toString(), 301);
+        return Response.redirect(new URL(`/${url.search}`, "https://cpuprices.app").toString(), 301);
       }
-      if (cleanPath === "/ram") {
-        const dest = new URL(`/${url.search}`, "https://ramprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (RAM_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/ram" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://ramprices.app").toString(), 301);
       }
-      if (cleanPath === "/storage" || cleanPath === "/gpus") {
-        const dest = new URL(`${cleanPath === "/storage" ? "/" : cleanPath}${url.search}`, "https://diskprices.app");
-        return Response.redirect(dest.toString(), 301);
+      if (DISK_PATHS.has(cleanPath)) {
+        const destPath = cleanPath === "/storage" ? "/" : cleanPath;
+        return Response.redirect(new URL(`${destPath}${url.search}`, "https://diskprices.app").toString(), 301);
       }
     }
 
@@ -472,14 +491,25 @@ export default {
       );
     }
 
-    // Dynamic XML Sitemap with live catalog lastmod timestamp
+    // Dynamic host-aware XML Sitemap & robots.txt
     if (url.pathname === "/sitemap.xml") {
       const src = env.CATALOG_KV ? await env.CATALOG_KV.get("catalog:sources", "json") : null;
-      const xml = buildSitemapXml(src?.generatedAt || new Date().toISOString());
+      const xml = buildSitemapXml(src?.generatedAt || new Date().toISOString(), url.hostname);
       return new Response(request.method === "HEAD" ? null : xml, {
         status: 200,
         headers: securityHeaders({
           "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        }),
+      });
+    }
+
+    if (url.pathname === "/robots.txt") {
+      const txt = buildRobotsTxt(url.hostname);
+      return new Response(request.method === "HEAD" ? null : txt, {
+        status: 200,
+        headers: securityHeaders({
+          "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
         }),
       });
@@ -591,6 +621,24 @@ export default {
       }
     }
 
+    if (
+      env.CATALOG_KV &&
+      (url.pathname === "/api/history/storage" ||
+        url.pathname === "/api/history/ram" ||
+        url.pathname === "/api/history/cpu" ||
+        url.pathname === "/api/history/gpu")
+    ) {
+      const histCat = url.pathname.slice("/api/history/".length);
+      const cached = await env.CATALOG_KV.get(`history:${histCat}`, "text");
+      return new Response(request.method === "HEAD" ? null : (cached || '{"updatedAt":null,"days":{}}'), {
+        status: 200,
+        headers: securityHeaders({
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
+        }),
+      });
+    }
+
     // Route-aware SEO HTML rewriting for /, /storage, /ram, /cpus, /gpus, and preset landing pages
     const effectiveSeoPath =
       cleanPath === "/" && url.hostname === "ramprices.app"
@@ -619,6 +667,7 @@ export default {
           items: catDoc?.items || [],
           totalCatalogCount,
           retailerCount: sources.length,
+          host: url.hostname,
         });
         const rewritten = injectSeoIntoHtml(rawHtml, seo);
 

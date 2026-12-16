@@ -3,6 +3,47 @@
 
 export const SITE_ORIGIN = 'https://diskprices.app';
 
+export const DOMAIN_CONFIG = {
+  'diskprices.app': {
+    origin: 'https://diskprices.app',
+    name: 'diskprices.app',
+    categories: ['storage', 'gpu'],
+    rootRoute: '/',
+  },
+  'ramprices.app': {
+    origin: 'https://ramprices.app',
+    name: 'ramprices.app',
+    categories: ['ram'],
+    rootRoute: '/ram',
+  },
+  'cpuprices.app': {
+    origin: 'https://cpuprices.app',
+    name: 'cpuprices.app',
+    categories: ['cpu'],
+    rootRoute: '/cpus',
+  },
+};
+
+export function getCanonicalHostForCategory(category) {
+  if (category === 'ram') return 'ramprices.app';
+  if (category === 'cpu') return 'cpuprices.app';
+  return 'diskprices.app';
+}
+
+export function getCanonicalPathForRoute(route, host = null) {
+  const targetHost = host || getCanonicalHostForCategory(route.category);
+  if (targetHost === 'ramprices.app' && route.path === '/ram') return '/';
+  if (targetHost === 'cpuprices.app' && route.path === '/cpus') return '/';
+  return route.path;
+}
+
+export function getCanonicalUrlForRoute(route, host = null) {
+  const targetHost = host && DOMAIN_CONFIG[host] ? host : getCanonicalHostForCategory(route.category);
+  const cfg = DOMAIN_CONFIG[targetHost] || DOMAIN_CONFIG['diskprices.app'];
+  const path = getCanonicalPathForRoute(route, targetHost);
+  return path === '/' ? `${cfg.origin}/` : `${cfg.origin}${path}`;
+}
+
 export const SEO_ROUTES = [
   {
     path: '/',
@@ -212,18 +253,21 @@ function summarizeLowest(items, category) {
   return '';
 }
 
-export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0, retailerCount = 0 } = {}) {
+export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0, retailerCount = 0, host = null } = {}) {
   const matched = filterItemsForRoute(items, route);
   const lowest = summarizeLowest(matched, route.category);
-  const canonicalUrl = route.path === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${route.path}`;
-  const ogImageUrl = `${SITE_ORIGIN}${route.ogImage || '/og-card.png'}`;
+  const canonicalHost = host && DOMAIN_CONFIG[host] ? host : getCanonicalHostForCategory(route.category);
+  const siteCfg = DOMAIN_CONFIG[canonicalHost] || DOMAIN_CONFIG['diskprices.app'];
+  const canonicalUrl = getCanonicalUrlForRoute(route, canonicalHost);
+  const ogImageUrl = `${siteCfg.origin}${route.ogImage || '/og-card.png'}`;
+  const isDomainRoot = getCanonicalPathForRoute(route, canonicalHost) === '/';
 
-  const title = route.path === '/'
-    ? `diskprices.app — ${route.titleBase}`
-    : `${route.titleBase}${lowest ? ` (${lowest})` : ''} — diskprices.app`;
+  const title = isDomainRoot
+    ? `${siteCfg.name} — ${route.titleBase}${lowest ? ` (${lowest})` : ''}`
+    : `${route.titleBase}${lowest ? ` (${lowest})` : ''} — ${siteCfg.name}`;
 
   let description = route.descriptionBase;
-  if (route.path === '/' && totalCatalogCount > 0) {
+  if (route.path === '/' && canonicalHost === 'diskprices.app' && totalCatalogCount > 0) {
     description = `Compare ${totalCatalogCount.toLocaleString()} live disk, RAM, CPU, and GPU listings across ${retailerCount || 16} retailers, sorted by price per TB, GB, and benchmark score.`;
   } else if (matched.length > 0) {
     description = `Compare ${matched.length.toLocaleString()} live listings${lowest ? ` starting ${lowest}` : ''}. ${route.descriptionBase}`;
@@ -257,12 +301,12 @@ export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0
   const graph = [
     {
       '@type': 'WebSite',
-      name: 'diskprices.app',
-      url: `${SITE_ORIGIN}/`,
+      name: siteCfg.name,
+      url: `${siteCfg.origin}/`,
       description: 'Live price-per-TB, price-per-GB, CPU, and GPU benchmark value tracker.',
       potentialAction: {
         '@type': 'SearchAction',
-        target: `${SITE_ORIGIN}/?q={search_term_string}`,
+        target: `${siteCfg.origin}/?q={search_term_string}`,
         'query-input': 'required name=search_term_string',
       },
     },
@@ -271,7 +315,7 @@ export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0
       name: route.titleBase,
       url: canonicalUrl,
       description,
-      isPartOf: { '@type': 'WebSite', url: `${SITE_ORIGIN}/` },
+      isPartOf: { '@type': 'WebSite', url: `${siteCfg.origin}/` },
       ...(topOffers.length > 0
         ? {
             mainEntity: {
@@ -326,11 +370,27 @@ export function injectSeoIntoHtml(html, seo) {
   return out;
 }
 
-export function buildSitemapXml(lastModIso = new Date().toISOString()) {
+export function buildSitemapXml(lastModIso = new Date().toISOString(), host = 'diskprices.app') {
   const lastMod = String(lastModIso).slice(0, 10);
-  const urls = SEO_ROUTES.map((r) => {
-    const loc = r.path === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${r.path}`;
-    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`;
+  const cfg = DOMAIN_CONFIG[host] || DOMAIN_CONFIG['diskprices.app'];
+  const allowedCats = new Set(cfg.categories);
+  const routesForHost = SEO_ROUTES.filter((r) => allowedCats.has(r.category));
+  const urls = routesForHost.map((r) => {
+    const loc = getCanonicalUrlForRoute(r, host);
+    const priority = getCanonicalPathForRoute(r, host) === '/' ? '1.0' : r.priority;
+    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+export function buildRobotsTxt(host = 'diskprices.app') {
+  const cfg = DOMAIN_CONFIG[host] || DOMAIN_CONFIG['diskprices.app'];
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /cwm/',
+    'Disallow: /api/sync',
+    `Sitemap: ${cfg.origin}/sitemap.xml`,
+    '',
+  ].join('\n');
 }

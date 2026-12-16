@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SEO_ROUTES,
+  buildRobotsTxt,
   buildRouteSeoMetadata,
   buildSitemapXml,
   injectSeoIntoHtml,
@@ -69,14 +70,35 @@ test('buildRouteSeoMetadata & injectSeoIntoHtml inject live title, OG image, can
   assert.ok(out.includes('"price":"439.95"'));
 });
 
-test('buildSitemapXml outputs all SEO routes with valid XML and lastmod', () => {
-  const xml = buildSitemapXml('2026-12-14T09:00:00Z');
-  assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
-  for (const r of SEO_ROUTES) {
-    const expected = r.path === '/' ? 'https://diskprices.app/' : `https://diskprices.app${r.path}`;
-    assert.ok(xml.includes(`<loc>${expected}</loc>`), `Missing ${expected}`);
-  }
-  assert.ok(xml.includes('<lastmod>2026-12-14</lastmod>'));
+test('buildSitemapXml outputs host-specific SEO routes and buildRobotsTxt matches host', () => {
+  const diskXml = buildSitemapXml('2026-12-14T09:00:00Z', 'diskprices.app');
+  assert.ok(diskXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+  assert.ok(diskXml.includes('<loc>https://diskprices.app/</loc>'));
+  assert.ok(diskXml.includes('<loc>https://diskprices.app/gpus</loc>'));
+  assert.ok(!diskXml.includes('<loc>https://diskprices.app/ram</loc>'));
+  assert.ok(!diskXml.includes('<loc>https://diskprices.app/cpus</loc>'));
+  assert.ok(diskXml.includes('<lastmod>2026-12-14</lastmod>'));
+
+  const ramXml = buildSitemapXml('2026-12-14T09:00:00Z', 'ramprices.app');
+  assert.ok(ramXml.includes('<loc>https://ramprices.app/</loc>'));
+  assert.ok(ramXml.includes('<loc>https://ramprices.app/ddr5-ram</loc>'));
+  assert.ok(ramXml.includes('<loc>https://ramprices.app/server-ram</loc>'));
+
+  const cpuXml = buildSitemapXml('2026-12-14T09:00:00Z', 'cpuprices.app');
+  assert.ok(cpuXml.includes('<loc>https://cpuprices.app/</loc>'));
+  assert.ok(cpuXml.includes('<loc>https://cpuprices.app/am5-cpus</loc>'));
+
+  const ramSeo = buildRouteSeoMetadata(resolveSeoRoute('/ram'), { items: [], host: 'ramprices.app' });
+  assert.equal(ramSeo.canonicalUrl, 'https://ramprices.app/');
+  assert.ok(ramSeo.title.startsWith('ramprices.app'));
+
+  const cpuSeo = buildRouteSeoMetadata(resolveSeoRoute('/cpus'), { items: [], host: 'cpuprices.app' });
+  assert.equal(cpuSeo.canonicalUrl, 'https://cpuprices.app/');
+  assert.ok(cpuSeo.title.startsWith('cpuprices.app'));
+
+  const ramRobots = buildRobotsTxt('ramprices.app');
+  assert.ok(ramRobots.includes('Sitemap: https://ramprices.app/sitemap.xml'));
+  assert.ok(ramRobots.includes('Disallow: /cwm/'));
 });
 
 test('selectTopDeals, buildRssXml, and buildJsonFeed rank below-median deals & price drops with affiliate links', () => {

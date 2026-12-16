@@ -1966,6 +1966,57 @@ th[aria-sort="descending"] .sort-icon::after {
   gap: 8px;
 }
 
+.detail-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+
+.detail-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.detail-history-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.detail-history-stats {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.detail-history-svg {
+  width: 100%;
+  max-width: 280px;
+  height: 42px;
+  display: block;
+}
+
+.detail-history-area {
+  fill: var(--accent-soft);
+}
+
+.detail-history-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.detail-history-dot {
+  fill: var(--accent);
+}
+
 .compare-dock {
   position: fixed;
   right: 16px;

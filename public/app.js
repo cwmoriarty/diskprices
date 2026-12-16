@@ -293,6 +293,8 @@ const CURRENCY_SYMBOL = { USD: '$', GBP: '£', EUR: '€', CAD: 'CA$', AUD: 'A$'
 
 const state = {
   category: 'storage',
+  history: { storage: null, ram: null, cpu: null, gpu: null },
+  historyPending: {},
   locale: 'all',
   q: '',
   minCap: '',
@@ -2298,6 +2300,105 @@ function buildDetailSpecs(item, category) {
   return raw;
 }
 
+async function fetchCategoryHistory(cat) {
+  if (state.history[cat]) return state.history[cat];
+  if (state.historyPending[cat]) return state.historyPending[cat];
+  const req = fetch(`/api/history/${encodeURIComponent(cat)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((doc) => {
+      const days = doc && typeof doc.days === 'object' ? doc.days : {};
+      state.history[cat] = days;
+      return days;
+    })
+    .catch(() => ({}))
+    .finally(() => {
+      delete state.historyPending[cat];
+    });
+  state.historyPending[cat] = req;
+  return req;
+}
+
+function renderHistorySparkline(container, item, points) {
+  container.replaceChildren();
+  const pts = Array.isArray(points) && points.length > 0
+    ? points
+    : [[new Date().toISOString().slice(0, 10), Number(item.total_price)]];
+  const prices = pts.map((p) => Number(p[1])).filter((v) => Number.isFinite(v) && v > 0);
+  if (prices.length === 0) {
+    container.hidden = true;
+    return;
+  }
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const cur = Number(item.total_price);
+
+  const head = document.createElement('div');
+  head.className = 'detail-history-head';
+  const lbl = document.createElement('span');
+  lbl.className = 'detail-history-title';
+  lbl.textContent = '30-day price';
+  head.append(lbl);
+
+  const stats = document.createElement('span');
+  stats.className = 'detail-history-stats tabular';
+  if (pts.length >= 2) {
+    stats.textContent = `Low ${fmtMoney(low, item.currency, 2)} · High ${fmtMoney(high, item.currency, 2)}`;
+    if (cur <= low + 0.01) {
+      const badge = document.createElement('span');
+      badge.className = 'grade-tag grade-great';
+      badge.textContent = '30d low';
+      head.append(badge);
+    }
+  } else {
+    stats.textContent = `Tracked since ${pts[0][0]} · ${fmtMoney(cur, item.currency, 2)}`;
+  }
+  head.append(stats);
+  container.append(head);
+
+  if (pts.length >= 2) {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const w = 240;
+    const h = 42;
+    const padX = 6;
+    const padY = 6;
+    const span = Math.max(0.01, high - low);
+    const coords = pts.map(([, p], i) => {
+      const x = padX + (i / (pts.length - 1)) * (w - padX * 2);
+      const norm = span < 0.02 ? 0.5 : (Number(p) - low) / span;
+      const y = h - padY - norm * (h - padY * 2);
+      return [x, y];
+    });
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('class', 'detail-history-svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `30-day price sparkline from ${pts[0][0]} to ${pts[pts.length - 1][0]}`);
+
+    const lineD = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const areaD = `${lineD} L${coords[coords.length - 1][0].toFixed(1)},${(h - 2).toFixed(1)} L${coords[0][0].toFixed(1)},${(h - 2).toFixed(1)} Z`;
+
+    const area = document.createElementNS(SVG_NS, 'path');
+    area.setAttribute('d', areaD);
+    area.setAttribute('class', 'detail-history-area');
+    svg.append(area);
+
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', lineD);
+    path.setAttribute('class', 'detail-history-line');
+    svg.append(path);
+
+    const lastPt = coords[coords.length - 1];
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', lastPt[0].toFixed(1));
+    dot.setAttribute('cy', lastPt[1].toFixed(1));
+    dot.setAttribute('r', '3');
+    dot.setAttribute('class', 'detail-history-dot');
+    svg.append(dot);
+
+    container.append(svg);
+  }
+}
+
 function buildDetailRowElement(item) {
   const detailTr = document.createElement('tr');
   detailTr.className = 'detail-row';
@@ -2483,8 +2584,22 @@ function buildDetailRowElement(item) {
   });
   actions.append(saveBtn);
 
-  if (notesList) body.append(head, notesList, dl, actions);
-  else body.append(head, dl, actions);
+  const historyBox = document.createElement('div');
+  historyBox.className = 'detail-history';
+  const histCat = state.category;
+  if (state.history[histCat]) {
+    renderHistorySparkline(historyBox, item, state.history[histCat][item.id]);
+  } else {
+    renderHistorySparkline(historyBox, item, null);
+    fetchCategoryHistory(histCat).then((daysMap) => {
+      if (historyBox.isConnected) {
+        renderHistorySparkline(historyBox, item, daysMap?.[item.id]);
+      }
+    });
+  }
+
+  if (notesList) body.append(head, notesList, dl, historyBox, actions);
+  else body.append(head, dl, historyBox, actions);
   panel.append(media, body);
   td.append(panel);
   detailTr.append(td);
