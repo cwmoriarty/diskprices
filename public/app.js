@@ -2446,7 +2446,16 @@ function buildDetailRowElement(item) {
   titleLink.href = safeUrl(buyInfo.url);
   titleLink.target = '_blank';
   titleLink.rel = buyInfo.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-  titleLink.append(document.createTextNode(item.title), makeExtIcon(13));
+  const titleWords = String(item.title || '').trim().split(/\s+/);
+  if (titleWords.length > 1) {
+    const lastWord = titleWords.pop();
+    const tail = document.createElement('span');
+    tail.className = 'detail-title-tail';
+    tail.append(document.createTextNode(lastWord), makeExtIcon(13));
+    titleLink.append(document.createTextNode(`${titleWords.join(' ')} `), tail);
+  } else {
+    titleLink.append(document.createTextNode(item.title), makeExtIcon(13));
+  }
   head.append(titleLink);
 
   const sub = document.createElement('div');

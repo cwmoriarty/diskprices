@@ -661,27 +661,53 @@ export function renderScatterSvg({
     const labelsGroup = svgEl('g', { class: 'xy-labels', 'aria-hidden': 'true' });
     const step = Math.max(1, Math.floor(model.frontier.length / 6));
     const candidates = model.frontier.filter((_, idx) => idx === 0 || idx === model.frontier.length - 1 || idx % step === 0);
+    const plottedDotCoords = model.points.map((p) => ({
+      id: p.id,
+      x: p.clamped ? pad.left + plotW : mapX(p.x),
+      y: mapY(p.y),
+    }));
 
     for (const pt of candidates) {
-      const cx = mapX(pt.x);
+      const cx = pt.clamped ? pad.left + plotW : mapX(pt.x);
       const cy = mapY(pt.y);
-      const anchorRight = cx > pad.left + plotW * 0.7;
-      const lx = anchorRight ? cx - 10 : cx + 10;
-      const ly = Math.max(pad.top + 14, cy - 8);
       const approxW = Math.min(140, pt.shortLabel.length * 6.8 + 8);
-      const box = {
-        x1: anchorRight ? lx - approxW : lx,
-        x2: anchorRight ? lx : lx + approxW,
-        y1: ly - 13,
-        y2: ly + 5,
-      };
-      const overlaps = placedLabels.some((b) => !(box.x2 < b.x1 - 8 || box.x1 > b.x2 + 8 || box.y2 < b.y1 - 6 || box.y1 > b.y2 + 6));
-      if (overlaps) continue;
-      placedLabels.push(box);
+      const preferRight = cx <= pad.left + plotW * 0.68;
+      const offsets = preferRight
+        ? [
+            { dx: 10, dy: -8, anchor: 'start' },
+            { dx: -10, dy: -8, anchor: 'end' },
+            { dx: 10, dy: 16, anchor: 'start' },
+          ]
+        : [
+            { dx: -10, dy: -8, anchor: 'end' },
+            { dx: 10, dy: -8, anchor: 'start' },
+            { dx: -10, dy: 16, anchor: 'end' },
+          ];
+
+      let chosen = null;
+      for (const opt of offsets) {
+        const lx = cx + opt.dx;
+        const ly = Math.max(pad.top + 14, Math.min(pad.top + plotH - 4, cy + opt.dy));
+        const box = {
+          x1: opt.anchor === 'end' ? lx - approxW : lx,
+          x2: opt.anchor === 'end' ? lx : lx + approxW,
+          y1: ly - 12,
+          y2: ly + 4,
+        };
+        if (box.x1 < pad.left + 2 || box.x2 > pad.left + plotW - 2) continue;
+        const hitsLabel = placedLabels.some((b) => !(box.x2 < b.x1 - 8 || box.x1 > b.x2 + 8 || box.y2 < b.y1 - 6 || box.y1 > b.y2 + 6));
+        if (hitsLabel) continue;
+        const hitsDot = plottedDotCoords.some((d) => d.id !== pt.id && d.x >= box.x1 - 7 && d.x <= box.x2 + 7 && d.y >= box.y1 - 7 && d.y <= box.y2 + 7);
+        if (hitsDot) continue;
+        chosen = { lx, ly, anchor: opt.anchor, box };
+        break;
+      }
+      if (!chosen) continue;
+      placedLabels.push(chosen.box);
       labelsGroup.append(svgEl('text', {
-        x: lx.toFixed(1),
-        y: ly.toFixed(1),
-        'text-anchor': anchorRight ? 'end' : 'start',
+        x: chosen.lx.toFixed(1),
+        y: chosen.ly.toFixed(1),
+        'text-anchor': chosen.anchor,
         class: 'xy-point-label',
       }, pt.shortLabel));
     }
