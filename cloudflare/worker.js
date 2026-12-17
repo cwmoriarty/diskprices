@@ -10,6 +10,19 @@ import { updateCategoryPriceHistory } from "../src/history.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 
+const CF_WEB_ANALYTICS_TOKENS = {
+  "diskprices.app": "5b5d3805306a4fba870aa4cac6750643",
+  "ramprices.app": "c89dfda3470e4d3c9c1b2b1882f1dcfe",
+  "cpuprices.app": "c0f24d812acf4d4bb83d1a08edb5d956",
+};
+
+function injectWebAnalyticsBeacon(html, hostname) {
+  const token = CF_WEB_ANALYTICS_TOKENS[hostname];
+  if (!token || !html || html.includes("static.cloudflareinsights.com/beacon.min.js")) return html;
+  const tag = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`;
+  return html.includes("</body>") ? html.replace("</body>", `${tag}</body>`) : `${html}${tag}`;
+}
+
 function securityHeaders(extra = {}) {
   return {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
@@ -669,7 +682,7 @@ export default {
           retailerCount: sources.length,
           host: url.hostname,
         });
-        const rewritten = injectSeoIntoHtml(rawHtml, seo);
+        const rewritten = injectWebAnalyticsBeacon(injectSeoIntoHtml(rawHtml, seo), url.hostname);
 
         const headers = new Headers(upstream.headers);
         for (const [k, v] of Object.entries(securityHeaders())) {
