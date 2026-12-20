@@ -9,23 +9,33 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchJson(url, timeoutMs = 15000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': USER_AGENT,
-      },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} for ${url}`);
+async function fetchJson(url, timeoutMs = 15000, maxRetries = 2) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': USER_AGENT,
+        },
+        signal: controller.signal,
+      });
+      if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
+        const retryAfter = Number(res.headers.get('Retry-After'));
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(3500, retryAfter * 1000)
+          : 750 * (attempt + 1);
+        await sleep(waitMs);
+        continue;
+      }
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} for ${url}`);
+      }
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
     }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -61,7 +71,9 @@ export function createShopifyAdapter(config) {
       const listings = [];
       const errors = [];
 
-      for (const col of config.collections) {
+      for (let ci = 0; ci < config.collections.length; ci++) {
+        const col = config.collections[ci];
+        if (ci > 0) await sleep(300);
         let products = [];
         try {
           products = await fetchCollectionProducts(config.host, col.handle, col.maxPages ?? 3);
