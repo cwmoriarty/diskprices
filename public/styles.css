@@ -1787,6 +1787,10 @@ th[aria-sort="descending"] .sort-icon::after {
   box-sizing: border-box;
 }
 
+.detail-panel.no-media {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .detail-media {
   inline-size: 164px;
   block-size: 164px;
@@ -1977,6 +1981,52 @@ th[aria-sort="descending"] .sort-icon::after {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.report-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.report-choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.report-choice-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.report-choice-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.snap-tag {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.price-quick-checks {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .detail-history {

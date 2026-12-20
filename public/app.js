@@ -312,7 +312,11 @@ const state = {
   hideArrayPulls: false,
   singleDrivesOnly: false,
   dealsOnly: false,
+  dropsOnly: false,
+  low30dOnly: false,
+  liveOnly: false,
   savedOnly: false,
+  reportedIds: new Set(),
   activePreset: null,
   raidLayout: 'raid5',
   raidTargetTb: '',
@@ -421,6 +425,10 @@ const els = {
   minPrice: document.getElementById('min-price'),
   maxPrice: document.getElementById('max-price'),
   clearPriceBtn: document.getElementById('clear-price-btn'),
+  dropsOnly: document.getElementById('drops-only'),
+  low30dOnly: document.getElementById('low-30d-only'),
+  liveOnly: document.getElementById('live-only'),
+  liveOnlyRow: document.getElementById('live-only-row'),
   conditionList: document.getElementById('condition-list'),
   retailerList: document.getElementById('retailer-list'),
   brandFilterLabel: document.getElementById('brand-filter-label'),
@@ -516,6 +524,7 @@ const els = {
   srStatus: document.getElementById('sr-status'),
   colTooltips: document.getElementById('col-tooltips'),
   sourcesBtn: document.getElementById('sources-btn'),
+  rssFeedBtn: document.getElementById('rss-feed-btn'),
   sourcesDialog: document.getElementById('sources-dialog'),
   syncNowBtn: document.getElementById('sync-now-btn'),
   syncStatus: document.getElementById('sync-status'),
@@ -859,6 +868,9 @@ function readStateFromUrl() {
   if (params.has('no_array')) state.hideArrayPulls = params.get('no_array') === '1';
   if (params.has('single')) state.singleDrivesOnly = params.get('single') === '1';
   state.dealsOnly = params.get('deals') === '1';
+  state.dropsOnly = params.get('drops') === '1';
+  state.low30dOnly = params.get('low30') === '1';
+  state.liveOnly = params.get('live') === '1';
   state.savedOnly = params.get('saved') === '1';
   state.raidLayout = params.get('raid') || 'raid5';
   state.raidTargetTb = params.get('usable') || '';
@@ -917,6 +929,9 @@ function writeStateToUrl() {
     params.set('brand', state.brand);
   }
   if (state.dealsOnly) params.set('deals', '1');
+  if (state.dropsOnly) params.set('drops', '1');
+  if (state.low30dOnly) params.set('low30', '1');
+  if (state.liveOnly) params.set('live', '1');
   if (state.savedOnly) params.set('saved', '1');
   if (state.category === 'storage') {
     if (state.ifaces === null) {
@@ -1149,6 +1164,23 @@ function getFilteredItems() {
     }
     if (!state.buyingOptions.has(item.buying_option || 'buy_now')) return false;
     if (state.savedOnly && !state.savedMap[item.id]) return false;
+    if (state.liveOnly && item.is_snapshot) return false;
+    if (state.dropsOnly) {
+      const hasPrevDrop = Boolean(item.prev_price && item.prev_price - item.total_price >= 1);
+      const has30dDrop = Boolean(item.days_tracked >= 2 && item.high_30d && item.high_30d - item.total_price >= 1);
+      if (item.is_snapshot || (!hasPrevDrop && !has30dDrop)) return false;
+    }
+    if (state.low30dOnly) {
+      const is30dLow = Boolean(
+        !item.is_snapshot &&
+        item.days_tracked >= 2 &&
+        Number.isFinite(item.low_30d) &&
+        Number.isFinite(item.high_30d) &&
+        item.high_30d - item.low_30d >= 1 &&
+        item.total_price <= item.low_30d + 0.01
+      );
+      if (!is30dLow) return false;
+    }
     const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
     if (state.dealsOnly && getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric) < 12) return false;
     if (plannerOn && !getBuildForItem(item)) return false;
@@ -1311,6 +1343,12 @@ function renderFilterControls() {
       return btn;
     })
   );
+
+  if (els.dropsOnly) els.dropsOnly.checked = state.dropsOnly;
+  if (els.low30dOnly) els.low30dOnly.checked = state.low30dOnly;
+  const hasSnapshots = items.some((it) => it.is_snapshot);
+  if (els.liveOnlyRow) els.liveOnlyRow.hidden = !hasSnapshots;
+  if (els.liveOnly) els.liveOnly.checked = state.liveOnly;
 
   const condCounts = new Map();
   for (const item of items) {
@@ -1721,6 +1759,9 @@ function resetCategoryFilters() {
   state.hideArrayPulls = false;
   state.singleDrivesOnly = false;
   state.dealsOnly = false;
+  state.dropsOnly = false;
+  state.low30dOnly = false;
+  state.liveOnly = false;
   state.savedOnly = false;
   state.activePreset = null;
   state.diskTypes = new Set(ALL_DISK_TYPE_IDS);
@@ -2318,8 +2359,29 @@ async function fetchCategoryHistory(cat) {
   return req;
 }
 
+function formatShortUtcDate(iso) {
+  if (!iso) return '';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
 function renderHistorySparkline(container, item, points) {
   container.replaceChildren();
+  if (item.is_snapshot) {
+    const head = document.createElement('div');
+    head.className = 'detail-history-head';
+    const lbl = document.createElement('span');
+    lbl.className = 'detail-history-title';
+    lbl.textContent = 'Snapshot price';
+    const stats = document.createElement('span');
+    stats.className = 'detail-history-stats tabular';
+    const dLabel = formatShortUtcDate(item.updated_at);
+    stats.textContent = dLabel ? `Checked ${dLabel} · verify live price` : 'Verify live price';
+    head.append(lbl, stats);
+    container.append(head);
+    return;
+  }
   const pts = Array.isArray(points) && points.length > 0
     ? points
     : [[new Date().toISOString().slice(0, 10), Number(item.total_price)]];
@@ -2343,7 +2405,7 @@ function renderHistorySparkline(container, item, points) {
   stats.className = 'detail-history-stats tabular';
   if (pts.length >= 2) {
     stats.textContent = `Low ${fmtMoney(low, item.currency, 2)} · High ${fmtMoney(high, item.currency, 2)}`;
-    if (cur <= low + 0.01) {
+    if (high - low >= 1 && cur <= low + 0.01) {
       const badge = document.createElement('span');
       badge.className = 'grade-tag grade-great';
       badge.textContent = '30d low';
@@ -2412,10 +2474,11 @@ function buildDetailRowElement(item) {
   const panel = document.createElement('div');
   panel.className = 'detail-panel';
 
-  const media = document.createElement('div');
-  media.className = 'detail-media';
   const imgUrl = item.image_url ? safeUrl(item.image_url) : '#';
+  let media = null;
   if (imgUrl !== '#') {
+    media = document.createElement('div');
+    media.className = 'detail-media';
     const img = document.createElement('img');
     img.className = 'detail-img';
     img.src = imgUrl;
@@ -2425,13 +2488,12 @@ function buildDetailRowElement(item) {
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', () => {
-      media.classList.add('is-placeholder');
-      media.replaceChildren(makePlaceholderSvg(state.category));
+      media.remove();
+      panel.classList.add('no-media');
     }, { once: true });
     media.append(img);
   } else {
-    media.classList.add('is-placeholder');
-    media.append(makePlaceholderSvg(state.category));
+    panel.classList.add('no-media');
   }
 
   const body = document.createElement('div');
@@ -2593,10 +2655,79 @@ function buildDetailRowElement(item) {
   });
   actions.append(saveBtn);
 
+  const reportWrap = document.createElement('div');
+  reportWrap.className = 'report-wrap';
+  const reportBtn = document.createElement('button');
+  reportBtn.type = 'button';
+  reportBtn.className = 'btn btn-secondary btn-sm';
+  const alreadyReported = state.reportedIds.has(item.id);
+  reportBtn.textContent = alreadyReported ? 'Reported ✓' : 'Report';
+  reportBtn.disabled = alreadyReported;
+
+  const choices = document.createElement('div');
+  choices.className = 'report-choices';
+  choices.hidden = true;
+  const REPORT_REASONS = [
+    { id: 'sold_out', label: 'Sold out' },
+    { id: 'wrong_price', label: 'Price changed' },
+    { id: 'wrong_spec', label: 'Wrong spec' },
+  ];
+  for (const r of REPORT_REASONS) {
+    const rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'report-choice-btn';
+    rb.textContent = r.label;
+    rb.addEventListener('click', async () => {
+      choices.hidden = true;
+      reportBtn.hidden = false;
+      reportBtn.disabled = true;
+      reportBtn.textContent = 'Sending…';
+      try {
+        await fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: item.id,
+            category: state.category,
+            retailer: item.retailer,
+            title: item.title,
+            price: item.total_price,
+            reason: r.id,
+          }),
+        });
+      } catch {}
+      state.reportedIds.add(item.id);
+      try {
+        sessionStorage.setItem('dp_reported_v1', JSON.stringify([...state.reportedIds]));
+      } catch {}
+      reportBtn.textContent = 'Reported ✓';
+      if (els.srStatus) els.srStatus.textContent = `Reported ${item.title} (${r.label}).`;
+    });
+    choices.append(rb);
+  }
+  const cancelRep = document.createElement('button');
+  cancelRep.type = 'button';
+  cancelRep.className = 'report-choice-btn';
+  cancelRep.textContent = 'Cancel';
+  cancelRep.addEventListener('click', () => {
+    choices.hidden = true;
+    reportBtn.hidden = false;
+  });
+  choices.append(cancelRep);
+
+  reportBtn.addEventListener('click', () => {
+    reportBtn.hidden = true;
+    choices.hidden = false;
+  });
+  reportWrap.append(reportBtn, choices);
+  actions.append(reportWrap);
+
   const historyBox = document.createElement('div');
   historyBox.className = 'detail-history';
   const histCat = state.category;
-  if (state.history[histCat]) {
+  if (item.is_snapshot) {
+    renderHistorySparkline(historyBox, item, null);
+  } else if (state.history[histCat]) {
     renderHistorySparkline(historyBox, item, state.history[histCat][item.id]);
   } else {
     renderHistorySparkline(historyBox, item, null);
@@ -2609,7 +2740,8 @@ function buildDetailRowElement(item) {
 
   if (notesList) body.append(head, notesList, dl, historyBox, actions);
   else body.append(head, dl, historyBox, actions);
-  panel.append(media, body);
+  if (media) panel.append(media, body);
+  else panel.append(body);
   td.append(panel);
   detailTr.append(td);
   return detailTr;
@@ -2702,11 +2834,17 @@ function buildRowElement(item) {
 
   const renderPriceCell = (td) => {
     td.textContent = fmtMoney(item.total_price, item.currency, 2);
-    if (item.prev_price && item.prev_price - item.total_price >= 1) {
+    if (!item.is_snapshot && item.prev_price && item.prev_price - item.total_price >= 1) {
       const drop = document.createElement('span');
       drop.className = 'price-drop-tag';
       drop.title = `Down from ${fmtMoney(item.prev_price, item.currency, 2)}`;
       drop.textContent = `↓ -${fmtMoney(item.prev_price - item.total_price, item.currency, 0)}`;
+      td.append(drop);
+    } else if (!item.is_snapshot && item.days_tracked >= 2 && item.high_30d && item.high_30d - item.total_price >= 1) {
+      const drop = document.createElement('span');
+      drop.className = 'price-drop-tag';
+      drop.title = `Down from 30d high ${fmtMoney(item.high_30d, item.currency, 2)}`;
+      drop.textContent = `↓ -${fmtMoney(item.high_30d - item.total_price, item.currency, 0)}`;
       td.append(drop);
     } else if (savedEntry && savedEntry.price - item.total_price >= 1) {
       const drop = document.createElement('span');
@@ -2859,6 +2997,14 @@ function buildRowElement(item) {
       span.className = 'retailer-badge';
       span.textContent = item.retailer_name;
       td.append(span);
+      if (item.is_snapshot) {
+        const snap = document.createElement('span');
+        snap.className = 'snap-tag';
+        const dLabel = formatShortUtcDate(item.updated_at);
+        snap.textContent = dLabel ? `Snap ${dLabel}` : 'Snapshot';
+        snap.title = 'Static snapshot price — verify live price on retailer';
+        td.append(snap);
+      }
     },
   });
 
@@ -3513,6 +3659,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.xySelectedId = null;
   state.activePreset = null;
   state.dealsOnly = false;
+  state.dropsOnly = false;
+  state.low30dOnly = false;
+  state.liveOnly = false;
   state.savedOnly = false;
   state.minCap = '';
   state.maxCap = '';
@@ -3606,10 +3755,16 @@ function renderSourcesTable() {
     tdName.append(a);
 
     const tdKind = document.createElement('td');
-    tdKind.textContent = s.kind === 'official_api' ? 'Official Feed' : 'Public Catalog';
+    tdKind.textContent = s.kind === 'snapshot'
+      ? 'Snapshot'
+      : s.kind === 'official_api'
+        ? 'Official Feed'
+        : 'Public Catalog';
 
     const tdStatus = document.createElement('td');
-    if (s.status === 'ok') {
+    if (s.kind === 'snapshot') {
+      tdStatus.textContent = 'Snapshot';
+    } else if (s.status === 'ok') {
       tdStatus.className = 'status-ok';
       tdStatus.textContent = 'Live';
     } else if (s.status === 'error') {
@@ -4040,8 +4195,52 @@ function wireEvents() {
   els.clearPriceBtn.addEventListener('click', () => {
     state.minPrice = '';
     state.maxPrice = '';
+    state.dropsOnly = false;
+    state.low30dOnly = false;
+    state.liveOnly = false;
     state.showAll = false;
     applyAndRender();
+  });
+
+  els.dropsOnly?.addEventListener('change', () => {
+    state.dropsOnly = els.dropsOnly.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.low30dOnly?.addEventListener('change', () => {
+    state.low30dOnly = els.low30dOnly.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.liveOnly?.addEventListener('change', () => {
+    state.liveOnly = els.liveOnly.checked;
+    state.showAll = false;
+    applyAndRender();
+  });
+
+  els.rssFeedBtn?.addEventListener('click', async () => {
+    const rssParams = new URLSearchParams(window.location.search);
+    rssParams.set('c', state.category);
+    if (state.category === 'storage' && state.ifaces !== null && !rssParams.has('iface')) {
+      rssParams.set('iface', [...state.ifaces].join(','));
+    } else if (state.category === 'ram' && !rssParams.has('ram_types')) {
+      rssParams.set('ram_types', [...state.ramTypes].join(','));
+    } else if (state.category === 'cpu' && state.cpuSockets !== null && !rssParams.has('sockets')) {
+      rssParams.set('sockets', [...state.cpuSockets].join(','));
+    }
+    const rssUrl = `${window.location.origin}/feeds/filter.xml?${rssParams.toString()}`;
+    try {
+      await navigator.clipboard.writeText(rssUrl);
+      els.rssFeedBtn.textContent = 'Copied ✓';
+      if (els.srStatus) els.srStatus.textContent = 'Filtered RSS feed URL copied.';
+      setTimeout(() => {
+        els.rssFeedBtn.textContent = 'RSS';
+      }, 1600);
+    } catch {
+      window.open(rssUrl, '_blank', 'noopener');
+    }
   });
 
   els.localeSelect?.addEventListener('change', () => {
@@ -4305,6 +4504,10 @@ function wireEvents() {
 /* ---------------- Bootstrap ---------------- */
 async function boot() {
   state.savedMap = loadSavedMap();
+  try {
+    const rep = JSON.parse(sessionStorage.getItem('dp_reported_v1') || '[]');
+    if (Array.isArray(rep)) state.reportedIds = new Set(rep);
+  } catch {}
   initThemeSwitcher();
   initDialogLightDismiss();
   initTabs();

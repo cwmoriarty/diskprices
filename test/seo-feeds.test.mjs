@@ -8,7 +8,7 @@ import {
   injectSeoIntoHtml,
   resolveSeoRoute,
 } from '../src/seo.mjs';
-import { buildJsonFeed, buildRssXml, selectTopDeals } from '../src/feeds.mjs';
+import { buildFilteredRssXml, buildJsonFeed, buildRssXml, filterCatalogItems, selectTopDeals } from '../src/feeds.mjs';
 
 test('resolveSeoRoute maps clean paths, ?c= params, and legacy ?category= params', () => {
   assert.equal(resolveSeoRoute('/gpus')?.path, '/gpus');
@@ -133,4 +133,22 @@ test('selectTopDeals, buildRssXml, and buildJsonFeed rank below-median deals & p
   assert.equal(jf.version, 'https://jsonfeed.org/version/1.1');
   assert.ok(jf.items.length >= 2);
   assert.equal(jf.items[0].id, 'diskprices:s1:250');
+
+  // Filter-scoped RSS excludes snapshots by default and applies filter params
+  const withSnap = [
+    ...storage,
+    { ...storage[0], id: 'amazon:snap1', retailer: 'amazon', retailer_name: 'Amazon', is_snapshot: 1, total_price: 150, price_per_tb: 10.71 },
+  ];
+  const filtered = filterCatalogItems(withSnap, 'storage', new URLSearchParams('min_cap=12&drops=1'));
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].id, 's1');
+  const filteredXml = buildFilteredRssXml(withSnap, {
+    category: 'storage',
+    params: new URLSearchParams('c=storage&min_cap=12&drops=1'),
+    host: 'diskprices.app',
+    affiliateConfig: { amazonTag: 'diskprices0e6-20' },
+    generatedAt: '2026-12-14T09:00:00Z',
+  });
+  assert.ok(filteredXml.includes('diskprices:s1:250'));
+  assert.ok(!filteredXml.includes('amazon:snap1'));
 });

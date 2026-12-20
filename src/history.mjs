@@ -40,6 +40,16 @@ export function updateCategoryPriceHistory(prevDoc, items, nowIso = new Date().t
     const id = item?.id;
     const price = Number(item?.total_price);
     if (!id || !Number.isFinite(price) || price <= 0) return item;
+    // Static snapshots are not live prices; don't record fake daily stability
+    if (item.is_snapshot) {
+      delete nextDays[id];
+      return {
+        ...item,
+        low_30d: null,
+        high_30d: null,
+        days_tracked: 0,
+      };
+    }
     const rounded = roundCents(price);
     const series = nextDays[id] ? [...nextDays[id]] : [];
     const last = series[series.length - 1];

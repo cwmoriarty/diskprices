@@ -5,7 +5,7 @@ import { getAllAdapters } from "../src/adapters/index.mjs";
 import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
 import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
 import { buildRobotsTxt, buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
-import { buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
+import { buildFilteredRssXml, buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
 import { updateCategoryPriceHistory } from "../src/history.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
@@ -95,6 +95,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
   const allGpu = [];
   const allSources = [];
 
+  const reportCounts = (await kv.get("reports:counts", "json")) || {};
+
   for (const adapter of allAdapters) {
     if (!adapter.isConfigured()) continue;
 
@@ -105,6 +107,9 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
 
     const items = Array.isArray(rawItems) ? rawItems : [];
     for (const item of items) {
+      const rep = reportCounts[item.id];
+      // Auto-suppress stale snapshot items confirmed dead/changed by 2+ user reports
+      if (item.is_snapshot && rep && rep.count >= 2) continue;
       if (item.category === "ram") allRam.push(item);
       else if (item.category === "cpu") allCpu.push(item);
       else if (item.category === "gpu") allGpu.push(item);
@@ -277,7 +282,7 @@ async function runEdgeSync(env, batchFilter) {
 
     try {
       const prevItems = await kv.get(`retailer:${adapter.slug}`, "json");
-      const { listings = [], warnings = [], skipped = false } = await adapter.sync();
+      const { listings = [], warnings = [], skipped = false, syncedAt = null } = await adapter.sync();
       if (skipped && listings.length === 0) {
         await kv.put(
           `source:${adapter.slug}`,
@@ -331,7 +336,7 @@ async function runEdgeSync(env, batchFilter) {
             ram_count: ramCount,
             cpu_count: cpuCount,
             gpu_count: gpuCount,
-            last_sync_at: now,
+            last_sync_at: syncedAt || now,
             last_error: warnings.length ? warnings.slice(0, 2).join("; ") : null,
           })
         ),
@@ -474,6 +479,70 @@ export default {
       });
     }
 
+    // User listing issue reports (sold out, wrong price, wrong spec)
+    if (url.pathname === "/api/report" && request.method === "POST") {
+      if (!env.CATALOG_KV) {
+        return jsonResponse({ error: "Storage unavailable" }, 503, { "Cache-Control": "no-store" });
+      }
+      let body = null;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON" }, 400, { "Cache-Control": "no-store" });
+      }
+      const VALID_REASONS = new Set(["sold_out", "wrong_price", "wrong_spec", "broken_link"]);
+      const VALID_CATS = new Set(["storage", "ram", "cpu", "gpu"]);
+      const id = String(body?.id || "").trim().slice(0, 120);
+      const reason = String(body?.reason || "").trim();
+      const category = VALID_CATS.has(body?.category) ? body.category : "storage";
+      if (!id || !VALID_REASONS.has(reason)) {
+        return jsonResponse({ error: "Missing or invalid listing id / reason" }, 400, { "Cache-Control": "no-store" });
+      }
+      const now = new Date().toISOString();
+      const entry = {
+        id,
+        category,
+        reason,
+        retailer: String(body?.retailer || "").trim().slice(0, 40),
+        title: String(body?.title || "").trim().slice(0, 180),
+        price: Number.isFinite(Number(body?.price)) ? Number(body.price) : null,
+        at: now,
+      };
+      const [prevLog, prevCounts] = await Promise.all([
+        env.CATALOG_KV.get("reports:log", "json"),
+        env.CATALOG_KV.get("reports:counts", "json"),
+      ]);
+      const nextLog = [entry, ...(Array.isArray(prevLog) ? prevLog : [])].slice(0, 250);
+      const nextCounts = prevCounts && typeof prevCounts === "object" ? { ...prevCounts } : {};
+      const cur = nextCounts[id] || { count: 0, reasons: {}, title: entry.title, retailer: entry.retailer, category, price: entry.price };
+      cur.count += 1;
+      cur.reasons[reason] = (cur.reasons[reason] || 0) + 1;
+      cur.lastAt = now;
+      nextCounts[id] = cur;
+      await Promise.all([
+        env.CATALOG_KV.put("reports:log", JSON.stringify(nextLog)),
+        env.CATALOG_KV.put("reports:counts", JSON.stringify(nextCounts)),
+      ]);
+      return jsonResponse({ ok: true, count: cur.count }, 200, { "Cache-Control": "no-store" });
+    }
+
+    // Authenticated report log inspection
+    if (url.pathname === "/api/reports" && request.method === "GET") {
+      if (!env.SYNC_TOKEN) {
+        return jsonResponse({ error: "Disabled" }, 403);
+      }
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!(await constantTimeEqual(token, env.SYNC_TOKEN))) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const [log, counts] = await Promise.all([
+        env.CATALOG_KV.get("reports:log", "json"),
+        env.CATALOG_KV.get("reports:counts", "json"),
+      ]);
+      return jsonResponse({ count: Array.isArray(log) ? log.length : 0, counts: counts || {}, log: log || [] }, 200, { "Cache-Control": "no-store" });
+    }
+
     // Authenticated manual sync trigger (only active when SYNC_TOKEN secret is set)
     if (url.pathname === "/api/sync" && request.method === "POST") {
       if (!env.SYNC_TOKEN) {
@@ -524,6 +593,34 @@ export default {
         headers: securityHeaders({
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        }),
+      });
+    }
+
+    // Filter-scoped RSS 2.0 feed (/feeds/filter.xml?c=storage&min_cap=16&cmr=1&drops=1...)
+    if (env.CATALOG_KV && url.pathname === "/feeds/filter.xml") {
+      const rawCat = (url.searchParams.get("c") || url.searchParams.get("category") || "").toLowerCase();
+      const defaultCat = url.hostname === "ramprices.app" ? "ram" : url.hostname === "cpuprices.app" ? "cpu" : "storage";
+      const cat = rawCat === "ram" || rawCat === "cpu" || rawCat === "gpu" || rawCat === "storage"
+        ? rawCat
+        : rawCat === "cpus"
+          ? "cpu"
+          : rawCat === "gpus"
+            ? "gpu"
+            : defaultCat;
+      const doc = await env.CATALOG_KV.get(`catalog:${cat}`, "json");
+      const xml = buildFilteredRssXml(doc?.items || [], {
+        category: cat,
+        params: url.searchParams,
+        host: url.hostname,
+        affiliateConfig: extractPublicAffiliateConfig(env),
+        generatedAt: doc?.generatedAt || new Date().toISOString(),
+      });
+      return new Response(request.method === "HEAD" ? null : xml, {
+        status: 200,
+        headers: securityHeaders({
+          "Content-Type": "application/rss+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
         }),
       });
     }

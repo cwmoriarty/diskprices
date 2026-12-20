@@ -7,7 +7,7 @@ const REJECT_CPU_RE = new RegExp([
   '\\b(gaming\\s*pc|desktop\\s*pc|custom\\s*(?:gaming|tower|pc)|workstation\\s*pc|mini\\s*pc|laptop|notebook|tablet|macbook|imac|all-in-one)\\b',
   '\\b(1u\\s*server|2u\\s*server|4u\\s*server|rack\\s*server|tower\\s*server|poweredge\\s+r\\d|proliant\\s+dl\\d)\\b',
   '\\b(rtx\\s*\\d{4}|rx\\s*\\d{4}|geforce|radeon\\s+rx|graphics\\s*card|gpu|ssd|hdd|nvme|rdimm|lrdimm|udimm|so-?dimm)\\b',
-  '\\b(bundle|combo|kit\\s*with|w\\/\\s*motherboard|with\\s+motherboard|liquid\\s*cooler|idrac|cable|adapter)\\b',
+  '\\b(bundle|combo|kit\\s*with|w\\/\\s*motherboard|with\\s+motherboard|liquid\\s*cooler|idrac|cable|adapter|mixed\\s+models?|assorted\\s+cpus?)\\b',
 ].join('|'), 'i');
 
 const CPU_SIGNAL_RE = /\b(ryzen|epyc|threadripper|xeon|core\s+(?:ultra|i[3579])|pentium\s+gold|celeron\s+g\d|processor|cpu)\b/i;
@@ -37,18 +37,18 @@ export function extractCpuModel(title) {
   let m = s.match(/\b(ryzen\s+)?threadripper\s+(pro\s+)?(\d{4}(?:wx|x)?)\b/i);
   if (m) return `Threadripper ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
 
-  // 2. AMD Ryzen desktop/APU
-  m = s.match(/\bryzen\s+([3579])\s+(\d{4}(?:x3d|xt|gt|x|g|f)?)\b/i);
-  if (m) return `Ryzen ${m[1]} ${m[2].toUpperCase()}`;
+  // 2. AMD Ryzen desktop/APU (including PRO and R3/R5/R7/R9 shorthand)
+  m = s.match(/\bryzen\s+(?:r)?([3579])\s+(pro\s+)?(\d{4}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/i);
+  if (m) return `Ryzen ${m[1]} ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
 
-  // 3. AMD EPYC (including titles like "AMD EPYC 4005 Series ... | 4585PX")
-  m = s.match(/\bepyc\s+(\d{4}[a-z]{0,2})\b/i);
-  if (m && !/^(4004|4005|7001|7002|7003|9004|9005)$/i.test(m[1])) {
+  // 3. AMD EPYC (including 73F3/7F72/9D64/7R43 and titles like "AMD EPYC Milan 7R43" or "EPYC 4005 Series | 4585PX")
+  m = s.match(/\bepyc\s+(?:(?:naples|rome|milan|genoa|bergamo|siena|turin)\s+)?([4789][0-9a-z]{2}\d[a-z]{0,2})\b/i);
+  if (m && !/^(4004|4005|7000|7001|7002|7003|8004|9004|9005)$/i.test(m[1])) {
     return `EPYC ${m[1].toUpperCase()}`;
   }
   if (/\bepyc\b/i.test(s)) {
-    for (const sub of s.matchAll(/\b((?:4|7|9)\d{3}(?:px|p|f|x)?)\b/gi)) {
-      if (!/^(4004|4005|7001|7002|7003|9004|9005)$/i.test(sub[1])) {
+    for (const sub of s.matchAll(/\b([4789][0-9a-z]{2}\d(?:px|p|f|x)?)\b/gi)) {
+      if (!/^(4004|4005|7000|7001|7002|7003|8004|9004|9005)$/i.test(sub[1]) && /\d.*\d.*\d/.test(sub[1])) {
         return `EPYC ${sub[1].toUpperCase()}`;
       }
     }
@@ -58,26 +58,37 @@ export function extractCpuModel(title) {
   m = s.match(/\bcore\s+ultra\s+([579])\s+(\d{3}[a-z]{0,2})(?:\s+(plus))?\b/i);
   if (m) return `Core Ultra ${m[1]} ${m[2].toUpperCase()}${m[3] ? ' Plus' : ''}`;
 
-  // 5. Intel Core i3/i5/i7/i9
-  m = s.match(/\bcore\s+(i[3579])[\s-]+(\d{4,5}[a-z]{0,2})\b/i);
+  // 5. Intel Core i3/i5/i7/i9 (with or without explicit "Core" word when prefixed by Intel)
+  m = s.match(/\b(?:core\s+|intel\s+)(i[3579])[\s-]+(\d{4,5}[a-z]{0,2})\b/i);
   if (m) return `Core ${m[1].toLowerCase()}-${m[2].toUpperCase()}`;
 
-  // 6. Intel Xeon Scalable (Platinum / Gold / Silver / Bronze + shorthand Xeon-P/G/S)
-  m = s.match(/\bxeon[\s-]+(platinum|gold|silver|bronze|p|g|s|b)[\s-]+(\d{4}[a-z+]{0,2})\b/i);
+  // 6. Intel Xeon Max & Xeon Scalable (Platinum / Gold / Silver / Bronze + shorthand Xeon-P/G/S)
+  m = s.match(/\bxeon\s+max\s+(\d{4})\b/i);
+  if (m) return `Xeon Max ${m[1]}`;
+
+  m = s.match(/\bxeon[\s-]+(platinum|gold|silver|bronze|p|g|s|b)[\s-]+(\d{4}[a-z+]{0,3})(?!\w)/i);
   if (m) {
     const tierRaw = m[1].toLowerCase();
     const tierMap = { p: 'Platinum', g: 'Gold', s: 'Silver', b: 'Bronze', platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
     return `Xeon ${tierMap[tierRaw]} ${m[2].toUpperCase()}`;
   }
 
-  // 7. Intel Xeon E5 / E7 / E3 v2/v3/v4
-  m = s.match(/\bxeon\s+(e[357])[\s-]+(\d{4}[a-z]?)(?:\s*(v[2345]))?\b/i);
+  // Shorthand Xeon Scalable without tier word (e.g. "Intel Xeon 8481C")
+  m = s.match(/\bxeon\s+([34568][1-5]\d{2}[a-z+]{0,3})(?!\w)/i);
+  if (m) {
+    const num = m[1].toUpperCase();
+    const tier = num.startsWith('8') ? 'Platinum' : (num.startsWith('6') || num.startsWith('5')) ? 'Gold' : num.startsWith('4') ? 'Silver' : 'Bronze';
+    return `Xeon ${tier} ${num}`;
+  }
+
+  // 7. Intel Xeon E5 / E7 / E3 v2/v3/v4/v5/v6 (with optional "CPU" or omitted "Xeon" after Intel)
+  m = s.match(/\b(?:xeon(?:\s+cpu)?|intel)\s+(e[357])[\s-]+(\d{4}[a-z]?)(?:\s*(v[23456]))?\b/i);
   if (m) {
     return `Xeon ${m[1].toUpperCase()}-${m[2].toUpperCase()}${m[3] ? ` ${m[3].toLowerCase()}` : ''}`;
   }
 
   // 8. Intel Xeon E-2xxx / W-xxxx
-  m = s.match(/\bxeon\s+([ew])[\s-]+(\d{4}[a-z]?)\b/i);
+  m = s.match(/\bxeon(?:\s+cpu)?\s+([ew])[\s-]+(\d{4}[a-z]?)\b/i);
   if (m) {
     return `Xeon ${m[1].toUpperCase()}-${m[2].toUpperCase()}`;
   }
@@ -88,6 +99,10 @@ export function extractCpuModel(title) {
     const fam = /pentium/i.test(m[1]) ? 'Pentium Gold' : 'Celeron';
     return `${fam} ${m[2].toUpperCase()}`;
   }
+
+  // 10. AMD PRO A-series APU (e.g. PRO A10-8770)
+  m = s.match(/\b(?:amd\s+)?(?:pro\s*[-–]?\s*)?(a(?:6|8|10|12)-\d{4}[a-z]?)\b/i);
+  if (m) return `AMD ${m[1].toUpperCase()}`;
 
   return '';
 }
@@ -110,29 +125,43 @@ export function detectCpuSocket(title, model = '', bench = null) {
   if (/\b(?:fc)?lga\s*4677\b/.test(s)) return 'LGA4677';
   if (/\b(?:fc)?lga\s*4189\b/.test(s)) return 'LGA4189';
   if (/\b(?:fc)?lga\s*3647\b/.test(s)) return 'LGA3647';
+  if (/\b(?:fc)?lga\s*2066\b/.test(s)) return 'LGA2066';
   if (/\b(?:fc)?lga\s*2011[\s-]*3\b/.test(s)) return 'LGA2011-3';
+  if (/\b(?:fc)?lga\s*2011[\s-]*1\b/.test(s)) return 'LGA2011-1';
   if (/\b(?:fc)?lga\s*2011\b/.test(s)) return 'LGA2011';
+  if (/\b(?:fc)?lga\s*1150\b|\bsocket\s*1150\b/.test(s)) return 'LGA1150';
+  if (/\b(?:fc)?lga\s*1155\b|\bsocket\s*1155\b/.test(s)) return 'LGA1155';
+  if (/\bstr4\b/.test(s)) return 'sTR4';
+  if (/\bsp6\b/.test(s)) return 'SP6';
 
   // Deterministic family inference when socket not explicitly written
   const m = String(model || '').toLowerCase();
-  if (/^ryzen\s+[3579]\s+[789]\d{3}/.test(m) || /^epyc\s+4\d{3}/.test(m)) return 'AM5';
-  if (/^ryzen\s+[3579]\s+[12345]\d{3}/.test(m)) return 'AM4';
+  if (/^ryzen\s+[3579]\s+(?:pro\s+)?[789]\d{3}/.test(m) || /^epyc\s+4\d{3}/.test(m)) return 'AM5';
+  if (/^ryzen\s+[3579]\s+(?:pro\s+)?[12345]\d{3}/.test(m) || /^amd\s+a\d+-8\d{3}/.test(m)) return 'AM4';
   if (/^threadripper\s+(?:pro\s+)?[79]\d{3}/.test(m)) return 'sTR5';
-  if (/^epyc\s+9\d{3}/.test(m)) return 'SP5';
-  if (/^epyc\s+7\d{3}/.test(m)) return 'SP3';
+  if (/^threadripper\s+(?:pro\s+)?[35]\d{3}/.test(m)) return 'sTRX4';
+  if (/^threadripper\s+[12]\d{3}/.test(m)) return 'sTR4';
+  if (/^epyc\s+9[0-9a-z]\d{2}/.test(m)) return 'SP5';
+  if (/^epyc\s+8\d{3}/.test(m)) return 'SP6';
+  if (/^epyc\s+7[0-9a-z]\d[0-9a-z]/.test(m)) return 'SP3';
   if (/^core\s+ultra\s+[579]\s+2\d{2}/.test(m)) return 'LGA1851';
-  if (/^core\s+i[3579]-1[234]\d{3}/.test(m)) return 'LGA1700';
+  if (/^core\s+i[3579]-1[234]\d{3}/.test(m) || /^xeon\s+e-24\d{2}/.test(m)) return 'LGA1700';
+  if (/^core\s+i[3579]-(?:79|99|109)\d{2}xe?$/.test(m) || /^xeon\s+w-2[12]\d{2}/.test(m)) return 'LGA2066';
+  if (/^xeon\s+w-32\d{2}/.test(m)) return 'LGA3647';
   if (/^core\s+i[3579]-1[01]\d{3}/.test(m) || /^xeon\s+e-23\d{2}/.test(m)) return 'LGA1200';
   if (/^core\s+i[3579]-[6789]\d{3}/.test(m) || /^xeon\s+e-2[12]\d{2}/.test(m)) return 'LGA1151';
-  if (/^xeon\s+e5-\d{4}\s+v[34]/.test(m)) return 'LGA2011-3';
-  if (/^xeon\s+e5-\d{4}(?:\s+v2)?$/.test(m)) return 'LGA2011';
+  if (/^core\s+i[3579]-4\d{3}/.test(m)) return 'LGA1150';
+  if (/^core\s+i[3579]-[23]\d{3}/.test(m)) return 'LGA1155';
+  if (/^xeon\s+e5-\d{4}[a-z]?\s+v[34]/.test(m)) return 'LGA2011-3';
+  if (/^xeon\s+e5-\d{4}[a-z]?(?:\s+v2)?$/.test(m)) return 'LGA2011';
   if (/^xeon\s+e7-\d{4}/.test(m)) return 'LGA2011-1';
-  if (/^xeon\s+e3-\d{4}\s+v[56]/.test(m)) return 'LGA1151';
-  if (/^xeon\s+e3-\d{4}\s+v[34]/.test(m)) return 'LGA1150';
-  if (/^xeon\s+e3-\d{4}(?:\s+v2)?$/.test(m)) return 'LGA1155';
+  if (/^xeon\s+e3-\d{4}[a-z]?\s+v[56]/.test(m)) return 'LGA1151';
+  if (/^xeon\s+e3-\d{4}[a-z]?\s+v[34]/.test(m)) return 'LGA1150';
+  if (/^xeon\s+e3-\d{4}[a-z]?(?:\s+v2)?$/.test(m)) return 'LGA1155';
+  if (/^xeon\s+max\s+94\d{2}/.test(m)) return 'LGA4677';
   if (/^xeon\s+(?:platinum|gold|silver|bronze)\s+[34568][12]\d{2}/.test(m)) return 'LGA3647';
   if (/^xeon\s+(?:platinum|gold|silver|bronze)\s+[4568]3\d{2}/.test(m)) return 'LGA4189';
-  if (/^xeon\s+(?:platinum|gold|silver|bronze)\s+[4568][45]\d{2}/.test(m)) return 'LGA4677';
+  if (/^xeon\s+(?:platinum|gold|silver|bronze)\s+[34568][45]\d{2}/.test(m)) return 'LGA4677';
   return '';
 }
 

@@ -43,6 +43,7 @@ const RAW_GPU_BENCHMARKS = [
 
   // ---- NVIDIA GeForce RTX 20 / TITAN / GTX 16 / GTX 10 / GTX 9 / GT ----
   ['NVIDIA TITAN RTX', 'NVIDIA', 'workstation', 24, 'GDDR6', 280, 22550, 145000, 148000, 32.6, 672, 2],
+  ['NVIDIA TITAN V', 'NVIDIA', 'workstation', 12, 'HBM2', 250, 17950, 142000, 134000, 29.8, 653, 1],
   ['NVIDIA TITAN Xp', 'NVIDIA', 'desktop', 12, 'GDDR5X', 250, 18920, 99000, 94000, 12.1, 548, 0],
   ['NVIDIA GeForce RTX 2080 Ti', 'NVIDIA', 'desktop', 11, 'GDDR6', 250, 21800, 132000, 134000, 26.9, 616, 2],
   ['NVIDIA GeForce RTX 2080 Super', 'NVIDIA', 'desktop', 8, 'GDDR6', 250, 19450, 108000, 112000, 22.3, 496, 2],
@@ -119,6 +120,9 @@ const RAW_GPU_BENCHMARKS = [
 
   // ---- NVIDIA Workstation (RTX Blackwell/Ada/A-Series, Quadro, T-Series, NVS) ----
   ['NVIDIA RTX PRO 6000 Blackwell', 'NVIDIA', 'workstation', 96, 'GDDR7', 600, 38500, 405000, 410000, 126.0, 1792, 5],
+  ['NVIDIA RTX PRO 5000 Blackwell', 'NVIDIA', 'workstation', 48, 'GDDR7', 300, 33800, 305000, 312000, 72.0, 1344, 5],
+  ['NVIDIA RTX PRO 4500 Blackwell', 'NVIDIA', 'workstation', 32, 'GDDR7', 200, 29400, 245000, 250000, 52.0, 896, 5],
+  ['NVIDIA RTX PRO 4000 Blackwell', 'NVIDIA', 'workstation', 24, 'GDDR7', 140, 25600, 198000, 204000, 38.0, 672, 5],
   ['NVIDIA RTX 6000 Ada', 'NVIDIA', 'workstation', 48, 'GDDR6', 300, 28532, 305000, 315000, 91.1, 960, 4],
   ['NVIDIA RTX 5000 Ada', 'NVIDIA', 'workstation', 32, 'GDDR6', 250, 26890, 248000, 255000, 65.3, 576, 4],
   ['NVIDIA RTX 4500 Ada', 'NVIDIA', 'workstation', 24, 'GDDR6', 210, 25120, 198000, 205000, 39.6, 432, 4],
@@ -165,6 +169,8 @@ const RAW_GPU_BENCHMARKS = [
   ['NVIDIA NVS 510', 'NVIDIA', 'workstation', 2, 'DDR3', 35, 710, 3200, null, 0.3, 29, 0],
   ['NVIDIA NVS 315', 'NVIDIA', 'workstation', 1, 'DDR3', 19, 320, null, null, null, 14, 0],
   ['NVIDIA NVS 310', 'NVIDIA', 'workstation', 1, 'DDR3', 19, 260, null, null, null, 14, 0],
+  ['NVIDIA NVS 295', 'NVIDIA', 'workstation', 0.25, 'GDDR3', 23, 140, null, null, null, 11, 0],
+  ['NVIDIA NVS 290', 'NVIDIA', 'workstation', 0.25, 'GDDR2', 21, 95, null, null, null, 6, 0],
 
   // ---- NVIDIA Datacenter / AI Accelerators ----
   ['NVIDIA H200', 'NVIDIA', 'datacenter', 141, 'HBM3e', 700, 29500, 395000, 380000, 989.0, 4800, 4],
@@ -191,6 +197,8 @@ const RAW_GPU_BENCHMARKS = [
   ['NVIDIA Tesla K80', 'NVIDIA', 'datacenter', 24, 'GDDR5', 300, 4980, 32000, 28000, 8.7, 480, 0],
   ['NVIDIA Tesla K40', 'NVIDIA', 'datacenter', 12, 'GDDR5', 235, 4420, 26000, 23000, 4.3, 288, 0],
   ['NVIDIA Tesla K20X', 'NVIDIA', 'datacenter', 6, 'GDDR5', 235, 3690, 21000, null, 3.9, 250, 0],
+  ['NVIDIA Tesla K20', 'NVIDIA', 'datacenter', 5, 'GDDR5', 225, 3420, 19500, null, 3.5, 208, 0],
+  ['NVIDIA Tesla M2090', 'NVIDIA', 'datacenter', 6, 'GDDR5', 225, 2150, 11000, null, 1.3, 177, 0],
   ['NVIDIA GRID K2', 'NVIDIA', 'datacenter', 8, 'GDDR5', 225, 4100, 24000, null, 4.6, 320, 0],
 
   // ---- AMD Radeon PRO & Instinct ----

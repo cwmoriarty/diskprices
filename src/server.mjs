@@ -8,7 +8,7 @@ import { getSummaryStats, listSources, openDb, queryListings } from './db.mjs';
 import { runSync } from './sync.mjs';
 import { extractPublicAffiliateConfig } from '../public/affiliate.mjs';
 import { buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from './seo.mjs';
-import { buildJsonFeed, buildRssXml } from './feeds.mjs';
+import { buildFilteredRssXml, buildJsonFeed, buildRssXml } from './feeds.mjs';
 
 loadEnv();
 
@@ -173,6 +173,23 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
           return res.end();
         }
         return sendBuffer(req, res, 200, 'application/xml; charset=utf-8', xml, { 'Cache-Control': 'public, max-age=3600' });
+      }
+
+      if (pathname === '/feeds/filter.xml' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const rawCat = (url.searchParams.get('c') || url.searchParams.get('category') || 'storage').toLowerCase();
+        const cat = rawCat === 'ram' || rawCat === 'cpu' || rawCat === 'gpu' || rawCat === 'storage'
+          ? rawCat
+          : rawCat === 'cpus' ? 'cpu' : rawCat === 'gpus' ? 'gpu' : 'storage';
+        const items = queryListings(db, { category: cat });
+        const xml = Buffer.from(
+          buildFilteredRssXml(items, {
+            category: cat,
+            params: url.searchParams,
+            affiliateConfig: extractPublicAffiliateConfig(process.env),
+          }),
+          'utf8'
+        );
+        return sendBuffer(req, res, 200, 'application/rss+xml; charset=utf-8', xml, { 'Cache-Control': 'public, max-age=600' });
       }
 
       const rssScopes = {

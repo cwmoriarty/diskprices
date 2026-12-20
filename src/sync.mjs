@@ -41,7 +41,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
       }
 
       try {
-        const { listings = [], warnings = [], skipped = false } = await adapter.sync();
+        const { listings = [], warnings = [], skipped = false, syncedAt = null } = await adapter.sync();
         if (skipped && listings.length === 0) {
           upsertSource(db, {
             slug: adapter.slug,
@@ -65,7 +65,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
           summary.results.push({ slug: adapter.slug, status: 'needs_key', count: 0 });
           return;
         }
-        const now = new Date().toISOString();
+        const now = syncedAt || new Date().toISOString();
         replaceRetailerListings(db, adapter.slug, listings);
         const storageCount = listings.filter((x) => x.category === 'storage').length;
         const ramCount = listings.filter((x) => x.category === 'ram').length;
@@ -105,7 +105,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
         });
         logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram, ${cpuCount} cpu, ${gpuCount} gpu)`);
       } catch (err) {
-        const now = new Date().toISOString();
+        const now = syncedAt || new Date().toISOString();
         upsertSource(db, {
           slug: adapter.slug,
           name: adapter.name,

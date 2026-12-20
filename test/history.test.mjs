@@ -40,4 +40,14 @@ test('updateCategoryPriceHistory tracks daily lows, caps at 30 days, and prunes 
   assert.equal(r2.enrichedItems[0].low_30d, 199.99);
   assert.equal(r2.enrichedItems[0].high_30d, 250);
   assert.equal(r2.enrichedItems[0].days_tracked, 3);
+
+  // Static snapshot items are skipped and cleared from history
+  const r3 = updateCategoryPriceHistory(
+    r2.historyDoc,
+    [{ id: 'item:1', total_price: 199.99, is_snapshot: 1 }],
+    '2026-12-17T08:00:00Z'
+  );
+  assert.equal(r3.historyDoc.days['item:1'], undefined);
+  assert.equal(r3.enrichedItems[0].days_tracked, 0);
+  assert.equal(r3.enrichedItems[0].low_30d, null);
 });

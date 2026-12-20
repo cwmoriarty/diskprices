@@ -303,6 +303,21 @@ export function evaluateListingMarket(item, category, peerStats, metricKey = 'pa
 
 export function getStorageBuyerNotes(item, marketInfo = null) {
   const notes = [];
+  if (item.is_snapshot) {
+    let dateLabel = 'earlier snapshot';
+    if (item.updated_at) {
+      const dt = new Date(item.updated_at);
+      if (!Number.isNaN(dt.getTime())) {
+        dateLabel = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      }
+    }
+    notes.push({
+      id: 'snapshot',
+      tone: 'warn',
+      label: `Snapshot (${dateLabel})`,
+      detail: 'Price was recorded in a static snapshot and may have changed or sold out — verify live price before buying.',
+    });
+  }
   if (marketInfo?.grade === 'check') {
     notes.push({
       id: 'outlier',

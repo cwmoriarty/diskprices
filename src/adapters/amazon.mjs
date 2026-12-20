@@ -3,7 +3,7 @@ import { parseRamListing } from '../parsers/ram.mjs';
 import { parseCpuListing } from '../parsers/cpu.mjs';
 import { parseGpuListing } from '../parsers/gpu.mjs';
 import { DEFAULT_AFFILIATE_CONFIG, buildAmazonAffiliateUrl } from '../../public/affiliate.mjs';
-import { AMAZON_CURATED_STORAGE } from '../data/amazon-curated.mjs';
+import { AMAZON_CURATED_SNAPSHOT_AT, AMAZON_CURATED_STORAGE } from '../data/amazon-curated.mjs';
 
 const REGION_TOKEN_URL = {
   na: 'https://api.amazon.com/auth/o2/token',
@@ -120,8 +120,15 @@ export function normalizeCuratedAmazonRow(row, partnerTag = DEFAULT_AFFILIATE_CO
     inStock: true,
     url,
     imageUrl: '',
+    updatedAt: row.checkedAt || AMAZON_CURATED_SNAPSHOT_AT,
   };
-  return parseStorageListing(raw);
+  const parsed = parseStorageListing(raw);
+  if (!parsed) return null;
+  return {
+    ...parsed,
+    is_snapshot: 1,
+    updated_at: row.checkedAt || AMAZON_CURATED_SNAPSHOT_AT,
+  };
 }
 
 export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' ? process.env : {}) {
@@ -134,7 +141,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
   return {
     slug: 'amazon',
     name: 'Amazon',
-    kind: 'official_api',
+    kind: hasApiKeys() ? 'official_api' : 'snapshot',
     categories: 'storage,ram,cpu,gpu',
     locale: 'us',
     batch: 2,
@@ -153,7 +160,7 @@ export function createAmazonAdapter(runtimeEnv = typeof process !== 'undefined' 
           const parsed = normalizeCuratedAmazonRow(row, partnerTag);
           if (parsed) listings.push(parsed);
         }
-        return { listings, warnings: [] };
+        return { listings, warnings: [], syncedAt: AMAZON_CURATED_SNAPSHOT_AT, isSnapshot: true };
       }
 
       const region = (runtimeEnv.AMAZON_REGION || 'na').toLowerCase();

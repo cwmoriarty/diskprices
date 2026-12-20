@@ -144,6 +144,26 @@
             <div class="filter-inline-action">
               <button type="button" class="link-btn" id="clear-price-btn">Clear $</button>
             </div>
+            <div class="check-list price-quick-checks">
+              <label class="filter-check-row" for="drops-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="drops-only">
+                  <span class="check-row-label">Price drops</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="low-30d-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="low-30d-only">
+                  <span class="check-row-label">30d low</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="live-only" id="live-only-row" hidden>
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="live-only">
+                  <span class="check-row-label">Live only</span>
+                </span>
+              </label>
+            </div>
           </div>
         </details>
 
@@ -367,6 +387,7 @@
       <div class="sidebar-footer">
         <div class="sidebar-tools">
           <button type="button" class="btn btn-secondary btn-xs" id="sources-btn">Sources</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="rss-feed-btn" title="Copy RSS feed URL for current filters">RSS</button>
           <button type="button" class="btn btn-secondary btn-xs" id="legal-btn">Disclosures</button>
         </div>
       </div>

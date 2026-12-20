@@ -1,4 +1,6 @@
 // User-curated Amazon storage listings (used until Amazon Creators API keys are configured).
+export const AMAZON_CURATED_SNAPSHOT_AT = '2026-12-14T20:17:12Z';
+
 export const AMAZON_CURATED_STORAGE = Object.freeze(
 [
   {

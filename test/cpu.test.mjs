@@ -68,6 +68,19 @@ test('CPU parser handles server Xeon / EPYC models and boxed CPUs with stock coo
   assert.equal(boxed.cpu_socket, 'AM4');
 
   assert.equal(extractCpuModel('AMD EPYC 4005 Series Server Processor | 16-Core | Socket AM5 | 4585PX'), 'EPYC 4585PX');
+  assert.equal(extractCpuModel('AMD EPYC 73F3 3.5GHz 16C 32T 256MB 240W SP3 Server CPU unlocked'), 'EPYC 73F3');
+  assert.equal(extractCpuModel('INTEL SR328 XEON E3-1230 V6 4C 3.5GHZ 72W CPU'), 'Xeon E3-1230 v6');
+  assert.equal(extractCpuModel('AMD Ryzen 5 PRO 5650GE AMD 6-core 12-Thread 3.4 GHZ 35W AM4 CPU Processor'), 'Ryzen 5 PRO 5650GE');
+
+  const xeonPlus = parseCpuListing({
+    retailer: 'bytestock',
+    retailerName: 'Bytestock',
+    externalId: 'xeon-8480p',
+    title: 'Intel Xeon Platinum 8480+ Sapphire Rapids 56-Core 2.0GHz 105MB DDR5 350W LGA4677',
+    price: 2499,
+    url: 'https://bytestock.com/products/xeon-8480',
+  });
+  assert.ok(xeonPlus?.passmark_score > 70000);
 });
 
 test('CPU parser rejects heatsinks, coolers, motherboards, bundles, complete PCs, and bogus placeholder prices', () => {
