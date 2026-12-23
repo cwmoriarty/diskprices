@@ -402,7 +402,7 @@ export function filterCatalogItems(items, category, params = new URLSearchParams
     }
 
     if (qTokens.length > 0) {
-      const hay = `${item.title} ${item.brand} ${item.sku} ${item.retailer_name} ${item.interface} ${item.ram_type} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.gpu_model || ''} ${item.vram_type || ''}`.toLowerCase();
+      const hay = `${item.title || ''} ${item.brand || ''} ${item.sku || ''} ${item.retailer_name || ''} ${item.interface || ''} ${item.ram_type || ''} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.gpu_model || ''} ${item.vram_type || ''}`.toLowerCase();
       for (const tok of qTokens) {
         if (!hay.includes(tok)) return false;
       }

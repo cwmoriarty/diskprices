@@ -379,7 +379,7 @@ test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and
   assert.equal(wl.drive_kind, 'white_label');
   assert.equal(wl.pwdis, 1);
 
-  // eBay for-parts listings must be rejected
+  // eBay for-parts & non-working listings must be rejected
   assert.equal(
     normalizeEbayItem(
       {
@@ -392,6 +392,142 @@ test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and
       },
       { category: 'gpu' }
     ),
+    null
+  );
+  assert.equal(
+    normalizeEbayItem(
+      {
+        itemId: 'v1|998|0',
+        title: 'Non-working Seagate Barracuda ST5000LM000 2.5" 5TB HDD SATA',
+        price: { value: '40.00', currency: 'USD' },
+        condition: 'Used',
+        itemWebUrl: 'https://www.ebay.com/itm/998',
+      },
+      { category: 'storage' }
+    ),
+    null
+  );
+
+  // Negated interface/type clauses, SAS2, external SSD marketing titles, shucked drives, and variation ranges
+  const notSata = parseStorageListing({
+    retailer: 'amazon',
+    retailerName: 'Amazon',
+    externalId: 'ns-1',
+    title: 'MDD 3TB 7200RPM SAS 6Gb/s 3.5inch Enterprise Hard Drive [ NOT a SATA HDD ]',
+    price: 60,
+    url: 'https://www.amazon.com/dp/B0TESTNS1',
+  });
+  assert.equal(notSata.disk_type, 'internal_sas');
+  assert.equal(notSata.interface, 'SAS');
+
+  const notNvme = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'nn-1',
+    title: 'TeamGroup 2TB 2.5" SATA III Internal SSD (NOT NVMe/M.2)',
+    price: 110,
+    url: 'https://example.com/sata-ssd',
+  });
+  assert.equal(notNvme.disk_type, 'internal_ssd');
+  assert.equal(notNvme.interface, 'SATA');
+
+  const sas2 = parseStorageListing({
+    retailer: 'amazon',
+    retailerName: 'Amazon',
+    externalId: 's2-1',
+    title: 'HGST Storage HUS724040ALS640 UltraStar 4TB SAS2 3.5inch 7200RPM 64MB Cache',
+    price: 80,
+    url: 'https://www.amazon.com/dp/B0TESTSAS2',
+  });
+  assert.equal(sas2.disk_type, 'internal_sas');
+  assert.equal(sas2.interface, 'SAS');
+
+  const shucked = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'sh-1',
+    title: 'Western Digital Easystore 14TB 3.5 In SATA Hard Drive - WD140EDFZ',
+    price: 199,
+    url: 'https://example.com/shucked',
+  });
+  assert.equal(shucked.disk_type, 'internal_hdd');
+  assert.equal(shucked.interface, 'SATA');
+
+  const extDutch = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'gd-1',
+    title: 'Seagate Game Drive voor PS4/PS5 2TB, externe SSD, 2.5", USB 3.0',
+    price: 149,
+    url: 'https://example.com/game-drive',
+  });
+  assert.equal(extDutch.disk_type, 'external_ssd');
+
+  // Fake/variation SSD titles must be rejected
+  assert.equal(
+    parseStorageListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'scam-1',
+      title: '1TB External SSD Portable Hard Drive USB 3.0 Type-C Fast Storage',
+      price: 22.93,
+      url: 'https://www.ebay.com/itm/scam1',
+    }),
+    null
+  );
+  assert.equal(
+    parseStorageListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'var-1',
+      title: 'Netac 2TB 1TB 500GB 256GB M.2 PCIe SSD 2280 NVMe Internal Solid State Drive lot',
+      price: 59.99,
+      url: 'https://www.ebay.com/itm/var1',
+    }),
+    null
+  );
+  assert.equal(
+    parseStorageListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'var-2',
+      title: '1TB-16TB External SSD Portable Hard Drive USB 3.1 Type-C',
+      price: 22.93,
+      url: 'https://www.ebay.com/itm/var2',
+    }),
+    null
+  );
+
+  // RAM edge cases: SO-DIMM with PC4-2400R, Optane persistent memory, and ambiguous dual-GB titles
+  const sodimmR = parseRamListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'so-1',
+    title: 'Kingston 8GB DDR4 SO-DIMM PC4-2400R 260-Pin Laptop RAM HP24D4S7S8MBP-8',
+    price: 22.95,
+    url: 'https://www.ebay.com/itm/so1',
+  });
+  assert.equal(sodimmR.ram_form_factor, 'sodimm');
+  assert.equal(
+    parseRamListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'opt-1',
+      title: '128GB PC4-21300 DDR4-2666 Intel Optane Persistent Memory NMA1XXD128GPS',
+      price: 119,
+      url: 'https://www.ebay.com/itm/opt1',
+    }),
+    null
+  );
+  assert.equal(
+    parseRamListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'amb-1',
+      title: '32GB IBM Lenovo 8GB 1Rx4 PC3-14900R RDIMM ECC RAM Memory Server Hynix',
+      price: 24.99,
+      url: 'https://www.ebay.com/itm/amb1',
+    }),
     null
   );
 

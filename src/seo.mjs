@@ -339,6 +339,30 @@ export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0
   };
 }
 
+export function buildSeoCacheDoc(
+  { storage = [], ram = [], cpu = [], gpu = [] } = {},
+  { totalCatalogCount = 0, retailerCount = 0, generatedAt = new Date().toISOString() } = {}
+) {
+  const byCategory = { storage, ram, cpu, gpu };
+  const routes = {};
+  for (const route of SEO_ROUTES) {
+    const host = getCanonicalHostForCategory(route.category);
+    const items = byCategory[route.category] || [];
+    routes[route.path] = buildRouteSeoMetadata(route, {
+      items,
+      totalCatalogCount,
+      retailerCount,
+      host,
+    });
+  }
+  return {
+    generatedAt,
+    totalCatalogCount,
+    retailerCount,
+    routes,
+  };
+}
+
 export function injectSeoIntoHtml(html, seo) {
   if (!html || !seo) return html;
   const escTitle = escapeHtmlAttr(seo.title);

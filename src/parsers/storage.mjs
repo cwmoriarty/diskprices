@@ -128,8 +128,15 @@ function toDecimalGb(val, unit) {
   return unit.toLowerCase() === 'tb' ? val * 1000 : val;
 }
 
+function stripNegatedTerms(text) {
+  return String(text || '')
+    .replace(/\[\s*not\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas|hdd|ssd|hard\s*drive)(?:\s*\/\s*(?:nvme|m\.2|sata|sas|hdd|ssd))*\s*\]/gi, ' ')
+    .replace(/\(\s*not\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas|hdd|ssd|hard\s*drive)(?:\s*\/\s*(?:nvme|m\.2|sata|sas|hdd|ssd))*\s*\)/gi, ' ')
+    .replace(/\bnot\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas)(?:\s*\/\s*(?:nvme|m\.2|sata|sas))*\b/gi, ' ');
+}
+
 export function classifyDiskType(title, productType = '', tags = '') {
-  const s = `${title || ''} ${productType || ''} ${tags || ''}`.toLowerCase();
+  const s = stripNegatedTerms(`${title || ''} ${productType || ''} ${tags || ''}`).toLowerCase();
 
   if (/\blto[\s-]?[3-9]\b|\bultrium\b|\btape\s+cartridge\b/.test(s)) return 'tape';
   if (/\b(bd-?re?|dvd[+-]rw?|cd-?rw?|blu-?ray\s+disc)\b/.test(s)) return 'optical';
@@ -142,19 +149,26 @@ export function classifyDiskType(title, productType = '', tags = '') {
     return 'usb_flash';
   }
 
-  const isExternal = /\b(external|portable|rugged|pocket|my\s+book|my\s+passport|elements\s+desktop|easystore|canvio|expansion\s+desktop|one\s+touch|multibay|minipro|novis|mobius|fortis|shadow\s+dura|helix)\b/.test(s);
+  const isBareShuckedInternal = /\b3\.5\s*(?:in|inch|"|'')?\b/.test(s)
+    && /\b(sata|sas[\s-]?[123]?)\b/.test(s)
+    && /\b(wd\d{2,3}e[a-z]{3}|huh\d+|hus\d+|wuh\d+|st\d+000nm|shucked|white[\s-]?label)\b/.test(s)
+    && !/\b(usb\s*[234]|usb-c|type-c|thunderbolt|enclosure|desktop\s+external|my\s+book|elements\s+desktop|expansion\s+desktop)\b/.test(s);
+  const isExternal = !isBareShuckedInternal
+    && /\b(external|externe|externes|externa|portable|rugged|pocket|game\s+drive|my\s+book|my\s+passport|elements\s+desktop|easystore|canvio|expansion\s+desktop|one\s+touch|multibay|minipro|novis|mobius|fortis|shadow\s+dura|helix)\b/.test(s);
   const isSsd = /\b(ssd|solid\s*state|nvme|3d\s*tlc|3d\s*nand|qlc|mlc|dwpd)\b/.test(s);
-  const isHdd = /\b(hdd|hard\s*drive|7\.?2k|7200\s*rpm|5400\s*rpm|10k\s*rpm|15k\s*rpm|cmr|smr|helium|exos|ultrastar|ironwolf|barracuda|skyhawk|red\s+plus|red\s+pro|gold\s+enterprise|n300|mg0\d)\b/.test(s);
+  const isSpinningSignal = /\b(hdd|7\.?2k|7200\s*rpm|5400\s*rpm|10k\s*rpm|15k\s*rpm|cmr|smr|helium|exos|ultrastar|ironwolf|barracuda|skyhawk|red\s+plus|red\s+pro|gold\s+enterprise|n300|mg0\d)\b/.test(s);
+  const isHdd = isSpinningSignal || /\bhard\s*drive\b/.test(s);
   const isU2 = /\b(u\.2|u\.3|sff-8639)\b/.test(s);
   const isM2 = /\b(m\.2|2280|2242|2230|2260|22110)\b/.test(s);
   const isNvme = /\b(nvme|pcie|gen\s*[345](?:\.0)?\s*x4)\b/.test(s);
-  const isSas = /\b(sas|12gb\/s|12g\s+sas|24g\s+sas)\b/.test(s);
+  const isSas = /\b(sas[\s-]?[123]?|12gb\/s|12g\s+sas|24g\s+sas)\b/.test(s);
   const is25 = /\b(2\.5(?:\s*in|\s*inch|"|'')?|sff\b)\b/.test(s);
   const is35 = /\b(3\.5(?:\s*in|\s*inch|"|'')?|lff\b)\b/.test(s);
 
   if (isU2 && isSsd) return 'u2';
   if (isExternal) {
-    if (isSsd && !isHdd) return 'external_ssd';
+    // Marketing titles like "External SSD Portable Hard Drive" should still classify as external_ssd
+    if (isSsd && !isSpinningSignal) return 'external_ssd';
     if (is25 && !is35) return 'external_hdd25';
     return 'external_hdd';
   }
@@ -175,7 +189,7 @@ export function classifyDiskType(title, productType = '', tags = '') {
 }
 
 export function detectInterface(title, diskType) {
-  const s = String(title || '').toLowerCase();
+  const s = stripNegatedTerms(title).toLowerCase();
   if (/\bpcie\s*(?:gen\s*)?5(?:\.0)?\b|\bgen\s*5x4\b/.test(s)) return 'PCIe 5.0';
   if (/\bpcie\s*(?:gen\s*)?4(?:\.0)?\b|\bgen\s*4x4\b/.test(s)) return 'PCIe 4.0';
   if (/\bpcie\s*(?:gen\s*)?3(?:\.0)?\b|\bgen\s*3x4\b/.test(s)) return 'PCIe 3.0';
@@ -183,7 +197,7 @@ export function detectInterface(title, diskType) {
   if (/\busb4\b|\busb\s*4\b/.test(s)) return 'USB4';
   if (/\busb[\s-]*c\b|\btype[\s-]*c\b|\busb\s*3\.2\b/.test(s)) return 'USB-C / 3.2';
   if (/\busb\s*3\.[01]\b|\busb\s*3\b/.test(s)) return 'USB 3.0';
-  if (/\bsas\b|\b12gb\/s\b|\b12g\b/.test(s)) return 'SAS';
+  if (/\bsas[\s-]?[123]?\b|\b12gb\/s\b|\b12g\b/.test(s)) return 'SAS';
   if (/\bsata\b|\b6gb\/s\b/.test(s)) return 'SATA';
   if (/\bnvme\b/.test(s)) return 'NVMe';
   if (diskType === 'm2_nvme' || diskType === 'u2') return 'NVMe';
@@ -269,14 +283,26 @@ export function parseStorageListing(raw) {
   }
 
   const meta = DISK_TYPE_MAP.get(diskType);
-  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $41 16TB unbranded portable SSDs, even if title says "Hard Drive")
-  const isSsdListing = meta.technology === 'SSD' || /\b(ssd|solid\s*state)\b/i.test(title);
+  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $22 1TB unbranded portable SSDs, even if title says "Hard Drive")
+  const isSsdListing = meta.technology === 'SSD' || /\b(ssd|solid\s*state)\b/i.test(stripNegatedTerms(title));
   if (isSsdListing && capacityGb >= 2000 && pricePerTb < 28) {
     return null;
   }
-  // Reject multi-option variation titles listing 3+ distinct TB sizes (e.g. "1TB 2TB 4TB")
-  const distinctTbSizes = new Set([...scrubCapacityNoise(title).matchAll(/\b(\d+(?:\.\d+)?)\s*tb\b/gi)].map((m) => m[1]));
-  if (distinctTbSizes.size >= 3) {
+  if (isSsdListing && diskType === 'external_ssd' && capacityGb >= 900 && pricePerTb < 32) {
+    return null;
+  }
+  // Reject range variation titles (e.g. "1TB-16TB", "256GB-4TB")
+  const scrubbedTitle = scrubCapacityNoise(title);
+  if (/\b\d+(?:\.\d+)?\s*(?:tb|gb)\s*[-–~]\s*\d+(?:\.\d+)?\s*tb\b/i.test(scrubbedTitle)) {
+    return null;
+  }
+  // Reject multi-option variation titles listing 3+ distinct capacity sizes across TB and GB (>=32GB)
+  const distinctSizesGb = new Set();
+  for (const m of scrubbedTitle.matchAll(/\b(\d+(?:\.\d+)?)\s*(tb|gb)\b/gi)) {
+    const gb = toDecimalGb(Number(m[1]), m[2]);
+    if (gb >= 32) distinctSizesGb.add(Math.round(gb));
+  }
+  if (distinctSizesGb.size >= 3) {
     return null;
   }
   const condition = normalizeCondition(

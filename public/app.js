@@ -265,6 +265,7 @@ const RAM_CAP_PRESETS = [
 const THEME_KEY = 'diskprices_theme_v1';
 const SAVED_KEY = 'diskprices_saved_v1';
 const INITIAL_ROW_LIMIT = 250;
+const ROW_PAGE_STEP = 250;
 const RAID_TARGET_PRESETS = [16, 32, 48, 80, 120];
 const RAM_TARGET_PRESETS = [32, 64, 128, 256, 512];
 const GPU_VRAM_TARGET_PRESETS = [
@@ -355,14 +356,19 @@ const state = {
   savedMap: {},
   peerMedians: new Map(),
   peerStats: null,
+  peerCacheKey: '',
+  marketCache: new Map(),
+  sidebarCacheKey: '',
   sortKey: 'price_per_tb',
   sortDir: 'ascending',
-  showAll: false,
+  visibleLimit: INITIAL_ROW_LIMIT,
+  lastSorted: [],
   itemsByCategory: { storage: [], ram: [], cpu: [], gpu: [] },
   sources: [],
   generatedAt: null,
   liveApiAvailable: false,
   edgeSync: false,
+  affiliateConfigured: false,
   affiliate: normalizeAffiliateConfig(DEFAULT_AFFILIATE_CONFIG),
 };
 
@@ -1039,6 +1045,7 @@ async function loadCategoryData(category) {
   }
   if (data.affiliate && typeof data.affiliate === 'object') {
     state.affiliate = normalizeAffiliateConfig({ ...state.affiliate, ...data.affiliate });
+    state.affiliateConfigured = true;
   }
   if (data.generatedAt) {
     state.generatedAt = data.generatedAt;
@@ -1119,12 +1126,40 @@ function getBuildForItem(item) {
   });
 }
 
+function getActivePeerMetric() {
+  return state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
+}
+
+function ensurePeerStats() {
+  const items = getCurrentItems();
+  const activePeerMetric = getActivePeerMetric();
+  const key = `${state.category}|${activePeerMetric}|${items.length}|${state.generatedAt || ''}`;
+  if (state.peerCacheKey === key && state.peerStats) return;
+  state.peerMedians = buildPeerMedians(items, state.category, activePeerMetric);
+  state.peerStats = buildPeerStats(items, state.category, activePeerMetric);
+  state.peerCacheKey = key;
+  state.marketCache = new Map();
+}
+
+function getMarketInfo(item) {
+  if (!item) return null;
+  if (state.marketCache.has(item.id)) return state.marketCache.get(item.id);
+  const info = evaluateListingMarket(item, state.category, state.peerStats, getActivePeerMetric());
+  state.marketCache.set(item.id, info);
+  return info;
+}
+
+function getItemSearchHaystack(item) {
+  if (item._hay !== undefined) return item._hay;
+  const hay = `${item.title || ''} ${item.brand || ''} ${item.sku || ''} ${item.retailer_name || ''} ${item.interface || ''} ${item.ram_type || ''} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.gpu_model || ''} ${item.gpu_partner || ''} ${item.vram_type || ''} ${item.gpu_tier || ''} ${item.seller || ''}`.toLowerCase();
+  item._hay = hay;
+  return hay;
+}
+
 /* ---------------- Filtering & External Marketplace Links ---------------- */
 function getFilteredItems() {
   const items = getCurrentItems();
-  const activePeerMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  state.peerMedians = buildPeerMedians(items, state.category, activePeerMetric);
-  state.peerStats = buildPeerStats(items, state.category, activePeerMetric);
+  ensurePeerStats();
   const plannerOn = isPlannerActive();
   const qTokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const minCapVal = state.minCap !== '' ? Number(state.minCap) : null;
@@ -1221,7 +1256,7 @@ function getFilteredItems() {
     }
 
     if (qTokens.length > 0) {
-      const hay = `${item.title} ${item.brand} ${item.sku} ${item.retailer_name} ${item.interface} ${item.ram_type} ${item.cpu_model || ''} ${item.cpu_socket || ''} ${item.gpu_model || ''} ${item.gpu_partner || ''} ${item.vram_type || ''} ${item.gpu_tier || ''} ${item.seller}`.toLowerCase();
+      const hay = getItemSearchHaystack(item);
       for (const tok of qTokens) {
         if (!hay.includes(tok)) return false;
       }
@@ -1231,8 +1266,8 @@ function getFilteredItems() {
 }
 
 function getListingValuePct(item, marketInfo = null) {
-  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  const info = marketInfo || evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
+  const activeMetric = getActivePeerMetric();
+  const info = marketInfo || getMarketInfo(item);
   if (Number.isFinite(info?.discountPct)) return info.discountPct;
   const fallback = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
   return Number.isFinite(fallback) ? fallback : NaN;
@@ -1304,15 +1339,83 @@ function makeCheckboxRow({ id, name, value, label, count, checked, dotClass = ''
   return row;
 }
 
+function syncInputValue(el, val) {
+  if (el && document.activeElement !== el && el.value !== val) {
+    el.value = val;
+  }
+}
+
+function syncCheckboxGroup(container, isCheckedFn) {
+  if (!container) return;
+  for (const input of container.querySelectorAll('input[type="checkbox"]')) {
+    const want = Boolean(isCheckedFn(input.value));
+    if (input.checked !== want) input.checked = want;
+  }
+}
+
 function renderFilterControls() {
   const items = getCurrentItems();
+  const sidebarKey = `${state.category}|${state.generatedAt || ''}|${items.length}`;
+  const needsRebuild = state.sidebarCacheKey !== sidebarKey;
 
-  els.searchInput.value = state.q;
+  syncInputValue(els.searchInput, state.q);
   if (els.localeSelect) els.localeSelect.value = state.locale;
-  els.minCap.value = state.minCap;
-  els.maxCap.value = state.maxCap;
-  els.minPrice.value = state.minPrice;
-  els.maxPrice.value = state.maxPrice;
+  syncInputValue(els.minCap, state.minCap);
+  syncInputValue(els.maxCap, state.maxCap);
+  syncInputValue(els.minPrice, state.minPrice);
+  syncInputValue(els.maxPrice, state.maxPrice);
+
+  if (els.dropsOnly) els.dropsOnly.checked = state.dropsOnly;
+  if (els.low30dOnly) els.low30dOnly.checked = state.low30dOnly;
+  const hasSnapshots = items.some((it) => it.is_snapshot);
+  if (els.liveOnlyRow) els.liveOnlyRow.hidden = !hasSnapshots;
+  if (els.liveOnly) els.liveOnly.checked = state.liveOnly;
+
+  for (const sec of els.categoryFilterSections) {
+    sec.hidden = sec.dataset.catFilter !== state.category;
+  }
+
+  // Fast path: keep existing sidebar DOM & keyboard focus, just sync checked/selected states
+  if (!needsRebuild) {
+    for (const btn of els.capPresets.querySelectorAll('button.preset-chip')) {
+      btn.classList.toggle('active', String(state.minCap) === String(btn.dataset.minVal));
+    }
+    syncCheckboxGroup(els.conditionList, (v) => state.conditions.has(v));
+    syncCheckboxGroup(els.retailerList, (v) => state.retailers === null || state.retailers.has(v));
+    if (state.category === 'cpu') {
+      syncCheckboxGroup(els.brandCheckList, (v) => state.cpuBrands === null || state.cpuBrands.has(v));
+      if (els.cpuBenchOnly) els.cpuBenchOnly.checked = state.cpuBenchOnly;
+      syncCheckboxGroup(els.cpuSocketGroups, (v) => state.cpuSockets === null || state.cpuSockets.has(v));
+    } else if (state.category === 'gpu') {
+      syncCheckboxGroup(els.brandCheckList, (v) => state.gpuBrands === null || state.gpuBrands.has(v));
+      if (els.gpuBenchOnly) els.gpuBenchOnly.checked = state.gpuBenchOnly;
+      if (els.gpuTensor3Only) els.gpuTensor3Only.checked = state.gpuTensor3Only;
+      if (els.gpuCoolingSelect) els.gpuCoolingSelect.value = state.gpuCooling;
+      if (els.gpuLowPowerOnly) els.gpuLowPowerOnly.checked = state.gpuLowPowerOnly;
+      if (els.gpuPcieOnly) els.gpuPcieOnly.checked = state.gpuPcieOnly;
+      syncCheckboxGroup(els.gpuTierList, (v) => state.gpuTiers.has(v));
+    } else if (state.category === 'ram') {
+      if (els.brandSelect) els.brandSelect.value = [...els.brandSelect.options].some((o) => o.value === state.brand) ? state.brand : 'all';
+      syncCheckboxGroup(els.ramTypeList, (v) => state.ramTypes.has(v));
+      syncCheckboxGroup(els.ramFfList, (v) => state.ramFormFactors.has(v));
+      if (els.eccSelect) els.eccSelect.value = state.ecc;
+      if (els.minSpeedSelect) els.minSpeedSelect.value = String(state.minSpeed);
+      if (els.kitSelect) els.kitSelect.value = state.kit;
+    } else {
+      if (els.brandSelect) els.brandSelect.value = [...els.brandSelect.options].some((o) => o.value === state.brand) ? state.brand : 'all';
+      syncCheckboxGroup(els.interfaceList, (v) => state.ifaces === null || state.ifaces.has(v));
+      if (els.driveKindSelect) els.driveKindSelect.value = [...els.driveKindSelect.options].some((o) => o.value === state.driveKind) ? state.driveKind : 'all';
+      if (els.cmrOnly) els.cmrOnly.checked = state.cmrOnly;
+      if (els.hideArrayPulls) els.hideArrayPulls.checked = state.hideArrayPulls;
+      if (els.singleDrivesOnly) els.singleDrivesOnly.checked = state.singleDrivesOnly;
+      syncCheckboxGroup(els.diskTypeGroups, (v) => state.diskTypes.has(v));
+    }
+    syncCheckboxGroup(els.buyingOptionList, (v) => state.buyingOptions.has(v));
+    return;
+  }
+
+  state.sidebarCacheKey = sidebarKey;
+
   if (state.category === 'cpu') {
     els.capFilterLabel.textContent = 'Cores';
   } else if (state.category === 'gpu') {
@@ -1332,23 +1435,18 @@ function renderFilterControls() {
     ...presets.map((p) => {
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.dataset.minVal = String(p.min);
       btn.className = 'preset-chip' + (String(state.minCap) === String(p.min) ? ' active' : '');
       btn.textContent = p.label;
       btn.addEventListener('click', () => {
         state.minCap = String(state.minCap) === String(p.min) ? '' : String(p.min);
         els.minCap.value = state.minCap;
-        state.showAll = false;
+        state.visibleLimit = INITIAL_ROW_LIMIT;
         applyAndRender();
       });
       return btn;
     })
   );
-
-  if (els.dropsOnly) els.dropsOnly.checked = state.dropsOnly;
-  if (els.low30dOnly) els.low30dOnly.checked = state.low30dOnly;
-  const hasSnapshots = items.some((it) => it.is_snapshot);
-  if (els.liveOnlyRow) els.liveOnlyRow.hidden = !hasSnapshots;
-  if (els.liveOnly) els.liveOnly.checked = state.liveOnly;
 
   const condCounts = new Map();
   for (const item of items) {
@@ -1367,7 +1465,7 @@ function renderFilterControls() {
         onChange: (checked) => {
           if (checked) state.conditions.add(c.id);
           else state.conditions.delete(c.id);
-          state.showAll = false;
+          state.visibleLimit = INITIAL_ROW_LIMIT;
           applyAndRender();
         },
       })
@@ -1396,7 +1494,7 @@ function renderFilterControls() {
           }
           if (checked) state.retailers.add(slug);
           else state.retailers.delete(slug);
-          state.showAll = false;
+          state.visibleLimit = INITIAL_ROW_LIMIT;
           applyAndRender();
         },
       })
@@ -1435,7 +1533,7 @@ function renderFilterControls() {
             }
             if (checked) state[brandStateKey].add(b);
             else state[brandStateKey].delete(b);
-            state.showAll = false;
+            state.visibleLimit = INITIAL_ROW_LIMIT;
             applyAndRender();
           },
         })
@@ -1484,7 +1582,7 @@ function renderFilterControls() {
               }
               if (checked) state.ifaces.add(ifName);
               else state.ifaces.delete(ifName);
-              state.showAll = false;
+              state.visibleLimit = INITIAL_ROW_LIMIT;
               applyAndRender();
             },
           })
@@ -1530,7 +1628,7 @@ function renderFilterControls() {
       grpBtn.textContent = 'Only';
       grpBtn.addEventListener('click', () => {
         state.diskTypes = new Set(visibleItems.map((i) => i.id));
-        state.showAll = false;
+        state.visibleLimit = INITIAL_ROW_LIMIT;
         applyAndRender();
       });
       hdr.append(title, grpBtn);
@@ -1550,7 +1648,7 @@ function renderFilterControls() {
             onChange: (checked) => {
               if (checked) state.diskTypes.add(dt.id);
               else state.diskTypes.delete(dt.id);
-              state.showAll = false;
+              state.visibleLimit = INITIAL_ROW_LIMIT;
               applyAndRender();
             },
           })
@@ -1578,7 +1676,7 @@ function renderFilterControls() {
           onChange: (checked) => {
             if (checked) state.ramTypes.add(r.id);
             else state.ramTypes.delete(r.id);
-            state.showAll = false;
+            state.visibleLimit = INITIAL_ROW_LIMIT;
             applyAndRender();
           },
         })
@@ -1596,7 +1694,7 @@ function renderFilterControls() {
           onChange: (checked) => {
             if (checked) state.ramFormFactors.add(f.id);
             else state.ramFormFactors.delete(f.id);
-            state.showAll = false;
+            state.visibleLimit = INITIAL_ROW_LIMIT;
             applyAndRender();
           },
         })
@@ -1632,7 +1730,7 @@ function renderFilterControls() {
       grpBtn.textContent = 'Only';
       grpBtn.addEventListener('click', () => {
         state.cpuSockets = new Set(visibleSockets);
-        state.showAll = false;
+        state.visibleLimit = INITIAL_ROW_LIMIT;
         applyAndRender();
       });
       hdr.append(title, grpBtn);
@@ -1655,7 +1753,7 @@ function renderFilterControls() {
               }
               if (checked) state.cpuSockets.add(sock);
               else state.cpuSockets.delete(sock);
-              state.showAll = false;
+              state.visibleLimit = INITIAL_ROW_LIMIT;
               applyAndRender();
             },
           })
@@ -1699,7 +1797,7 @@ function renderFilterControls() {
           onChange: (checked) => {
             if (checked) state.gpuTiers.add(t.id);
             else state.gpuTiers.delete(t.id);
-            state.showAll = false;
+            state.visibleLimit = INITIAL_ROW_LIMIT;
             applyAndRender();
           },
         })
@@ -1731,7 +1829,7 @@ function renderFilterControls() {
           onChange: (checked) => {
             if (checked) state.buyingOptions.add(b.id);
             else state.buyingOptions.delete(b.id);
-            state.showAll = false;
+            state.visibleLimit = INITIAL_ROW_LIMIT;
             applyAndRender();
           },
         })
@@ -1785,7 +1883,7 @@ function renderPlannerControls() {
   if (!els.plannerDetails) return;
   const hidePlanner = state.category === 'cpu';
   els.plannerDetails.hidden = hidePlanner;
-  els.extrasStrip.classList.toggle('is-single', hidePlanner);
+  els.extrasStrip?.classList.toggle('is-single', hidePlanner);
   if (hidePlanner) return;
 
   const isStorage = state.category === 'storage';
@@ -1823,7 +1921,7 @@ function renderPlannerControls() {
         btn.textContent = `${tb} TB`;
         btn.addEventListener('click', () => {
           state.raidTargetTb = String(state.raidTargetTb) === String(tb) ? '' : String(tb);
-          state.showAll = false;
+          state.visibleLimit = INITIAL_ROW_LIMIT;
           applyAndRender();
         });
         return btn;
@@ -1841,7 +1939,7 @@ function renderPlannerControls() {
         btn.textContent = p.label;
         btn.addEventListener('click', () => {
           state.gpuTargetVram = String(state.gpuTargetVram) === String(p.gb) ? '' : String(p.gb);
-          state.showAll = false;
+          state.visibleLimit = INITIAL_ROW_LIMIT;
           applyAndRender();
         });
         return btn;
@@ -1859,7 +1957,7 @@ function renderPlannerControls() {
         btn.textContent = `${gb} GB`;
         btn.addEventListener('click', () => {
           state.ramTargetGb = String(state.ramTargetGb) === String(gb) ? '' : String(gb);
-          state.showAll = false;
+          state.visibleLimit = INITIAL_ROW_LIMIT;
           applyAndRender();
         });
         return btn;
@@ -1976,7 +2074,7 @@ function renderPriceBreakdown() {
           state.ramTypes = isSelected ? new Set(RAM_TYPE_OPTIONS.map((x) => x.id)) : new Set([r.key]);
         }
         state.activePreset = null;
-        state.showAll = false;
+        state.visibleLimit = INITIAL_ROW_LIMIT;
         if (els.breakdownMenu) els.breakdownMenu.hidden = true;
         applyAndRender();
       });
@@ -2527,8 +2625,7 @@ function buildDetailRowElement(item) {
   condSpan.textContent = CONDITION_LABELS[item.condition] || item.condition;
   sub.append(condSpan);
   sub.append(document.createTextNode(`${item.retailer_name}`));
-  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  const marketInfo = evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
+  const marketInfo = getMarketInfo(item);
   if (marketInfo?.grade === 'great' || marketInfo?.grade === 'good' || marketInfo?.grade === 'check') {
     const gEl = document.createElement('span');
     gEl.className = `grade-tag grade-${marketInfo.grade}`;
@@ -2541,7 +2638,7 @@ function buildDetailRowElement(item) {
     rEl.textContent = `#${marketInfo.rank} of ${marketInfo.groupSize} peers`;
     sub.append(rEl);
   }
-  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric);
+  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, getActivePeerMetric());
   if (discountPct >= 12 && marketInfo?.grade !== 'check') {
     const disc = document.createElement('span');
     disc.className = 'value-tag';
@@ -2790,8 +2887,7 @@ function buildRowElement(item) {
   expTd.append(expBtn);
   tr.append(expTd);
 
-  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  const marketInfo = evaluateListingMarket(item, state.category, state.peerStats, activeMetric);
+  const marketInfo = getMarketInfo(item);
   const valuePct = getListingValuePct(item, marketInfo);
   const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
   const savedEntry = state.savedMap[item.id];
@@ -3084,7 +3180,7 @@ function handleSortButton(button) {
   th.setAttribute('aria-sort', nextDir);
 
   const filtered = getFilteredItems();
-  if (filtered.length <= INITIAL_ROW_LIMIT || state.showAll) {
+  if (filtered.length <= state.visibleLimit) {
     const colIndex = th.cellIndex;
     const detailMap = new Map();
     for (const dRow of els.tableBody.querySelectorAll(':scope > tr.detail-row')) {
@@ -3135,7 +3231,8 @@ function renderTableBody(filtered) {
     }
     return compareItems(a, b, state.sortKey, state.sortDir);
   });
-  const limit = state.showAll ? sorted.length : Math.min(sorted.length, INITIAL_ROW_LIMIT);
+  const limit = Math.min(sorted.length, state.visibleLimit);
+  state.lastSorted = sorted;
   const visible = sorted.slice(0, limit);
 
   if (visible.length === 0) {
@@ -3161,7 +3258,7 @@ function renderTableBody(filtered) {
 
   if (sorted.length > visible.length) {
     els.showAllBtn.hidden = false;
-    els.showAllBtn.textContent = 'Show all';
+    els.showAllBtn.textContent = 'Show more';
   } else {
     els.showAllBtn.hidden = true;
   }
@@ -3287,10 +3384,13 @@ function getDefaultXyYMode() {
 function jumpToTableRow(id) {
   const findRow = () => els.tableBody.querySelector(`tr.item-row[data-id="${CSS.escape(id)}"]`);
   let row = findRow();
-  if (!row && !state.showAll) {
-    state.showAll = true;
-    renderTableBody(getFilteredItems());
-    row = findRow();
+  if (!row) {
+    const idx = state.lastSorted.findIndex((x) => x.id === id);
+    if (idx >= state.visibleLimit) {
+      state.visibleLimit = Math.min(state.lastSorted.length, idx + 25);
+      renderTableBody(lastScatterFiltered.length ? lastScatterFiltered : getFilteredItems());
+      row = findRow();
+    }
   }
   if (!row) return;
   if (!state.expandedIds.has(id)) {
@@ -3464,6 +3564,15 @@ function renderXyScatter(filtered) {
   if (els.xyLogX) els.xyLogX.setAttribute('aria-pressed', String(state.xyLogX));
   if (els.xyClipOutliers) els.xyClipOutliers.setAttribute('aria-pressed', String(state.xyClipOutliers));
 
+  els.xySummaryLabel.textContent = 'XY Plot';
+  if (els.xyPill) els.xyPill.textContent = '';
+
+  if (els.xyClipOutliers) {
+    els.xyClipOutliers.hidden = true;
+  }
+
+  if (!els.xyDetails.open && !state.xySelectedId) return;
+
   const model = buildScatterModel(lastScatterFiltered, {
     category: state.category,
     yMode: state.xyYMode,
@@ -3471,13 +3580,6 @@ function renderXyScatter(filtered) {
     clipOutliers: state.xyClipOutliers,
     hiddenSeries: state.xyHiddenSeries,
   });
-
-  els.xySummaryLabel.textContent = 'XY Plot';
-  if (els.xyPill) els.xyPill.textContent = '';
-
-  if (els.xyClipOutliers) {
-    els.xyClipOutliers.hidden = true;
-  }
 
   els.xyLegend.replaceChildren(
     ...model.seriesList.map((s) => {
@@ -3606,10 +3708,7 @@ function renderAmazonSpotlight() {
 }
 
 function applyAndRender() {
-  const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
-  const current = getCurrentItems();
-  state.peerMedians = buildPeerMedians(current, state.category, activeMetric);
-  state.peerStats = buildPeerStats(current, state.category, activeMetric);
+  ensurePeerStats();
   renderFilterControls();
   renderPlannerControls();
   renderPriceBreakdown();
@@ -3668,7 +3767,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.pinned.clear();
   state.expandedIds.clear();
   updateCompareDock();
-  state.showAll = false;
+  state.visibleLimit = INITIAL_ROW_LIMIT;
+  state.sidebarCacheKey = '';
+  state.peerCacheKey = '';
   state.sortKey = nextCat === 'ram'
     ? 'price_per_gb'
     : nextCat === 'cpu'
@@ -3698,6 +3799,15 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
 
 function initTabs() {
   for (const tab of els.tabs) {
+    const prefetchTab = () => {
+      const cat = tab.dataset.category;
+      if (cat === state.category || getCategoryExternalUrl(cat)) return;
+      if (state.itemsByCategory[cat]?.length === 0) {
+        loadCategoryData(cat).catch(() => {});
+      }
+    };
+    tab.addEventListener('pointerenter', prefetchTab, { passive: true });
+    tab.addEventListener('focus', prefetchTab, { passive: true });
     tab.addEventListener('click', (e) => {
       e.stopPropagation();
       const cat = tab.dataset.category;
@@ -4053,7 +4163,7 @@ function wireEvents() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       state.q = els.searchInput.value;
-      state.showAll = false;
+      state.visibleLimit = INITIAL_ROW_LIMIT;
       applyAndRender();
     }, 90);
   });
@@ -4090,14 +4200,12 @@ function wireEvents() {
       e.preventDefault();
       els.searchInput.focus();
       els.searchInput.select();
-    } else if (e.key === '1') {
-      selectCategory('storage');
-    } else if (e.key === '2') {
-      selectCategory('ram');
-    } else if (e.key === '3') {
-      selectCategory('cpu');
-    } else if (e.key === '4') {
-      selectCategory('gpu');
+    } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+      const map = { 1: 'storage', 2: 'ram', 3: 'cpu', 4: 'gpu' };
+      const cat = map[e.key];
+      const extUrl = getCategoryExternalUrl(cat);
+      if (extUrl) window.location.href = extUrl;
+      else selectCategory(cat);
     } else if (e.key === 'c' && state.pinned.size > 0) {
       e.preventDefault();
       openCompareDialog();
@@ -4114,12 +4222,12 @@ function wireEvents() {
   });
   els.raidTargetTb?.addEventListener('input', () => {
     state.raidTargetTb = els.raidTargetTb.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.raidMaxBays?.addEventListener('change', () => {
     state.raidMaxBays = Number(els.raidMaxBays.value || 0);
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.plannerSortCost?.addEventListener('change', () => {
@@ -4134,12 +4242,12 @@ function wireEvents() {
 
   els.ramTargetGb?.addEventListener('input', () => {
     state.ramTargetGb = els.ramTargetGb.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.ramMaxSlots?.addEventListener('change', () => {
     state.ramMaxSlots = Number(els.ramMaxSlots.value || 0);
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.ramPlannerSortCost?.addEventListener('change', () => {
@@ -4154,12 +4262,12 @@ function wireEvents() {
 
   els.gpuTargetVram?.addEventListener('input', () => {
     state.gpuTargetVram = els.gpuTargetVram.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.gpuMaxCards?.addEventListener('change', () => {
     state.gpuMaxCards = Number(els.gpuMaxCards.value || 0);
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
   els.gpuPlannerSortCost?.addEventListener('change', () => {
@@ -4172,6 +4280,7 @@ function wireEvents() {
     applyAndRender();
   });
 
+  let rangeTimer;
   for (const [el, key] of [
     [els.minCap, 'minCap'],
     [els.maxCap, 'maxCap'],
@@ -4179,16 +4288,19 @@ function wireEvents() {
     [els.maxPrice, 'maxPrice'],
   ]) {
     el.addEventListener('input', () => {
-      state[key] = el.value;
-      state.showAll = false;
-      applyAndRender();
+      clearTimeout(rangeTimer);
+      rangeTimer = setTimeout(() => {
+        state[key] = el.value;
+        state.visibleLimit = INITIAL_ROW_LIMIT;
+        applyAndRender();
+      }, 120);
     });
   }
 
   els.clearCapBtn.addEventListener('click', () => {
     state.minCap = '';
     state.maxCap = '';
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
@@ -4198,37 +4310,61 @@ function wireEvents() {
     state.dropsOnly = false;
     state.low30dOnly = false;
     state.liveOnly = false;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.dropsOnly?.addEventListener('change', () => {
     state.dropsOnly = els.dropsOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.low30dOnly?.addEventListener('change', () => {
     state.low30dOnly = els.low30dOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.liveOnly?.addEventListener('change', () => {
     state.liveOnly = els.liveOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.rssFeedBtn?.addEventListener('click', async () => {
-    const rssParams = new URLSearchParams(window.location.search);
+    const rssParams = new URLSearchParams();
     rssParams.set('c', state.category);
-    if (state.category === 'storage' && state.ifaces !== null && !rssParams.has('iface')) {
-      rssParams.set('iface', [...state.ifaces].join(','));
-    } else if (state.category === 'ram' && !rssParams.has('ram_types')) {
+    if (state.q.trim()) rssParams.set('q', state.q.trim());
+    if (state.minCap !== '') rssParams.set('min_cap', state.minCap);
+    if (state.maxCap !== '') rssParams.set('max_cap', state.maxCap);
+    if (state.minPrice !== '') rssParams.set('min_price', state.minPrice);
+    if (state.maxPrice !== '') rssParams.set('max_price', state.maxPrice);
+    if (state.conditions.size !== CONDITION_OPTIONS.length) rssParams.set('condition', [...state.conditions].join(','));
+    if (state.retailers !== null) rssParams.set('retailers', [...state.retailers].join(','));
+    if (state.dropsOnly) rssParams.set('drops', '1');
+    if (state.low30dOnly) rssParams.set('low30', '1');
+    if (state.category === 'storage') {
+      if (state.diskTypes.size !== ALL_DISK_TYPE_IDS.length) rssParams.set('disk_types', [...state.diskTypes].join(','));
+      if (state.ifaces !== null) rssParams.set('iface', [...state.ifaces].join(','));
+      if (state.driveKind !== 'all') rssParams.set('kind', state.driveKind);
+      if (state.cmrOnly) rssParams.set('cmr', '1');
+      if (state.hideArrayPulls) rssParams.set('no_array', '1');
+      if (state.singleDrivesOnly) rssParams.set('single', '1');
+    } else if (state.category === 'ram') {
       rssParams.set('ram_types', [...state.ramTypes].join(','));
-    } else if (state.category === 'cpu' && state.cpuSockets !== null && !rssParams.has('sockets')) {
-      rssParams.set('sockets', [...state.cpuSockets].join(','));
+      if (state.ramFormFactors.size !== RAM_FF_OPTIONS.length) rssParams.set('ram_ff', [...state.ramFormFactors].join(','));
+      if (state.ecc !== 'all') rssParams.set('ecc', state.ecc);
+      if (state.minSpeed > 0) rssParams.set('min_speed', String(state.minSpeed));
+      if (state.kit !== 'all') rssParams.set('kit', state.kit);
+    } else if (state.category === 'cpu') {
+      if (state.cpuSockets !== null) rssParams.set('sockets', [...state.cpuSockets].join(','));
+    } else if (state.category === 'gpu') {
+      if (state.gpuTiers.size !== GPU_TIER_OPTIONS.length) rssParams.set('gpu_tiers', [...state.gpuTiers].join(','));
+      if (state.gpuCooling !== 'all') rssParams.set('cooling', state.gpuCooling);
+      if (state.gpuTensor3Only) rssParams.set('tensor3', '1');
+      if (state.gpuLowPowerOnly) rssParams.set('low_power', '1');
+      if (state.gpuPcieOnly) rssParams.set('pcie_only', '1');
     }
     const rssUrl = `${window.location.origin}/feeds/filter.xml?${rssParams.toString()}`;
     try {
@@ -4245,37 +4381,37 @@ function wireEvents() {
 
   els.localeSelect?.addEventListener('change', () => {
     state.locale = els.localeSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.brandSelect.addEventListener('change', () => {
     state.brand = els.brandSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.driveKindSelect?.addEventListener('change', () => {
     state.driveKind = els.driveKindSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.cmrOnly.addEventListener('change', () => {
     state.cmrOnly = els.cmrOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.hideArrayPulls?.addEventListener('change', () => {
     state.hideArrayPulls = els.hideArrayPulls.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.singleDrivesOnly?.addEventListener('change', () => {
     state.singleDrivesOnly = els.singleDrivesOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
@@ -4304,55 +4440,55 @@ function wireEvents() {
 
   els.eccSelect.addEventListener('change', () => {
     state.ecc = els.eccSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.minSpeedSelect.addEventListener('change', () => {
     state.minSpeed = Number(els.minSpeedSelect.value || 0);
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.kitSelect.addEventListener('change', () => {
     state.kit = els.kitSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.cpuBenchOnly?.addEventListener('change', () => {
     state.cpuBenchOnly = els.cpuBenchOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.gpuBenchOnly?.addEventListener('change', () => {
     state.gpuBenchOnly = els.gpuBenchOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.gpuTensor3Only?.addEventListener('change', () => {
     state.gpuTensor3Only = els.gpuTensor3Only.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.gpuCoolingSelect?.addEventListener('change', () => {
     state.gpuCooling = els.gpuCoolingSelect.value;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.gpuLowPowerOnly?.addEventListener('change', () => {
     state.gpuLowPowerOnly = els.gpuLowPowerOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.gpuPcieOnly?.addEventListener('change', () => {
     state.gpuPcieOnly = els.gpuPcieOnly.checked;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
@@ -4418,7 +4554,7 @@ function wireEvents() {
     state.ramMaxSlots = 0;
     state.gpuTargetVram = '';
     state.gpuMaxCards = 0;
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
@@ -4447,13 +4583,25 @@ function wireEvents() {
     } else if (grp === 'gpu_tier') {
       state.gpuTiers = mode === 'all' ? new Set(GPU_TIER_OPTIONS.map((t) => t.id)) : new Set();
     }
-    state.showAll = false;
+    state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
 
   els.showAllBtn.addEventListener('click', () => {
-    state.showAll = true;
-    renderTableBody(getFilteredItems());
+    const prevCount = Math.min(state.lastSorted.length, state.visibleLimit);
+    state.visibleLimit = Math.min(state.lastSorted.length, state.visibleLimit + ROW_PAGE_STEP);
+    const nextSlice = state.lastSorted.slice(prevCount, state.visibleLimit);
+    if (nextSlice.length > 0) {
+      const frag = document.createDocumentFragment();
+      for (const item of nextSlice) {
+        frag.append(buildRowElement(item));
+        if (state.expandedIds.has(item.id)) {
+          frag.append(buildDetailRowElement(item));
+        }
+      }
+      els.tableBody.append(frag);
+    }
+    els.showAllBtn.hidden = state.visibleLimit >= state.lastSorted.length;
   });
 
   els.mobileFiltersToggle.addEventListener('click', () => {
@@ -4524,11 +4672,11 @@ async function boot() {
   syncCategoryBranding(state.category);
 
   try {
-    await Promise.all([loadCategoryData(state.category), loadAffiliateConfig()]);
-    applyAndRender();
-    for (const cat of ['storage', 'ram', 'cpu', 'gpu']) {
-      if (cat !== state.category) loadCategoryData(cat).catch(() => {});
+    await loadCategoryData(state.category);
+    if (!state.affiliateConfigured) {
+      loadAffiliateConfig().catch(() => {});
     }
+    applyAndRender();
   } catch (err) {
     els.tableBody.replaceChildren();
     const tr = document.createElement('tr');

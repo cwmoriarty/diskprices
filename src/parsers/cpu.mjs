@@ -141,16 +141,17 @@ export function detectCpuSocket(title, model = '', bench = null) {
   if (/^threadripper\s+(?:pro\s+)?[79]\d{3}/.test(m)) return 'sTR5';
   if (/^threadripper\s+(?:pro\s+)?[35]\d{3}/.test(m)) return 'sTRX4';
   if (/^threadripper\s+[12]\d{3}/.test(m)) return 'sTR4';
-  if (/^epyc\s+9[0-9a-z]\d{2}/.test(m)) return 'SP5';
+  if (/^epyc\s+9[0-9a-z]{2}\d/.test(m)) return 'SP5';
   if (/^epyc\s+8\d{3}/.test(m)) return 'SP6';
-  if (/^epyc\s+7[0-9a-z]\d[0-9a-z]/.test(m)) return 'SP3';
+  if (/^epyc\s+7[0-9a-z]{2}\d/.test(m)) return 'SP3';
   if (/^core\s+ultra\s+[579]\s+2\d{2}/.test(m)) return 'LGA1851';
   if (/^core\s+i[3579]-1[234]\d{3}/.test(m) || /^xeon\s+e-24\d{2}/.test(m)) return 'LGA1700';
   if (/^core\s+i[3579]-(?:79|99|109)\d{2}xe?$/.test(m) || /^xeon\s+w-2[12]\d{2}/.test(m)) return 'LGA2066';
+  if (/^core\s+i7-(?:5820|5930|5960|6800|6850|6900|6950)[kx]/.test(m)) return 'LGA2011-3';
   if (/^xeon\s+w-32\d{2}/.test(m)) return 'LGA3647';
   if (/^core\s+i[3579]-1[01]\d{3}/.test(m) || /^xeon\s+e-23\d{2}/.test(m)) return 'LGA1200';
   if (/^core\s+i[3579]-[6789]\d{3}/.test(m) || /^xeon\s+e-2[12]\d{2}/.test(m)) return 'LGA1151';
-  if (/^core\s+i[3579]-4\d{3}/.test(m)) return 'LGA1150';
+  if (/^core\s+i[3579]-[45]\d{3}/.test(m)) return 'LGA1150';
   if (/^core\s+i[3579]-[23]\d{3}/.test(m)) return 'LGA1155';
   if (/^xeon\s+e5-\d{4}[a-z]?\s+v[34]/.test(m)) return 'LGA2011-3';
   if (/^xeon\s+e5-\d{4}[a-z]?(?:\s+v2)?$/.test(m)) return 'LGA2011';
@@ -199,12 +200,18 @@ export function parseCpuListing(raw) {
   const tags = Array.isArray(raw.tags) ? raw.tags.join(' ') : String(raw.tags || '');
   const body = stripHtml(raw.body || '');
 
-  // Reject coolers, motherboards, barebone servers, complete PCs, and multi-item bundles
+  // Reject coolers, motherboards, barebone servers, complete PCs, empty boxes/coolers, multi-CPU lots, and bundles
+  if (/\b(cooler\s+only|box\s+only|empty\s+box|no\s+(?:cpu|processor)|without\s+(?:cpu|processor)|(?:cpu|processor)\s+not\s+included)\b/i.test(title)) {
+    return null;
+  }
+  if (/\blot\s+of\s+(?:[2-9]|\d{2,})\b|\b(?:[2-9]|\d{2,})\s*[-]?\s*pack\b/i.test(title)) {
+    return null;
+  }
   if (REJECT_CPU_RE.test(title)) {
     // Allow boxed retail CPUs that mention "w/ Cooler" or "Wraith Stealth Cooler"
     const isBoxedWithStockCooler = /\b(ryzen|core\s+i[3579])\b/i.test(title)
       && /\b(w\/\s*cooler|wraith\s+(?:stealth|prism|spire)\s+cooler)\b/i.test(title)
-      && !/\b(bundle|combo|motherboard|rtx|gaming\s*pc|liquid\s*cooler)\b/i.test(title);
+      && !/\b(bundle|combo|motherboard|rtx|gaming\s*pc|liquid\s*cooler|cooler\s+only|box\s+only|no\s+(?:cpu|processor))\b/i.test(title);
     if (!isBoxedWithStockCooler) return null;
   }
   if (/\b(desktop|laptop|server|motherboard|cooler|heatsink)\b/i.test(productType) && !/\b(cpus?|processors?)\b/i.test(productType)) {
@@ -223,7 +230,7 @@ export function parseCpuListing(raw) {
   const bench = model ? lookupCpuBenchmark(model) : null;
   const socket = detectCpuSocket(title, model, bench);
   const cores = extractCpuCores(title, bench);
-  const threads = bench?.threads ?? (cores ? null : null);
+  const threads = bench?.threads ?? null;
 
   // Require at least a recognized model OR (socket + core count) so junk parts never leak in
   if (!model && !(socket && cores)) return null;

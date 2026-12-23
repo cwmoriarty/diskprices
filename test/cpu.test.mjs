@@ -90,6 +90,9 @@ test('CPU parser rejects heatsinks, coolers, motherboards, bundles, complete PCs
     { title: 'Pre-Owned Custom Gaming PC | AMD Ryzen 7 7800X3D | 32GB DDR5 RAM | RTX 4070 SUPER', price: 2059 },
     { title: 'ASUS ROG CROSSHAIR X870E HERO, AMD AM5 Motherboard', price: 699 },
     { title: 'AMD EPYC 7763 64-Core Server Processor CPU', price: 99999.99 },
+    { title: 'AMD Ryzen 5 5500 Box & Wraith Stealth Cooler Only - NO CPU PROCESSOR INCLUDED', price: 17 },
+    { title: '(Lot of 40) Intel Core i7-6700 SR2L2 3.40 GHz Quad Core LGA 1151 CPU Processor', price: 1100 },
+    { title: 'Lot of 2 AMD EPYC 7551 PS7551BDVIHAF 32 Cores 64 Threads SP3 Socket Processor', price: 39.99 },
   ];
   for (const b of bad) {
     assert.equal(
@@ -98,6 +101,39 @@ test('CPU parser rejects heatsinks, coolers, motherboards, bundles, complete PCs
       `Expected reject: ${b.title}`
     );
   }
+
+  const epyc72f3 = parseCpuListing({
+    retailer: 'bytestock',
+    retailerName: 'Bytestock',
+    externalId: 'epyc-72f3',
+    title: 'AMD 8-core, Zen 3 EPYC 72F3, 2 Socket, Server CPU / Processor',
+    price: 180,
+    url: 'https://example.com/epyc-72f3',
+  });
+  assert.equal(epyc72f3.cpu_socket, 'SP3');
+  assert.ok(epyc72f3.passmark_score > 25000);
+
+  const i7Broadwell = parseCpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'i7-5775c',
+    title: 'Intel SR2AG Core i7-5775C Processor 6M Cache NEW TRAY',
+    price: 111,
+    url: 'https://example.com/i7-5775c',
+  });
+  assert.equal(i7Broadwell.cpu_socket, 'LGA1150');
+  assert.ok(i7Broadwell.passmark_score > 6000);
+
+  const i75960x = parseCpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'i7-5960x',
+    title: 'Intel Core i7-5960X SR20Q 3.00 GHz Octa-Core CPU Processor',
+    price: 34.99,
+    url: 'https://example.com/i7-5960x',
+  });
+  assert.equal(i75960x.cpu_socket, 'LGA2011-3');
+  assert.ok(i75960x.passmark_score > 10000);
 });
 
 test('CPU peer medians and breakdown compute per-socket discounts for PassMark and GB6', () => {

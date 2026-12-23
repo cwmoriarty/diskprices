@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 const repoUrl = process.env.REPO_URL || 'https://github.com/cwmoriarty/diskprices';
 const htmlPath = path.resolve(process.cwd(), 'public', 'index.html');
 const appJsPath = path.resolve(process.cwd(), 'public', 'app.js');
+const scatterJsPath = path.resolve(process.cwd(), 'public', 'scatter.mjs');
 
 function gitValue(cmd, fallback) {
   try {
@@ -39,5 +40,9 @@ appJs = appJs.replace(/from '\.\/planner\.mjs(?:\?v=[^']*)?'/, `from './planner.
 appJs = appJs.replace(/from '\.\/affiliate\.mjs(?:\?v=[^']*)?'/, `from './affiliate.mjs?v=${shortSha}'`);
 appJs = appJs.replace(/from '\.\/scatter\.mjs(?:\?v=[^']*)?'/, `from './scatter.mjs?v=${shortSha}'`);
 fs.writeFileSync(appJsPath, appJs, 'utf8');
+
+let scatterJs = fs.readFileSync(scatterJsPath, 'utf8');
+scatterJs = scatterJs.replace(/from '\.\/planner\.mjs(?:\?v=[^']*)?'/, `from './planner.mjs?v=${shortSha}'`);
+fs.writeFileSync(scatterJsPath, scatterJs, 'utf8');
 
 console.log(`[stamp] Updated .libleft & asset versions -> ${shortSha} (${updated})`);

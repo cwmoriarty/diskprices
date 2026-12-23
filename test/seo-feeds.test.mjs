@@ -4,6 +4,7 @@ import {
   SEO_ROUTES,
   buildRobotsTxt,
   buildRouteSeoMetadata,
+  buildSeoCacheDoc,
   buildSitemapXml,
   injectSeoIntoHtml,
   resolveSeoRoute,
@@ -151,4 +152,11 @@ test('selectTopDeals, buildRssXml, and buildJsonFeed rank below-median deals & p
   });
   assert.ok(filteredXml.includes('diskprices:s1:250'));
   assert.ok(!filteredXml.includes('amazon:snap1'));
+
+  const seoCache = buildSeoCacheDoc({ storage, ram: [], cpu: [], gpu }, { totalCatalogCount: 5, retailerCount: 2 });
+  assert.equal(seoCache.totalCatalogCount, 5);
+  assert.ok(seoCache.routes['/']?.title.includes('diskprices.app'));
+  assert.ok(seoCache.routes['/gpus']?.title.includes('$18.00/G3D'));
+  assert.equal(seoCache.routes['/ram']?.canonicalUrl, 'https://ramprices.app/');
+  assert.equal(seoCache.routes['/cpus']?.canonicalUrl, 'https://cpuprices.app/');
 });

@@ -7,6 +7,7 @@ const RAM_REJECT_RE = new RegExp([
   '\\b(motherboard|server\\s+design\\s+lab|1u\\s+server|2u\\s+server|tower\\s+server|laptop\\s+computer|mini\\s+pc\\s+bundle)\\b',
   '\\b(graphics\\s+card|rtx\\s*\\d+|rx\\s*\\d+|heatsink\\s+only|dummy\\s+ram|light\\s+enhancement\\s+kit|blank\\s+dimm|filler)\\b',
   '\\b(enclosure|caddy|adapter|cable|hub|charger|cooler|fan|case|bag)\\b',
+  '\\b(optane\\s+persistent|persistent\\s+memory|dcpmm|nma1xxd)\\b',
 ].join('|'), 'i');
 
 export const RAM_TYPES = [
@@ -112,14 +113,14 @@ export function detectRamFormFactor(text) {
   const hasEcc = /\becc\b|\bpc[345]l?-\d{4,5}[erl]\b|\brdimm\b|\br-dimm\b|\blrdimm\b|\blr-dimm\b|\bregistered\b|\bload[\s-]*reduced\b/.test(s)
     && !/\bnon[\s-]*ecc\b/.test(s);
 
+  if (/\bso-?dimm\b|\blaptop\b|\bnotebook\b|\bmacbook\b|\bimac\b/.test(s)) {
+    return { ramFormFactor: 'sodimm', ecc: hasEcc ? 1 : 0, buffered: 'unbuffered' };
+  }
   if (/\blr-?dimm\b|\bload[\s-]*reduced\b|\bpc[345]l?-\d{4,5}l\b/.test(s)) {
     return { ramFormFactor: 'lrdimm', ecc: 1, buffered: 'load_reduced' };
   }
   if (/\br-?dimm\b|\bregistered\b|\bpc[345]l?-\d{4,5}r\b/.test(s)) {
     return { ramFormFactor: 'rdimm', ecc: 1, buffered: 'registered' };
-  }
-  if (/\bso-?dimm\b|\blaptop\b|\bnotebook\b|\bmacbook\b|\bimac\b/.test(s)) {
-    return { ramFormFactor: 'sodimm', ecc: hasEcc ? 1 : 0, buffered: 'unbuffered' };
   }
   if (hasEcc && /\bu-?dimm\b|\bunbuffered\b|\bpc[345]l?-\d{4,5}e\b/.test(s)) {
     return { ramFormFactor: 'ecc_udimm', ecc: 1, buffered: 'unbuffered' };
@@ -191,7 +192,15 @@ export function parseRamListing(raw) {
   const totalPrice = roundPrice(price + shipping, 2);
   if (totalPrice < 4 || totalPrice > 35000) return null;
 
-  const cap = extractRamCapacity(`${title} ${raw.variantTitle || ''}`);
+  // Reject ambiguous dual-capacity titles without explicit kit multiplier (e.g. "32GB IBM Lenovo 8GB PC3-14900R")
+  const rawCapText = `${title} ${raw.variantTitle || ''}`;
+  const hasExplicitKit = /\b\d{1,2}\s*[x×]\s*\d+(?:\.\d+)?\s*gb\b|\b\d+(?:\.\d+)?\s*gb\s*[x×]\s*\d{1,2}\b|\b(?:lot|pack|kit)\b/i.test(rawCapText);
+  if (!hasExplicitKit) {
+    const distinctGbs = [...new Set([...rawCapText.matchAll(/\b(\d+)\s*gb\b/gi)].map((m) => Number(m[1])).filter((n) => n >= 4 && n <= 4096))];
+    if (distinctGbs.length >= 2) return null;
+  }
+
+  const cap = extractRamCapacity(rawCapText);
   if (!cap || cap.totalGb < 2 || cap.totalGb > 8192) return null;
 
   const ramType = detectRamType(fullText);

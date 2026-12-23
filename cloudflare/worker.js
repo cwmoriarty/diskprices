@@ -4,23 +4,25 @@
 import { getAllAdapters } from "../src/adapters/index.mjs";
 import { computeEbayChallengeResponse, DEFAULT_EBAY_DELETION_ENDPOINT } from "../src/ebay-deletion.mjs";
 import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
-import { buildRobotsTxt, buildRouteSeoMetadata, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
+import { buildRobotsTxt, buildRouteSeoMetadata, buildSeoCacheDoc, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
 import { buildFilteredRssXml, buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
 import { updateCategoryPriceHistory } from "../src/history.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
+const MAX_REPORT_BODY_BYTES = 4096;
 
-const CF_WEB_ANALYTICS_TOKENS = {
-  "diskprices.app": "5b5d3805306a4fba870aa4cac6750643",
-  "ramprices.app": "c89dfda3470e4d3c9c1b2b1882f1dcfe",
-  "cpuprices.app": "c0f24d812acf4d4bb83d1a08edb5d956",
-};
+const BOOL_ZERO_STRIP_KEYS = new Set(["helium", "pwdis", "array_pull", "white_label", "ecc", "shipping"]);
 
-function injectWebAnalyticsBeacon(html, hostname) {
-  const token = CF_WEB_ANALYTICS_TOKENS[hostname];
-  if (!token || !html || html.includes("static.cloudflareinsights.com/beacon.min.js")) return html;
-  const tag = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`;
-  return html.includes("</body>") ? html.replace("</body>", `${tag}</body>`) : `${html}${tag}`;
+// Strip empty strings, null/undefined, and zero boolean/shipping flags to cut catalog JSON size ~35-45%.
+// Preserves tensor_gen: 0 ("None (no Tensor hw)"), capacity_gb, total_price, price, and days_tracked.
+function compactListingForCatalog(item) {
+  const out = {};
+  for (const [k, v] of Object.entries(item)) {
+    if (v === null || v === undefined || v === "") continue;
+    if (v === 0 && BOOL_ZERO_STRIP_KEYS.has(k)) continue;
+    out[k] = v;
+  }
+  return out;
 }
 
 function securityHeaders(extra = {}) {
@@ -160,11 +162,28 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
   const cpuHist = updateCategoryPriceHistory(prevHistCpu, allCpu, generatedAt);
   const gpuHist = updateCategoryPriceHistory(prevHistGpu, allGpu, generatedAt);
 
+  const storageItems = storageHist.enrichedItems.map(compactListingForCatalog);
+  const ramItems = ramHist.enrichedItems.map(compactListingForCatalog);
+  const cpuItems = cpuHist.enrichedItems.map(compactListingForCatalog);
+  const gpuItems = gpuHist.enrichedItems.map(compactListingForCatalog);
+  const totalCatalogCount = allSources.reduce((sum, s) => sum + (s.item_count || 0), 0);
+  const seoDoc = buildSeoCacheDoc(
+    { storage: storageItems, ram: ramItems, cpu: cpuItems, gpu: gpuItems },
+    { totalCatalogCount, retailerCount: allSources.length, generatedAt }
+  );
+  const counts = {
+    storage: storageItems.length,
+    ram: ramItems.length,
+    cpu: cpuItems.length,
+    gpu: gpuItems.length,
+  };
+
   await Promise.all([
     kv.put("history:storage", JSON.stringify(storageHist.historyDoc)),
     kv.put("history:ram", JSON.stringify(ramHist.historyDoc)),
     kv.put("history:cpu", JSON.stringify(cpuHist.historyDoc)),
     kv.put("history:gpu", JSON.stringify(gpuHist.historyDoc)),
+    kv.put("catalog:seo", JSON.stringify(seoDoc)),
     kv.put(
       "catalog:storage",
       JSON.stringify({
@@ -174,8 +193,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: storageHist.enrichedItems.length,
-        items: storageHist.enrichedItems,
+        count: storageItems.length,
+        items: storageItems,
         sources: allSources,
       })
     ),
@@ -188,8 +207,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: ramHist.enrichedItems.length,
-        items: ramHist.enrichedItems,
+        count: ramItems.length,
+        items: ramItems,
         sources: allSources,
       })
     ),
@@ -202,8 +221,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: cpuHist.enrichedItems.length,
-        items: cpuHist.enrichedItems,
+        count: cpuItems.length,
+        items: cpuItems,
         sources: allSources,
       })
     ),
@@ -216,8 +235,8 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         liveApi: false,
         edgeSync: true,
         affiliate,
-        count: gpuHist.enrichedItems.length,
-        items: gpuHist.enrichedItems,
+        count: gpuItems.length,
+        items: gpuItems,
         sources: allSources,
       })
     ),
@@ -228,6 +247,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
         edgeSync: true,
         syncing: false,
         affiliate,
+        counts,
         sources: allSources,
       })
     ),
@@ -382,7 +402,7 @@ export default {
     console.log(JSON.stringify({ event: "scheduled_sync_complete", ...summary }));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // Canonical apex redirect: www.diskprices.app -> diskprices.app
@@ -484,9 +504,17 @@ export default {
       if (!env.CATALOG_KV) {
         return jsonResponse({ error: "Storage unavailable" }, 503, { "Cache-Control": "no-store" });
       }
+      const clHeader = Number(request.headers.get("Content-Length") || 0);
+      if (Number.isFinite(clHeader) && clHeader > MAX_REPORT_BODY_BYTES) {
+        return jsonResponse({ error: "Payload too large" }, 413, { "Cache-Control": "no-store" });
+      }
       let body = null;
       try {
-        body = await request.json();
+        const rawText = await request.text();
+        if (rawText.length > MAX_REPORT_BODY_BYTES) {
+          return jsonResponse({ error: "Payload too large" }, 413, { "Cache-Control": "no-store" });
+        }
+        body = JSON.parse(rawText);
       } catch {
         return jsonResponse({ error: "Invalid JSON" }, 400, { "Cache-Control": "no-store" });
       }
@@ -677,24 +705,28 @@ export default {
 
     // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots
     if (env.CATALOG_KV && url.pathname === "/api/health") {
-      const [src, storage, ram, cpu, gpu] = await Promise.all([
-        env.CATALOG_KV.get("catalog:sources", "json"),
-        env.CATALOG_KV.get("catalog:storage", "json"),
-        env.CATALOG_KV.get("catalog:ram", "json"),
-        env.CATALOG_KV.get("catalog:cpu", "json"),
-        env.CATALOG_KV.get("catalog:gpu", "json"),
-      ]);
+      const src = await env.CATALOG_KV.get("catalog:sources", "json");
+      let counts = src?.counts;
+      if (!counts) {
+        const [storage, ram, cpu, gpu] = await Promise.all([
+          env.CATALOG_KV.get("catalog:storage", "json"),
+          env.CATALOG_KV.get("catalog:ram", "json"),
+          env.CATALOG_KV.get("catalog:cpu", "json"),
+          env.CATALOG_KV.get("catalog:gpu", "json"),
+        ]);
+        counts = {
+          storage: storage?.count ?? 0,
+          ram: ram?.count ?? 0,
+          cpu: cpu?.count ?? 0,
+          gpu: gpu?.count ?? 0,
+        };
+      }
       return jsonResponse(
         {
           ok: true,
-          source: storage ? "cloudflare-kv" : "firebase-fallback",
+          source: src ? "cloudflare-kv" : "firebase-fallback",
           generatedAt: src?.generatedAt || null,
-          counts: {
-            storage: storage?.count ?? 0,
-            ram: ram?.count ?? 0,
-            cpu: cpu?.count ?? 0,
-            gpu: gpu?.count ?? 0,
-          },
+          counts,
         },
         200,
         { "Cache-Control": "no-cache" }
@@ -758,28 +790,44 @@ export default {
           : url.pathname;
     const seoRoute = resolveSeoRoute(effectiveSeoPath, url.searchParams);
     if (seoRoute) {
+      const cache = typeof caches !== "undefined" ? caches.default : null;
+      const cacheUrl = new URL(seoRoute.path, `https://${url.hostname}`);
+      const cacheKey = cache ? new Request(cacheUrl.toString(), { method: "GET" }) : null;
+
+      if (cache && cacheKey && request.method === "GET") {
+        const hit = await cache.match(cacheKey);
+        if (hit) return hit;
+      }
+
       try {
-        const [upstream, catDoc, srcDoc] = await Promise.all([
+        const [upstream, seoCacheDoc] = await Promise.all([
           fetch(new Request(`${ORIGIN}/`, {
             method: "GET",
             headers: { Accept: "text/html,*/*" },
           }), {
             cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 60 } },
           }),
-          env.CATALOG_KV ? env.CATALOG_KV.get(`catalog:${seoRoute.category}`, "json") : null,
-          env.CATALOG_KV ? env.CATALOG_KV.get("catalog:sources", "json") : null,
+          env.CATALOG_KV ? env.CATALOG_KV.get("catalog:seo", "json") : null,
         ]);
 
         const rawHtml = await upstream.text();
-        const sources = Array.isArray(srcDoc?.sources) ? srcDoc.sources : [];
-        const totalCatalogCount = sources.reduce((sum, s) => sum + (s.item_count || 0), 0);
-        const seo = buildRouteSeoMetadata(seoRoute, {
-          items: catDoc?.items || [],
-          totalCatalogCount,
-          retailerCount: sources.length,
-          host: url.hostname,
-        });
-        const rewritten = injectWebAnalyticsBeacon(injectSeoIntoHtml(rawHtml, seo), url.hostname);
+        let seo = seoCacheDoc?.routes?.[seoRoute.path] || null;
+        if (!seo) {
+          // Cold-start fallback before first catalog:seo rebuild
+          const [catDoc, srcDoc] = await Promise.all([
+            env.CATALOG_KV ? env.CATALOG_KV.get(`catalog:${seoRoute.category}`, "json") : null,
+            env.CATALOG_KV ? env.CATALOG_KV.get("catalog:sources", "json") : null,
+          ]);
+          const sources = Array.isArray(srcDoc?.sources) ? srcDoc.sources : [];
+          const totalCatalogCount = sources.reduce((sum, s) => sum + (s.item_count || 0), 0);
+          seo = buildRouteSeoMetadata(seoRoute, {
+            items: catDoc?.items || [],
+            totalCatalogCount,
+            retailerCount: sources.length,
+            host: url.hostname,
+          });
+        }
+        const rewritten = injectSeoIntoHtml(rawHtml, seo);
 
         const headers = new Headers(upstream.headers);
         for (const [k, v] of Object.entries(securityHeaders())) {
@@ -790,10 +838,13 @@ export default {
         headers.delete("content-length");
         headers.delete("x-served-by");
 
-        return new Response(request.method === "HEAD" ? null : rewritten, {
-          status: upstream.status,
-          headers,
-        });
+        const fullResp = new Response(rewritten, { status: upstream.status, headers });
+        if (cache && cacheKey && upstream.status === 200 && request.method === "GET") {
+          ctx?.waitUntil?.(cache.put(cacheKey, fullResp.clone()));
+        }
+        return request.method === "HEAD"
+          ? new Response(null, { status: upstream.status, headers })
+          : fullResp;
       } catch (err) {
         console.error(JSON.stringify({ event: "seo_html_error", path: url.pathname, error: String(err) }));
       }

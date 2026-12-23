@@ -2,7 +2,7 @@ import { cleanTitle, normalizeCondition, parseWarranty, roundPrice, sanitizeImag
 import { estimateLlmTokPerSec, lookupGpuBenchmark } from '../data/gpu-benchmarks.mjs';
 
 const EXCLUDE_GPU_RE =
-  /\b(water\s*block|waterblock|gpu\s*block|backplate|riser\s*card|pcie\s*riser|gpu\s*riser|gpu\s*bracket|support\s*bracket|anti[-\s]?sag|vertical\s*mount|power\s*cable|12vhpwr|16[-\s]?pin\s*cable|adapter\s*cable|mezzanine\s+gpu\s+adapter|gpu\s+adapter|nvlink\s*bridge|sli\s*bridge|replacement\s*fan|cooling\s*fan|heat\s*dissipation|cooling\s*(?:mod|kit|shroud)|fan\s*(?:mod|shroud|kit|replacement)|modification|cooler\s*only|shroud|heatsink\s*only|thermal\s*pad|dummy\s*card|mxm(?:\s*3\.\d)?|dgff|mobile\s+gpu|laptop\s+gpu|precision\s+7\d{3}|zbook\s+\d+|clevo|egpu\s*enclosure|thunderbolt\s*enclosure|docking\s*station|gpu\s*rack|compute\s*nodes?|baseboard|gpu\s*server|server\s*chassis|barebone|workstation\s*pc|gaming\s*pc|desktop\s*pc|laptop|notebook|motherboard|power\s*supply|\d+x\s*(a100|h100|h200|l40|rtx|v100))\b/i;
+  /\b(water\s*block|waterblock|gpu\s*block|backplate|riser\s*card|pcie\s*riser|gpu\s*riser|gpu\s*bracket|support\s*bracket|(?:high|low)[\s-]?profile\s+bracket|bracket\s+for|faceplate|baffle|anti[-\s]?sag|vertical\s*mount|power\s*cable|12vhpwr|16[-\s]?pin\s*cable|adapter\s*cable|mezzanine\s+gpu\s+adapter|gpu\s+adapter|nvlink\s*bridge|sli\s*bridge|replacement\s*fan|cooling\s*fan|heat\s*dissipation|cooling\s*(?:mod|kit|shroud)|fan\s*(?:mod|shroud|kit|replacement)|modification|cooler\s*only|shroud|heatsink\s*only|thermal\s*pad|dummy\s*card|mxm(?:\s*3\.\d)?|dgff|mobile\s+gpu|laptop\s+gpu|precision\s+7\d{3}|zbook\s+\d+|clevo|egpu\s*enclosure|thunderbolt\s*enclosure|docking\s*station|gpu\s*rack|compute\s*nodes?|baseboard|gpu\s*server|server\s*chassis|barebone|workstation\s*pc|gaming\s*pc|desktop\s*pc|laptop|notebook|motherboard|power\s*supply|\d+x\s*(a100|h100|h200|l40|rtx|v100))\b/i;
 
 const BOARD_PARTNERS = [
   ['ASUS', /\b(asus|rog\s+strix|rog\s+matrix|tuf\s+gaming|proart|dual\s+rtx)\b/i],
@@ -26,7 +26,7 @@ export function extractGpuVramGb(text) {
   const s = String(text || '');
   // Match "24GB", "16G", "48 GB GDDR6", "141GB HBM3e", avoiding "256-bit" or "12Gbps" or "28 Gbps"
   const gbMatches = [...s.matchAll(/\b(\d{1,3})\s*(?:GB|G)\b(?!\s*(?:bps|b\/s|Hz))/gi)];
-  const valid = new Set([1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 141, 192]);
+  const valid = new Set([1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 16, 20, 24, 32, 40, 48, 64, 72, 80, 94, 96, 128, 141, 192]);
   for (const m of gbMatches) {
     const n = Number(m[1]);
     if (valid.has(n)) return n;
@@ -193,9 +193,9 @@ export function parseGpuListing(raw) {
   if (!title) return null;
 
   const price = Number(raw.price);
-  const shipping = Number(raw.shipping || 0);
+  const shipping = Math.max(0, Number.isFinite(Number(raw.shipping)) ? Number(raw.shipping) : 0);
   if (!Number.isFinite(price) || price < 15 || price > 60000) return null;
-  const totalPrice = Number((price + (Number.isFinite(shipping) ? shipping : 0)).toFixed(2));
+  const totalPrice = Number((price + shipping).toFixed(2));
 
   const fullText = `${title} ${raw.variantTitle || ''} ${raw.productType || ''} ${(raw.tags || []).join(' ')}`;
   if (EXCLUDE_GPU_RE.test(fullText)) return null;

@@ -91,6 +91,8 @@ test('GPU parser rejects multi-GPU racks, baseboards, waterblocks, risers, and a
     { title: 'NVIDIA TESLA p40 m40 K80 graphics card heat dissipation modification', price: 45 },
     { title: 'Dell Precision 7560 8GB GDDR6 nVidia RTX A4000 Video Card Graphics GPU RRCT6', price: 160 },
     { title: 'Clevo NVIDIA RTX 2080 8GB MXM 3.1 GPU N18E-G3', price: 390 },
+    { title: 'High Profile Bracket for NVIDIA RTX A1000 RTX A400 Graphics Video GPU', price: 18.99 },
+    { title: 'Low Profile Bracket for Quadro P1000 P620 T1000', price: 15.99 },
   ];
   for (const item of badTitles) {
     assert.equal(
@@ -106,6 +108,27 @@ test('GPU parser rejects multi-GPU racks, baseboards, waterblocks, risers, and a
       `Expected reject: ${item.title}`
     );
   }
+
+  // Real GPU variants with 72GB and 94GB VRAM must keep accurate VRAM
+  const h100Nvl = parseGpuListing({
+    retailer: 'bytestock',
+    retailerName: 'Bytestock',
+    externalId: 'h100-94',
+    title: 'NVIDIA H-Series H100, NVL, PCIe, Datacenter GPU - DELL, 94GB, MM3MP',
+    price: 33900,
+    url: 'https://example.com/h100-nvl',
+  });
+  assert.equal(h100Nvl.vram_gb, 94);
+
+  const rtxPro5000 = parseGpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'pro-5000-72',
+    title: 'NVIDIA RTX PRO 5000 Blackwell 72GB GDDR7 PCIe 5.0 Retail Graphics Card New',
+    price: 9999.95,
+    url: 'https://example.com/pro-5000-72',
+  });
+  assert.equal(rtxPro5000.vram_gb, 72);
 });
 
 test('GPU peer medians and market breakdown compute per-class discounts', () => {
