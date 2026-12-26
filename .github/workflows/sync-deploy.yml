@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       batch:
-        description: 'Retailer batch to sync (all, 0, 1, 2, or 3)'
+        description: 'Retailer batch to sync (all, 0, 1, 2, 3, 4, or 5)'
         required: false
         default: 'all'
         type: choice
@@ -16,6 +16,8 @@ on:
           - '1'
           - '2'
           - '3'
+          - '4'
+          - '5'
 
 permissions:
   contents: read
@@ -53,6 +55,8 @@ jobs:
             sync_batch 1
             sync_batch 2
             sync_batch 3
+            sync_batch 4
+            sync_batch 5
           else
             sync_batch "$BATCH"
           fi

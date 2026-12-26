@@ -9,7 +9,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchJson(url, timeoutMs = 15000, maxRetries = 2) {
+async function fetchJson(url, timeoutMs = 15000, maxRetries = 1) {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -21,12 +21,13 @@ async function fetchJson(url, timeoutMs = 15000, maxRetries = 2) {
         },
         signal: controller.signal,
       });
-      if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
-        const retryAfter = Number(res.headers.get('Retry-After'));
-        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(3500, retryAfter * 1000)
-          : 750 * (attempt + 1);
-        await sleep(waitMs);
+      if (res.status === 429) {
+        const err = new Error(`HTTP 429 for ${url}`);
+        err.rateLimited = true;
+        throw err;
+      }
+      if (res.status === 503 && attempt < maxRetries) {
+        await sleep(750 * (attempt + 1));
         continue;
       }
       if (!res.ok) {
@@ -73,12 +74,13 @@ export function createShopifyAdapter(config) {
 
       for (let ci = 0; ci < config.collections.length; ci++) {
         const col = config.collections[ci];
-        if (ci > 0) await sleep(300);
+        if (ci > 0) await sleep(450);
         let products = [];
         try {
           products = await fetchCollectionProducts(config.host, col.handle, col.maxPages ?? 3);
         } catch (err) {
           errors.push(`${col.handle}: ${err.message}`);
+          if (err?.rateLimited) break;
           continue;
         }
 
@@ -208,7 +210,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'savemyserver',
     name: 'SaveMyServer',
     host: 'savemyserver.com',
-    batch: 0,
+    batch: 4,
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     categories: ['storage', 'ram', 'cpu'],
@@ -225,7 +227,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'sabrent',
     name: 'Sabrent',
     host: 'sabrent.com',
-    batch: 0,
+    batch: 4,
     defaultVendor: 'Sabrent',
     categories: ['storage'],
     collections: [
@@ -237,7 +239,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'oyendigital',
     name: 'Oyen Digital',
     host: 'oyendigital.com',
-    batch: 0,
+    batch: 4,
     defaultVendor: 'Oyen Digital',
     defaultWarranty: '3 yrs',
     categories: ['storage'],
@@ -281,7 +283,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'cloudninjas',
     name: 'Cloud Ninjas',
     host: 'cloudninjas.com',
-    batch: 0,
+    batch: 4,
     categories: ['storage'],
     collections: [
       { handle: '2-5-nvme-u-2-solid-state-drives', category: 'storage', maxPages: 1 },
@@ -293,7 +295,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'nemixram',
     name: 'NEMIX RAM',
     host: 'nemixram.com',
-    batch: 1,
+    batch: 5,
     defaultVendor: 'NEMIX RAM',
     defaultWarranty: 'Lifetime',
     dedupeBySpec: true,
@@ -310,7 +312,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'atechmemory',
     name: 'A-Tech Memory',
     host: 'atechmemory.com',
-    batch: 1,
+    batch: 5,
     defaultVendor: 'A-Tech',
     defaultWarranty: 'Lifetime',
     dedupeBySpec: true,
@@ -325,7 +327,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'aaawave',
     name: 'AAAWave',
     host: 'aaawave.com',
-    batch: 1,
+    batch: 5,
     defaultCondition: 'new',
     categories: ['cpu', 'gpu'],
     collections: [
@@ -337,7 +339,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'computerciti',
     name: 'ComputerCiti',
     host: 'computerciti.com',
-    batch: 1,
+    batch: 5,
     defaultCondition: 'new',
     categories: ['cpu', 'gpu'],
     collections: [
@@ -349,7 +351,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'bytestock',
     name: 'Bytestock',
     host: 'bytestock.com',
-    batch: 1,
+    batch: 5,
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     dedupeBySpec: true,
@@ -364,7 +366,7 @@ export const SHOPIFY_RETAILERS = [
     slug: 'core4solutions',
     name: 'Core 4 Solutions',
     host: 'core4solutions.com',
-    batch: 1,
+    batch: 5,
     defaultCondition: 'refurbished',
     defaultWarranty: '1 yr',
     dedupeBySpec: true,

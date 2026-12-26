@@ -464,7 +464,7 @@ async function runEdgeSync(env, batchFilter) {
 export default {
   async scheduled(controller, env) {
     const hour = new Date(controller.scheduledTime || Date.now()).getUTCHours();
-    const batch = Math.floor(hour / 2) % 4;
+    const batch = Math.floor(hour / 2) % 6;
     const summary = await runEdgeSync(env, batch);
     console.log(JSON.stringify({ event: "scheduled_sync_complete", ...summary }));
   },
