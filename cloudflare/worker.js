@@ -7,9 +7,58 @@ import { extractPublicAffiliateConfig } from "../public/affiliate.mjs";
 import { buildRobotsTxt, buildRouteSeoMetadata, buildSeoCacheDoc, buildSitemapXml, injectSeoIntoHtml, resolveSeoRoute } from "../src/seo.mjs";
 import { buildFilteredRssXml, buildJsonFeed, buildRssXml } from "../src/feeds.mjs";
 import { updateCategoryPriceHistory } from "../src/history.mjs";
+import { encodeFastCatalog } from "../public/fast-catalog.mjs";
 
 const ORIGIN = "https://diskprices-app.web.app";
 const MAX_REPORT_BODY_BYTES = 4096;
+
+function injectFastPreload(html, category) {
+  if (!html || !category) return html;
+  const link = `<link rel="preload" href="/api/fast/${category}" as="fetch" crossorigin="anonymous" fetchpriority="high">`;
+  return html.includes("</head>") ? html.replace("</head>", `  ${link}\n</head>`) : html;
+}
+
+async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, contentType = "application/json; charset=utf-8", extraHeaders = {}, fallbackText = null }) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = cache ? new Request(request.url, { method: "GET" }) : null;
+
+  if (cache && cacheKey && request.method === "GET") {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      const etag = hit.headers.get("ETag");
+      if (etag && request.headers.get("If-None-Match") === etag) {
+        return new Response(null, { status: 304, headers: hit.headers });
+      }
+      return hit;
+    }
+  }
+
+  const raw = env.CATALOG_KV ? await env.CATALOG_KV.get(kvKey, "text") : null;
+  const body = raw ?? fallbackText;
+  if (body == null) return null;
+
+  // Lightweight weak ETag from payload length + generatedAt timestamp prefix
+  const genMatch = body.slice(0, 220).match(/"generatedAt":"([^"]+)"|"updatedAt":"([^"]+)"/);
+  const stamp = genMatch?.[1] || genMatch?.[2] || String(body.length);
+  const etag = `W/"${kvKey}-${stamp}-${body.length}"`;
+
+  const headers = securityHeaders({
+    "Content-Type": contentType,
+    "Cache-Control": cacheControl,
+    ETag: etag,
+    ...extraHeaders,
+  });
+
+  if (request.headers.get("If-None-Match") === etag) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  const fullResp = new Response(body, { status: 200, headers });
+  if (cache && cacheKey && raw !== null && request.method === "GET") {
+    ctx?.waitUntil?.(cache.put(cacheKey, fullResp.clone()));
+  }
+  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : fullResp;
+}
 
 const BOOL_ZERO_STRIP_KEYS = new Set(["helium", "pwdis", "array_pull", "white_label", "ecc", "shipping"]);
 
@@ -184,6 +233,10 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
     kv.put("history:cpu", JSON.stringify(cpuHist.historyDoc)),
     kv.put("history:gpu", JSON.stringify(gpuHist.historyDoc)),
     kv.put("catalog:seo", JSON.stringify(seoDoc)),
+    kv.put("fast:storage", JSON.stringify(encodeFastCatalog("storage", storageItems, { generatedAt, affiliate, sources: allSources }))),
+    kv.put("fast:ram", JSON.stringify(encodeFastCatalog("ram", ramItems, { generatedAt, affiliate, sources: allSources }))),
+    kv.put("fast:cpu", JSON.stringify(encodeFastCatalog("cpu", cpuItems, { generatedAt, affiliate, sources: allSources }))),
+    kv.put("fast:gpu", JSON.stringify(encodeFastCatalog("gpu", gpuItems, { generatedAt, affiliate, sources: allSources }))),
     kv.put(
       "catalog:storage",
       JSON.stringify({
@@ -733,6 +786,30 @@ export default {
       );
     }
 
+    // Ultra-compact columnar catalog endpoint for sub-100ms browser loads (Edge-cached + ETag 304)
+    if (
+      env.CATALOG_KV &&
+      (url.pathname === "/api/fast/storage" ||
+        url.pathname === "/api/fast/ram" ||
+        url.pathname === "/api/fast/cpu" ||
+        url.pathname === "/api/fast/gpu")
+    ) {
+      const cat = url.pathname.slice("/api/fast/".length);
+      const fastResp = await serveEdgeCachedKv(request, env, ctx, {
+        kvKey: `fast:${cat}`,
+        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        extraHeaders: { "X-Catalog-Source": "cloudflare-kv-fast" },
+      });
+      if (fastResp) return fastResp;
+      // Graceful fallback to standard catalog before first fast:* sync
+      const stdResp = await serveEdgeCachedKv(request, env, ctx, {
+        kvKey: `catalog:${cat}`,
+        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        extraHeaders: { "X-Catalog-Source": "cloudflare-kv" },
+      });
+      if (stdResp) return stdResp;
+    }
+
     if (
       env.CATALOG_KV &&
       (url.pathname === "/api/listings/storage" ||
@@ -750,17 +827,12 @@ export default {
             : url.pathname === "/api/sources"
               ? "catalog:sources"
               : "catalog:storage";
-      const cached = await env.CATALOG_KV.get(key, "text");
-      if (cached) {
-        return new Response(request.method === "HEAD" ? null : cached, {
-          status: 200,
-          headers: securityHeaders({
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
-            "X-Catalog-Source": "cloudflare-kv",
-          }),
-        });
-      }
+      const resp = await serveEdgeCachedKv(request, env, ctx, {
+        kvKey: key,
+        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        extraHeaders: { "X-Catalog-Source": "cloudflare-kv" },
+      });
+      if (resp) return resp;
     }
 
     if (
@@ -771,14 +843,12 @@ export default {
         url.pathname === "/api/history/gpu")
     ) {
       const histCat = url.pathname.slice("/api/history/".length);
-      const cached = await env.CATALOG_KV.get(`history:${histCat}`, "text");
-      return new Response(request.method === "HEAD" ? null : (cached || '{"updatedAt":null,"days":{}}'), {
-        status: 200,
-        headers: securityHeaders({
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
-        }),
+      const resp = await serveEdgeCachedKv(request, env, ctx, {
+        kvKey: `history:${histCat}`,
+        cacheControl: "public, max-age=600, stale-while-revalidate=3600",
+        fallbackText: '{"updatedAt":null,"days":{}}',
       });
+      if (resp) return resp;
     }
 
     // Route-aware SEO HTML rewriting for /, /storage, /ram, /cpus, /gpus, and preset landing pages
@@ -827,7 +897,7 @@ export default {
             host: url.hostname,
           });
         }
-        const rewritten = injectSeoIntoHtml(rawHtml, seo);
+        const rewritten = injectFastPreload(injectSeoIntoHtml(rawHtml, seo), seoRoute.category);
 
         const headers = new Headers(upstream.headers);
         for (const [k, v] of Object.entries(securityHeaders())) {

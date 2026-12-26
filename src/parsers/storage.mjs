@@ -16,7 +16,7 @@ const REJECT_TITLE_RE = new RegExp([
 ].join('|'), 'i');
 
 const RAM_ONLY_RE = /\b(ddr[2345]l?|rdimm|lrdimm|udimm|so-?dimm|pc[2345]l?-\d{4,5})\b/i;
-const DRIVE_SIGNAL_RE = /\b(hdd|ssd|nvme|hard\s*drive|solid\s*state|exos|ultrastar|ironwolf|barracuda|skyhawk|red\s+plus|red\s+pro|micro\s*sd|sdxc|sdhc|cfexpress|cfast|compact\s*flash|flash\s*drive|thumb\s*drive|usb\s*flash|lto-?[3-9]|bd-?re?|dvd-?r|cd-?r|u\.2|u\.3|m\.2|sas\s*12g|sata\s*6g|7\.?2k\s*rpm|10k\s*rpm|15k\s*rpm|5400\s*rpm|7200\s*rpm)\b/i;
+const DRIVE_SIGNAL_RE = /\b(hdd|ssd|nvme|hard\s*drive|solid\s*state|exos|ultrastar|ironwolf|barracuda|skyhawk|red\s+plus|red\s+pro|micro\s*sd(?:xc|hc)?|sdxc|sdhc|cfexpress|cfast|compact\s*flash|flash\s*drive|thumb\s*drive|usb\s*flash|lto-?[3-9]|bd-?re?|dvd-?r|cd-?r|u\.2|u\.3|m\.2|sas\s*12g|sata\s*6g|7\.?2k\s*rpm|10k\s*rpm|15k\s*rpm|5400\s*rpm|7200\s*rpm)\b/i;
 
 export const DISK_TYPES = [
   { id: 'internal_hdd', label: 'Internal 3.5" HDD', group: 'Hard Drives', formFactor: 'Internal 3.5"', technology: 'HDD' },
@@ -132,7 +132,8 @@ function stripNegatedTerms(text) {
   return String(text || '')
     .replace(/\[\s*not\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas|hdd|ssd|hard\s*drive)(?:\s*\/\s*(?:nvme|m\.2|sata|sas|hdd|ssd))*\s*\]/gi, ' ')
     .replace(/\(\s*not\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas|hdd|ssd|hard\s*drive)(?:\s*\/\s*(?:nvme|m\.2|sata|sas|hdd|ssd))*\s*\)/gi, ' ')
-    .replace(/\bnot\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas)(?:\s*\/\s*(?:nvme|m\.2|sata|sas))*\b/gi, ' ');
+    .replace(/\bnot\s+(?:a\s+|an\s+|for\s+)?(?:nvme|m\.2|sata|sas)(?:\s*\/\s*(?:nvme|m\.2|sata|sas))*\b/gi, ' ')
+    .replace(/\b(?:faster|better|quieter|smaller|quicker)\s+than\s+(?:a\s+|an\s+|standard\s+|traditional\s+)?(?:desktop\s+|external\s+|portable\s+)?(?:hdd|hard\s*drive|ssd|nvme)\b/gi, ' ');
 }
 
 export function classifyDiskType(title, productType = '', tags = '') {
@@ -197,6 +198,7 @@ export function detectInterface(title, diskType) {
   if (/\busb4\b|\busb\s*4\b/.test(s)) return 'USB4';
   if (/\busb[\s-]*c\b|\btype[\s-]*c\b|\busb\s*3\.2\b/.test(s)) return 'USB-C / 3.2';
   if (/\busb\s*3\.[01]\b|\busb\s*3\b/.test(s)) return 'USB 3.0';
+  if (/\busb\s*2\.0\b|\busb\s*2\b/.test(s)) return 'USB 2.0';
   if (/\bsas[\s-]?[123]?\b|\b12gb\/s\b|\b12g\b/.test(s)) return 'SAS';
   if (/\bsata\b|\b6gb\/s\b/.test(s)) return 'SATA';
   if (/\bnvme\b/.test(s)) return 'NVMe';
@@ -205,6 +207,15 @@ export function detectInterface(title, diskType) {
   if (diskType === 'internal_hdd' || diskType === 'internal_hdd25' || diskType === 'internal_ssd' || diskType === 'm2_ssd') {
     return 'SATA';
   }
+  if (diskType === 'external_hdd' || diskType === 'external_hdd25' || diskType === 'external_ssd' || diskType === 'usb_flash') {
+    return 'USB 3.0';
+  }
+  if (diskType === 'cfexpress') return 'CFexpress';
+  if (diskType === 'cfast_card') return 'CFast';
+  if (diskType === 'microsd') return 'microSD';
+  if (diskType === 'sd_card') return /\buhs-?ii\b/.test(s) ? 'SD UHS-II' : 'SD';
+  if (diskType === 'cf_card') return 'CF';
+  if (diskType === 'tape') return 'LTO';
   return '';
 }
 
@@ -283,12 +294,13 @@ export function parseStorageListing(raw) {
   }
 
   const meta = DISK_TYPE_MAP.get(diskType);
-  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $22 1TB unbranded portable SSDs, even if title says "Hard Drive")
+  const brand = detectBrand(title, raw.vendor);
+  // Reject counterfeit/scam SSD pricing (e.g. $35 4TB or $33 1TB unbranded portable SSDs, even if title says "Hard Drive")
   const isSsdListing = meta.technology === 'SSD' || /\b(ssd|solid\s*state)\b/i.test(stripNegatedTerms(title));
   if (isSsdListing && capacityGb >= 2000 && pricePerTb < 28) {
     return null;
   }
-  if (isSsdListing && diskType === 'external_ssd' && capacityGb >= 900 && pricePerTb < 32) {
+  if (isSsdListing && diskType === 'external_ssd' && capacityGb >= 900 && (pricePerTb < 32 || (!brand && pricePerTb < 52))) {
     return null;
   }
   // Reject range variation titles (e.g. "1TB-16TB", "256GB-4TB")
@@ -296,13 +308,19 @@ export function parseStorageListing(raw) {
   if (/\b\d+(?:\.\d+)?\s*(?:tb|gb)\s*[-–~]\s*\d+(?:\.\d+)?\s*tb\b/i.test(scrubbedTitle)) {
     return null;
   }
-  // Reject multi-option variation titles listing 3+ distinct capacity sizes across TB and GB (>=32GB)
+  // Reject multi-option variation titles listing 3+ distinct capacity sizes across TB and GB (>=32GB),
+  // or 2+ distinct TB sizes when not an explicit kit/pack (e.g. "Portable SSD 1TB ... 2TB")
   const distinctSizesGb = new Set();
+  const distinctTbVals = new Set();
   for (const m of scrubbedTitle.matchAll(/\b(\d+(?:\.\d+)?)\s*(tb|gb)\b/gi)) {
     const gb = toDecimalGb(Number(m[1]), m[2]);
     if (gb >= 32) distinctSizesGb.add(Math.round(gb));
+    if (m[2].toLowerCase() === 'tb' && Number(m[1]) >= 0.5) distinctTbVals.add(Number(m[1]));
   }
   if (distinctSizesGb.size >= 3) {
+    return null;
+  }
+  if (distinctTbVals.size >= 2 && driveCount === 1 && !/\b\d+(?:\.\d+)?\s*tb\s*[\(\[]/i.test(scrubbedTitle)) {
     return null;
   }
   const condition = normalizeCondition(
@@ -334,7 +352,7 @@ export function parseStorageListing(raw) {
     title,
     url: raw.url,
     image_url: sanitizeImageUrl(raw.imageUrl),
-    brand: detectBrand(title, raw.vendor),
+    brand,
     sku: cleanTitle(raw.sku || ''),
     price: roundPrice(price, 2),
     shipping: roundPrice(shipping, 2),

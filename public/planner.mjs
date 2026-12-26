@@ -275,9 +275,9 @@ export function evaluateListingMarket(item, category, peerStats, metricKey = 'pa
   }
 
   const discountPct = Math.round(((grp.median - val) / grp.median) * 100);
-  // Outlier guard: only flag prices under 45% of median within an exact model/capacity peer group,
-  // avoiding false warnings when comparing budget and flagship models in a broad tier.
-  if (usingExact && val < grp.median * 0.45 && grp.count >= 5) {
+  // Outlier guard: only flag prices under 32% of median within an exact model/capacity peer group,
+  // avoiding false warnings on legitimate used enterprise bargains while catching mispriced listings.
+  if (usingExact && val < grp.median * 0.32 && grp.count >= 5) {
     return { grade: 'check', rank: null, groupSize: grp.count, discountPct, pricedLikeUsed };
   }
 

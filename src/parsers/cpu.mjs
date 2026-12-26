@@ -37,16 +37,27 @@ export function extractCpuModel(title) {
   let m = s.match(/\b(ryzen\s+)?threadripper\s+(pro\s+)?(\d{4}(?:wx|x)?)\b/i);
   if (m) return `Threadripper ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
 
-  // 2. AMD Ryzen desktop/APU (including PRO and R3/R5/R7/R9 shorthand)
-  m = s.match(/\bryzen\s+(?:r)?([3579])\s+(pro\s+)?(\d{4}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/i);
-  if (m) return `Ryzen ${m[1]} ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
+  // 2. AMD Ryzen desktop/APU (including PRO and R3/R5/R7/R9 shorthand; skip bare "7000 Series" / "9000 Series")
+  m = s.match(/\bryzen\s+(?:r)?([3579])\s+(pro\s+)?(?:\d000\s+series\s+)?(\d{4}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/i);
+  if (m && !/^[1-9]000$/i.test(m[3])) {
+    return `Ryzen ${m[1]} ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
+  }
+  if (/\bryzen\s+(?:r)?([3579])\b/i.test(s)) {
+    const tier = s.match(/\bryzen\s+(?:r)?([3579])\b/i)[1];
+    const isPro = /\bryzen\s+(?:r)?[3579]\s+pro\b/i.test(s);
+    for (const sub of s.matchAll(/\b([1-9]\d{3}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/gi)) {
+      if (!/^[1-9]000$/i.test(sub[1])) {
+        return `Ryzen ${tier} ${isPro ? 'PRO ' : ''}${sub[1].toUpperCase()}`;
+      }
+    }
+  }
 
-  // 3. AMD EPYC (including 73F3/7F72/9D64/7R43 and titles like "AMD EPYC Milan 7R43" or "EPYC 4005 Series | 4585PX")
+  // 3. AMD EPYC (including 73F3/7F72/9D64/7R43 and titles like "AMD EPYC Milan 7R43", "EPYC 4005 Series | 4585PX", or "7702p ... SP3")
   m = s.match(/\bepyc\s+(?:(?:naples|rome|milan|genoa|bergamo|siena|turin)\s+)?([4789][0-9a-z]{2}\d[a-z]{0,2})\b/i);
   if (m && !/^(4004|4005|7000|7001|7002|7003|8004|9004|9005)$/i.test(m[1])) {
     return `EPYC ${m[1].toUpperCase()}`;
   }
-  if (/\bepyc\b/i.test(s)) {
+  if (/\b(?:epyc|sp3|sp5|sp6)\b/i.test(s)) {
     for (const sub of s.matchAll(/\b([4789][0-9a-z]{2}\d(?:px|p|f|x)?)\b/gi)) {
       if (!/^(4004|4005|7000|7001|7002|7003|8004|9004|9005)$/i.test(sub[1]) && /\d.*\d.*\d/.test(sub[1])) {
         return `EPYC ${sub[1].toUpperCase()}`;
@@ -58,8 +69,8 @@ export function extractCpuModel(title) {
   m = s.match(/\bcore\s+ultra\s+([579])\s+(\d{3}[a-z]{0,2})(?:\s+(plus))?\b/i);
   if (m) return `Core Ultra ${m[1]} ${m[2].toUpperCase()}${m[3] ? ' Plus' : ''}`;
 
-  // 5. Intel Core i3/i5/i7/i9 (with or without explicit "Core" word when prefixed by Intel)
-  m = s.match(/\b(?:core\s+|intel\s+)(i[3579])[\s-]+(\d{4,5}[a-z]{0,2})\b/i);
+  // 5. Intel Core i3/i5/i7/i9 (with or without explicit "Core" word, including sSpec code before i7-14700)
+  m = s.match(/\b(?:core\s+|intel\s+(?:[a-z0-9]{4,6}\s+)?)?(i[3579])[\s-]+(\d{4,5}[a-z]{0,2})\b/i);
   if (m) return `Core ${m[1].toLowerCase()}-${m[2].toUpperCase()}`;
 
   // 6. Intel Xeon Max & Xeon Scalable (Platinum / Gold / Silver / Bronze + shorthand Xeon-P/G/S)
@@ -232,8 +243,8 @@ export function parseCpuListing(raw) {
   const cores = extractCpuCores(title, bench);
   const threads = bench?.threads ?? null;
 
-  // Require at least a recognized model OR (socket + core count) so junk parts never leak in
-  if (!model && !(socket && cores)) return null;
+  // Require a specific recognized model (reject vague "Ryzen 5 7000 Series" titles without an exact SKU)
+  if (!model) return null;
 
   const passmark = bench?.passmark ?? null;
   const passmarkSingle = bench?.passmarkSingle ?? null;

@@ -1,9 +1,6 @@
 import {
   buildPeerMedians,
   buildPeerStats,
-  calcGpuAiBuild,
-  calcRaidBuild,
-  calcRamBuild,
   computeMarketBreakdown,
   estimateLocalLlmFit,
   evaluateListingMarket,
@@ -20,7 +17,6 @@ import {
 } from './planner.mjs';
 import {
   DEFAULT_AFFILIATE_CONFIG,
-  buildAmazonSpotlightLinks,
   buildRetailerCheckLinks,
   decorateOutboundListingUrl,
   normalizeAffiliateConfig,
@@ -30,6 +26,7 @@ import {
   getScatterYOptions,
   renderScatterSvg,
 } from './scatter.mjs';
+import { decodeFastCatalog } from './fast-catalog.mjs';
 
 const STORAGE_DISK_GROUPS = [
   {
@@ -264,16 +261,9 @@ const RAM_CAP_PRESETS = [
 
 const THEME_KEY = 'diskprices_theme_v1';
 const SAVED_KEY = 'diskprices_saved_v1';
-const INITIAL_ROW_LIMIT = 250;
-const ROW_PAGE_STEP = 250;
-const RAID_TARGET_PRESETS = [16, 32, 48, 80, 120];
-const RAM_TARGET_PRESETS = [32, 64, 128, 256, 512];
-const GPU_VRAM_TARGET_PRESETS = [
-  { gb: 24, label: '24 GB (30B)' },
-  { gb: 48, label: '48 GB (70B Q4)' },
-  { gb: 80, label: '80 GB (70B Q8)' },
-  { gb: 128, label: '128 GB' },
-];
+const FAST_CACHE_NAME = 'dp-fast-v2';
+const INITIAL_ROW_LIMIT = 80;
+const ROW_PAGE_STEP = 120;
 const DRIVE_KIND_OPTIONS = [
   { id: 'enterprise', label: 'Enterprise' },
   { id: 'nas', label: 'NAS' },
@@ -319,16 +309,6 @@ const state = {
   savedOnly: false,
   reportedIds: new Set(),
   activePreset: null,
-  raidLayout: 'raid5',
-  raidTargetTb: '',
-  raidMaxBays: 0,
-  plannerSortCost: true,
-  ramTargetGb: '',
-  ramMaxSlots: 0,
-  ramPlannerSortCost: true,
-  gpuTargetVram: '',
-  gpuMaxCards: 0,
-  gpuPlannerSortCost: true,
   diskTypes: new Set(ALL_DISK_TYPE_IDS),
   ramTypes: new Set(DEFAULT_RAM_TYPES),
   ramFormFactors: new Set(RAM_FF_OPTIONS.map((r) => r.id)),
@@ -359,6 +339,11 @@ const state = {
   peerCacheKey: '',
   marketCache: new Map(),
   sidebarCacheKey: '',
+  headerCacheKey: '',
+  scatterModelKey: '',
+  scatterModel: null,
+  itemsById: new Map(),
+  pendingItemId: '',
   sortKey: 'price_per_tb',
   sortDir: 'ascending',
   visibleLimit: INITIAL_ROW_LIMIT,
@@ -417,7 +402,7 @@ const els = {
   sidebarPanel: document.getElementById('sidebar-panel'),
   postureLabel: document.getElementById('posture-label'),
   postureBest: document.getElementById('posture-best'),
-  postureCount: document.getElementById('posture-count'),
+  postureUnit: document.getElementById('posture-unit'),
   postureSub: document.getElementById('posture-sub'),
   localeSelect: document.getElementById('locale-select'),
   searchInput: document.getElementById('search-input'),
@@ -483,49 +468,19 @@ const els = {
   xySvg: document.getElementById('xy-svg'),
   xyTooltip: document.getElementById('xy-tooltip'),
   xySelectedCard: document.getElementById('xy-selected-card'),
-  amazonPicksDetails: document.getElementById('amazon-picks-details'),
-  amazonPicksPill: document.getElementById('amazon-picks-pill'),
-  amazonPicksGrid: document.getElementById('amazon-picks-grid'),
-  extrasStrip: document.querySelector('.extras-strip'),
   buyingOptionGroup: document.getElementById('buying-option-group'),
   buyingOptionList: document.getElementById('buying-option-list'),
-  bestDealBanner: document.getElementById('best-deal-banner'),
-  plannerDetails: document.getElementById('planner-details'),
-  plannerSummaryLabel: document.getElementById('planner-summary-label'),
-  plannerBadge: document.getElementById('planner-badge'),
-  raidPlannerControls: document.getElementById('raid-planner-controls'),
-  raidLayout: document.getElementById('raid-layout'),
-  raidTargetTb: document.getElementById('raid-target-tb'),
-  raidMaxBays: document.getElementById('raid-max-bays'),
-  raidTargetChips: document.getElementById('raid-target-chips'),
-  plannerSortCost: document.getElementById('planner-sort-cost'),
-  clearPlannerBtn: document.getElementById('clear-planner-btn'),
-  ramPlannerControls: document.getElementById('ram-planner-controls'),
-  ramTargetGb: document.getElementById('ram-target-gb'),
-  ramMaxSlots: document.getElementById('ram-max-slots'),
-  ramTargetChips: document.getElementById('ram-target-chips'),
-  ramPlannerSortCost: document.getElementById('ram-planner-sort-cost'),
-  clearRamPlannerBtn: document.getElementById('clear-ram-planner-btn'),
-  gpuPlannerControls: document.getElementById('gpu-planner-controls'),
-  gpuTargetVram: document.getElementById('gpu-target-vram'),
-  gpuMaxCards: document.getElementById('gpu-max-cards'),
-  gpuTargetChips: document.getElementById('gpu-target-chips'),
-  gpuPlannerSortCost: document.getElementById('gpu-planner-sort-cost'),
-  clearGpuPlannerBtn: document.getElementById('clear-gpu-planner-btn'),
   breakdownMenu: document.getElementById('breakdown-menu'),
   breakdownCloseBtn: document.getElementById('breakdown-close-btn'),
   breakdownSummaryLabel: document.getElementById('breakdown-summary-label'),
   breakdownList: document.getElementById('breakdown-list'),
-  copyLinkBtn: document.getElementById('copy-link-btn'),
-  exportCsvBtn: document.getElementById('export-csv-btn'),
-  feedsBtn: document.getElementById('feeds-btn'),
   footerFeedsBtn: document.getElementById('footer-feeds-btn'),
   feedsDialog: document.getElementById('feeds-dialog'),
   table: document.getElementById('listings-table'),
   tableCaption: document.getElementById('table-caption'),
   tableHead: document.getElementById('table-head'),
   tableBody: document.getElementById('table-body'),
-  shownCount: document.getElementById('shown-count'),
+  tableWrapper: document.getElementById('table-wrapper'),
   showAllBtn: document.getElementById('show-all-btn'),
   srStatus: document.getElementById('sr-status'),
   colTooltips: document.getElementById('col-tooltips'),
@@ -544,6 +499,7 @@ const els = {
   clearCompareBtn: document.getElementById('clear-compare-btn'),
   compareDialog: document.getElementById('compare-dialog'),
   compareGrid: document.getElementById('compare-grid'),
+  copyCompareMdBtn: document.getElementById('copy-compare-md-btn'),
   modalClearCompareBtn: document.getElementById('modal-clear-compare-btn'),
   themeButtons: [...document.querySelectorAll('.theme-btn[data-theme-value]')],
 };
@@ -586,27 +542,71 @@ function fmtRelativeTime(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+const EXT_ICON_CACHE = new Map();
+
 function makeExtIcon(size = 12) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'ext-icon');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.6');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const line = document.createElementNS(ns, 'line');
-  line.setAttribute('x1', '7'); line.setAttribute('y1', '17');
-  line.setAttribute('x2', '17'); line.setAttribute('y2', '7');
-  const poly = document.createElementNS(ns, 'polyline');
-  poly.setAttribute('points', '7 7 17 7 17 17');
-  svg.append(line, poly);
-  return svg;
+  let tpl = EXT_ICON_CACHE.get(size);
+  if (!tpl) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'ext-icon');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', '7'); line.setAttribute('y1', '17');
+    line.setAttribute('x2', '17'); line.setAttribute('y2', '7');
+    const poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('points', '7 7 17 7 17 17');
+    svg.append(line, poly);
+    EXT_ICON_CACHE.set(size, svg);
+    tpl = svg;
+  }
+  return tpl.cloneNode(true);
+}
+
+let CHEVRON_ICON_TPL = null;
+
+function makeChevronIcon() {
+  if (!CHEVRON_ICON_TPL) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'expand-chevron');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('points', '9 18 15 12 9 6');
+    svg.append(poly);
+    CHEVRON_ICON_TPL = svg;
+  }
+  return CHEVRON_ICON_TPL.cloneNode(true);
+}
+
+function getCachedRowOutbound(item) {
+  const affKey = `${state.affiliate.amazonTag || ''}|${state.affiliate.ebayCampaignId || ''}`;
+  if (item._rowAffKey === affKey && item._rowHref) {
+    return { url: item._rowHref, sponsored: item._rowSponsored };
+  }
+  const info = decorateOutboundListingUrl(item, state.affiliate, { placement: 'row' });
+  item._rowAffKey = affKey;
+  item._rowHref = safeUrl(info.url);
+  item._rowSponsored = Boolean(info.sponsored);
+  return { url: item._rowHref, sponsored: item._rowSponsored };
 }
 
 /* ---------------- Theme Switcher (exact optout-guide 3-state Auto/Light/Dark) ---------------- */
@@ -878,16 +878,7 @@ function readStateFromUrl() {
   state.low30dOnly = params.get('low30') === '1';
   state.liveOnly = params.get('live') === '1';
   state.savedOnly = params.get('saved') === '1';
-  state.raidLayout = params.get('raid') || 'raid5';
-  state.raidTargetTb = params.get('usable') || '';
-  state.raidMaxBays = Number(params.get('bays') || 0);
-  state.ramTargetGb = params.get('ram_target') || '';
-  state.ramMaxSlots = Number(params.get('slots') || 0);
-  state.gpuTargetVram = params.get('vram_target') || '';
-  state.gpuMaxCards = Number(params.get('max_cards') || 0);
-  if (els.plannerDetails && ((cat === 'storage' && state.raidTargetTb) || (cat === 'ram' && state.ramTargetGb) || (cat === 'gpu' && state.gpuTargetVram))) {
-    els.plannerDetails.open = true;
-  }
+  state.pendingItemId = params.get('item') || '';
   if (params.has('ecc')) state.ecc = params.get('ecc') || 'all';
   state.minSpeed = Number(params.get('min_speed') || 0);
   state.kit = params.get('kit') || 'all';
@@ -949,17 +940,6 @@ function writeStateToUrl() {
     if (state.cmrOnly) params.set('cmr', '1');
     if (state.hideArrayPulls) params.set('no_array', '1');
     if (state.singleDrivesOnly) params.set('single', '1');
-    if (state.raidTargetTb !== '') {
-      params.set('raid', state.raidLayout);
-      params.set('usable', state.raidTargetTb);
-      if (state.raidMaxBays > 0) params.set('bays', String(state.raidMaxBays));
-    }
-  } else if (state.category === 'ram' && state.ramTargetGb !== '') {
-    params.set('ram_target', state.ramTargetGb);
-    if (state.ramMaxSlots > 0) params.set('slots', String(state.ramMaxSlots));
-  } else if (state.category === 'gpu' && state.gpuTargetVram !== '') {
-    params.set('vram_target', state.gpuTargetVram);
-    if (state.gpuMaxCards > 0) params.set('max_cards', String(state.gpuMaxCards));
   }
   if (state.category === 'storage' && state.diskTypes.size !== ALL_DISK_TYPE_IDS.length) {
     params.set('disk_types', [...state.diskTypes].join(','));
@@ -1016,31 +996,20 @@ function writeStateToUrl() {
   window.history.replaceState(null, '', nextUrl);
 }
 
-/* ---------------- Data Fetching (API with seamless static JSON CDN fallback) ---------------- */
-async function fetchCatalogJson(category) {
-  const apiUrl = `/api/listings/${encodeURIComponent(category)}`;
-  try {
-    const res = await fetch(apiUrl);
-    const ct = res.headers.get('content-type') || '';
-    if (res.ok && ct.includes('application/json')) {
-      const json = await res.json();
-      state.liveApiAvailable = Boolean(json.liveApi);
-      state.edgeSync = Boolean(json.edgeSync);
-      return json;
-    }
-  } catch {}
-  const staticRes = await fetch(`/data/${encodeURIComponent(category)}.json`);
-  if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
-  const json = await staticRes.json();
-  state.liveApiAvailable = Boolean(json.liveApi);
-  state.edgeSync = Boolean(json.edgeSync);
-  return json;
+/* ---------------- Data Fetching (Fast columnar API + SWR Cache API + static fallback) ---------------- */
+function rebuildItemIndex() {
+  const map = new Map();
+  for (const item of getCurrentItems()) {
+    map.set(item.id, item);
+  }
+  state.itemsById = map;
 }
 
-async function loadCategoryData(category) {
-  const data = await fetchCatalogJson(category);
+function applyCatalogPayload(category, data) {
   state.itemsByCategory[category] = data.items || [];
-  if (Array.isArray(data.sources)) {
+  state.liveApiAvailable = Boolean(data.liveApi);
+  state.edgeSync = Boolean(data.edgeSync);
+  if (Array.isArray(data.sources) && data.sources.length > 0) {
     state.sources = data.sources;
   }
   if (data.affiliate && typeof data.affiliate === 'object') {
@@ -1050,7 +1019,79 @@ async function loadCategoryData(category) {
   if (data.generatedAt) {
     state.generatedAt = data.generatedAt;
   }
+  if (category === state.category) {
+    rebuildItemIndex();
+  }
   updateTabCountBadges();
+}
+
+async function fetchCatalogJson(category) {
+  const enc = encodeURIComponent(category);
+  const fastUrl = `/api/fast/${enc}`;
+  try {
+    const res = await fetch(fastUrl);
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      if (typeof caches !== 'undefined') {
+        caches.open(FAST_CACHE_NAME).then((c) => c.put(fastUrl, res.clone())).catch(() => {});
+      }
+      const raw = await res.json();
+      return decodeFastCatalog(raw);
+    }
+  } catch {}
+  try {
+    const res = await fetch(`/api/listings/${enc}`);
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      return await res.json();
+    }
+  } catch {}
+  const staticRes = await fetch(`/data/${enc}.json`);
+  if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
+  return await staticRes.json();
+}
+
+async function loadCategoryData(category, { skipCache = false } = {}) {
+  const fastUrl = `/api/fast/${encodeURIComponent(category)}`;
+  let hydratedFromCache = false;
+  let cachedStamp = '';
+
+  if (!skipCache && typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(FAST_CACHE_NAME);
+      const hit = await cache.match(fastUrl);
+      if (hit && hit.ok) {
+        const raw = await hit.json();
+        const decoded = decodeFastCatalog(raw);
+        if (decoded && Array.isArray(decoded.items) && decoded.items.length > 0) {
+          cachedStamp = `${decoded.generatedAt || ''}|${decoded.items.length}`;
+          applyCatalogPayload(category, decoded);
+          hydratedFromCache = true;
+        }
+      }
+    } catch {}
+  }
+
+  if (hydratedFromCache) {
+    // Background stale-while-revalidate refresh
+    fetchCatalogJson(category).then((fresh) => {
+      if (!fresh || !Array.isArray(fresh.items)) return;
+      const freshStamp = `${fresh.generatedAt || ''}|${fresh.items.length}`;
+      if (freshStamp !== cachedStamp) {
+        applyCatalogPayload(category, fresh);
+        if (state.category === category) {
+          state.peerCacheKey = '';
+          state.sidebarCacheKey = '';
+          state.scatterModelKey = '';
+          applyAndRender();
+        }
+      }
+    }).catch(() => {});
+    return;
+  }
+
+  const data = await fetchCatalogJson(category);
+  applyCatalogPayload(category, data);
 }
 
 async function loadAffiliateConfig() {
@@ -1089,43 +1130,6 @@ function getActiveRetailerSlugs() {
   return [...map.keys()];
 }
 
-function isPlannerActive() {
-  if (state.category === 'storage') {
-    const t = Number(state.raidTargetTb);
-    return Number.isFinite(t) && t > 0;
-  }
-  if (state.category === 'ram') {
-    const t = Number(state.ramTargetGb);
-    return Number.isFinite(t) && t > 0;
-  }
-  if (state.category === 'gpu') {
-    const t = Number(state.gpuTargetVram);
-    return Number.isFinite(t) && t > 0;
-  }
-  return false;
-}
-
-function getBuildForItem(item) {
-  if (state.category === 'storage') {
-    return calcRaidBuild(item, {
-      layout: state.raidLayout,
-      targetUsableTb: state.raidTargetTb,
-      maxBays: state.raidMaxBays,
-    });
-  }
-  if (state.category === 'gpu') {
-    return calcGpuAiBuild(item, {
-      targetVramGb: state.gpuTargetVram,
-      maxCards: state.gpuMaxCards,
-      pcieOnly: state.gpuPcieOnly,
-    });
-  }
-  return calcRamBuild(item, {
-    targetRamGb: state.ramTargetGb,
-    maxSlots: state.ramMaxSlots,
-  });
-}
-
 function getActivePeerMetric() {
   return state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
 }
@@ -1160,7 +1164,6 @@ function getItemSearchHaystack(item) {
 function getFilteredItems() {
   const items = getCurrentItems();
   ensurePeerStats();
-  const plannerOn = isPlannerActive();
   const qTokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const minCapVal = state.minCap !== '' ? Number(state.minCap) : null;
   const maxCapVal = state.maxCap !== '' ? Number(state.maxCap) : null;
@@ -1218,7 +1221,6 @@ function getFilteredItems() {
     }
     const activeMetric = state.category === 'gpu' ? state.gpuMetric : state.cpuMetric;
     if (state.dealsOnly && getPeerDiscountPct(item, state.category, state.peerMedians, activeMetric) < 12) return false;
-    if (plannerOn && !getBuildForItem(item)) return false;
 
     if (state.category === 'storage') {
       if (!state.diskTypes.has(item.disk_type)) return false;
@@ -1879,93 +1881,6 @@ function resetCategoryFilters() {
   state.buyingOptions = new Set(['buy_now', 'best_offer', 'auction']);
 }
 
-function renderPlannerControls() {
-  if (!els.plannerDetails) return;
-  const hidePlanner = state.category === 'cpu';
-  els.plannerDetails.hidden = hidePlanner;
-  els.extrasStrip?.classList.toggle('is-single', hidePlanner);
-  if (hidePlanner) return;
-
-  const isStorage = state.category === 'storage';
-  const isRam = state.category === 'ram';
-  const isGpu = state.category === 'gpu';
-  els.plannerSummaryLabel.textContent = isStorage
-    ? 'RAID Planner'
-    : isGpu
-      ? 'AI VRAM Planner'
-      : 'RAM Planner';
-  els.raidPlannerControls.hidden = !isStorage;
-  els.ramPlannerControls.hidden = !isRam;
-  if (els.gpuPlannerControls) els.gpuPlannerControls.hidden = !isGpu;
-
-  const active = isPlannerActive();
-  els.plannerBadge.hidden = !active;
-  if (active) {
-    els.plannerBadge.textContent = isStorage
-      ? `${state.raidLayout.toUpperCase()} · ${state.raidTargetTb} TB`
-      : isGpu
-        ? `${state.gpuTargetVram} GB VRAM${state.gpuMaxCards > 0 ? ` · ≤${state.gpuMaxCards} GPUs` : ''}`
-        : `${state.ramTargetGb} GB${state.ramMaxSlots > 0 ? ` · ≤${state.ramMaxSlots} slots` : ''}`;
-  }
-
-  if (isStorage) {
-    els.raidLayout.value = state.raidLayout;
-    els.raidTargetTb.value = state.raidTargetTb;
-    els.raidMaxBays.value = String(state.raidMaxBays);
-    els.plannerSortCost.checked = state.plannerSortCost;
-    els.raidTargetChips.replaceChildren(
-      ...RAID_TARGET_PRESETS.map((tb) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preset-chip' + (String(state.raidTargetTb) === String(tb) ? ' active' : '');
-        btn.textContent = `${tb} TB`;
-        btn.addEventListener('click', () => {
-          state.raidTargetTb = String(state.raidTargetTb) === String(tb) ? '' : String(tb);
-          state.visibleLimit = INITIAL_ROW_LIMIT;
-          applyAndRender();
-        });
-        return btn;
-      })
-    );
-  } else if (isGpu && els.gpuPlannerControls) {
-    els.gpuTargetVram.value = state.gpuTargetVram;
-    els.gpuMaxCards.value = String(state.gpuMaxCards);
-    els.gpuPlannerSortCost.checked = state.gpuPlannerSortCost;
-    els.gpuTargetChips.replaceChildren(
-      ...GPU_VRAM_TARGET_PRESETS.map((p) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preset-chip' + (String(state.gpuTargetVram) === String(p.gb) ? ' active' : '');
-        btn.textContent = p.label;
-        btn.addEventListener('click', () => {
-          state.gpuTargetVram = String(state.gpuTargetVram) === String(p.gb) ? '' : String(p.gb);
-          state.visibleLimit = INITIAL_ROW_LIMIT;
-          applyAndRender();
-        });
-        return btn;
-      })
-    );
-  } else {
-    els.ramTargetGb.value = state.ramTargetGb;
-    els.ramMaxSlots.value = String(state.ramMaxSlots);
-    els.ramPlannerSortCost.checked = state.ramPlannerSortCost;
-    els.ramTargetChips.replaceChildren(
-      ...RAM_TARGET_PRESETS.map((gb) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preset-chip' + (String(state.ramTargetGb) === String(gb) ? ' active' : '');
-        btn.textContent = `${gb} GB`;
-        btn.addEventListener('click', () => {
-          state.ramTargetGb = String(state.ramTargetGb) === String(gb) ? '' : String(gb);
-          state.visibleLimit = INITIAL_ROW_LIMIT;
-          applyAndRender();
-        });
-        return btn;
-      })
-    );
-  }
-}
-
 function renderPriceBreakdown() {
   if (!els.breakdownList) return;
   const items = getCurrentItems();
@@ -2085,6 +2000,19 @@ function renderPriceBreakdown() {
 
 /* ---------------- Table Rendering & In-Place Sorting ---------------- */
 function renderTableHeader() {
+  const headerKey = `${state.category}|${state.cpuMetric}|${state.gpuMetric}`;
+  if (state.headerCacheKey === headerKey && els.tableHead.rows[0]) {
+    for (const header of els.tableHead.rows[0].cells) {
+      if (header.dataset.key === state.sortKey) {
+        header.setAttribute('aria-sort', state.sortDir);
+      } else {
+        header.removeAttribute('aria-sort');
+      }
+    }
+    return;
+  }
+  state.headerCacheKey = headerKey;
+
   const cols = getActiveColumns();
   els.tableCaption.textContent = (CATEGORY_BRANDING[state.category] || CATEGORY_BRANDING.storage).caption;
 
@@ -2218,85 +2146,42 @@ function detailRowDomId(itemId) {
   return `detail-${String(itemId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 }
 
-function makeChevronIcon() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'expand-chevron');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2.2');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const poly = document.createElementNS(ns, 'polyline');
-  poly.setAttribute('points', '9 18 15 12 9 6');
-  svg.append(poly);
-  return svg;
+function getItemUnitSummary(item) {
+  if (state.category === 'storage') {
+    return `${fmtMoney(item.price_per_tb, item.currency, 2)}/TB`;
+  }
+  if (state.category === 'ram') {
+    return `${fmtMoney(item.price_per_gb, item.currency, 2)}/GB`;
+  }
+  if (state.category === 'cpu') {
+    const val = getCpuMetricValue(item, state.cpuMetric);
+    const unit = state.cpuMetric === 'gb6_multi' ? '/GB' : state.cpuMetric === 'gb6_single' ? '/GB 1T' : '/PM';
+    return Number.isFinite(val) ? `${fmtMoney(val, item.currency, 2)}${unit}` : '';
+  }
+  const val = getGpuMetricValue(item, state.gpuMetric);
+  const unit = state.gpuMetric === 'vram'
+    ? '/VRAM'
+    : state.gpuMetric === 'tflop'
+      ? '/TFLOP'
+      : state.gpuMetric === 'gb6_vulkan'
+        ? '/Vulkan'
+        : state.gpuMetric === 'gb6_opencl'
+          ? '/OpenCL'
+          : '/G3D';
+  return Number.isFinite(val) ? `${fmtMoney(val, item.currency, 2)}${unit}` : '';
 }
 
-function makePlaceholderSvg(category) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', '46');
-  svg.setAttribute('height', '46');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.4');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const el = (tag, attrs) => {
-    const node = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-    return node;
-  };
-  if (category === 'ram') {
-    svg.append(
-      el('rect', { x: '2', y: '6', width: '20', height: '10', rx: '1.5' }),
-      el('rect', { x: '5', y: '9', width: '3', height: '4', rx: '0.5' }),
-      el('rect', { x: '10.5', y: '9', width: '3', height: '4', rx: '0.5' }),
-      el('rect', { x: '16', y: '9', width: '3', height: '4', rx: '0.5' }),
-      el('line', { x1: '5', y1: '16', x2: '5', y2: '19' }),
-      el('line', { x1: '9', y1: '16', x2: '9', y2: '19' }),
-      el('line', { x1: '15', y1: '16', x2: '15', y2: '19' }),
-      el('line', { x1: '19', y1: '16', x2: '19', y2: '19' })
-    );
-  } else if (category === 'cpu') {
-    svg.append(
-      el('rect', { x: '6', y: '6', width: '12', height: '12', rx: '2' }),
-      el('rect', { x: '9.5', y: '9.5', width: '5', height: '5', rx: '0.5' }),
-      el('line', { x1: '9', y1: '2', x2: '9', y2: '6' }),
-      el('line', { x1: '15', y1: '2', x2: '15', y2: '6' }),
-      el('line', { x1: '9', y1: '18', x2: '9', y2: '22' }),
-      el('line', { x1: '15', y1: '18', x2: '15', y2: '22' }),
-      el('line', { x1: '2', y1: '9', x2: '6', y2: '9' }),
-      el('line', { x1: '2', y1: '15', x2: '6', y2: '15' }),
-      el('line', { x1: '18', y1: '9', x2: '22', y2: '9' }),
-      el('line', { x1: '18', y1: '15', x2: '22', y2: '15' })
-    );
-  } else if (category === 'gpu') {
-    svg.append(
-      el('rect', { x: '2', y: '6', width: '20', height: '11', rx: '2' }),
-      el('circle', { cx: '8.5', cy: '11.5', r: '3' }),
-      el('circle', { cx: '16', cy: '11.5', r: '3' }),
-      el('line', { x1: '6', y1: '17', x2: '6', y2: '20' }),
-      el('line', { x1: '11', y1: '17', x2: '11', y2: '20' })
-    );
-  } else {
-    svg.append(
-      el('rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }),
-      el('line', { x1: '3', y1: '14', x2: '21', y2: '14' }),
-      el('circle', { cx: '7', cy: '17', r: '1' }),
-      el('circle', { cx: '10.5', cy: '17', r: '1' })
-    );
-  }
-  return svg;
+function buildShareDealText(item) {
+  const permalink = `${window.location.origin}${categoryBasePath(state.category)}?item=${encodeURIComponent(item.id)}`;
+  const unitStr = getItemUnitSummary(item);
+  const valuePct = getListingValuePct(item);
+  const valueBit = Number.isFinite(valuePct) && valuePct >= 12 && item.buying_option !== 'auction'
+    ? (valuePct >= 25 ? `, Great -${valuePct}%` : `, -${valuePct}%`)
+    : '';
+  const cond = CONDITION_LABELS[item.condition] || item.condition;
+  const priceStr = fmtMoney(item.total_price, item.currency, 2);
+  const metricParen = unitStr ? ` (${unitStr}${valueBit})` : '';
+  return `${item.title} — ${priceStr}${metricParen} · ${cond} · ${item.retailer_name}\n${permalink}`;
 }
 
 function renderRowMarkers(container, itemId) {
@@ -2639,22 +2524,11 @@ function buildDetailRowElement(item) {
     sub.append(rEl);
   }
   const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, getActivePeerMetric());
-  if (discountPct >= 12 && marketInfo?.grade !== 'check') {
+  if (discountPct >= 12 && marketInfo?.grade !== 'check' && item.buying_option !== 'auction') {
     const disc = document.createElement('span');
     disc.className = 'value-tag';
     disc.textContent = `-${discountPct}% vs median`;
     sub.append(disc);
-  }
-  const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
-  if (buildPlan) {
-    const b = document.createElement('span');
-    b.className = 'build-callout';
-    b.textContent = state.category === 'storage'
-      ? `${buildPlan.drives}× = ${fmtMoney(buildPlan.totalCost, item.currency, 0)} (${buildPlan.usableTb} TB usable · ${fmtMoney(buildPlan.usablePricePerTb, item.currency, 2)}/TB net)`
-      : state.category === 'gpu'
-        ? `${buildPlan.cards}× = ${fmtMoney(buildPlan.totalCost, item.currency, 0)} (${buildPlan.totalVramGb} GB VRAM${buildPlan.totalTdp ? ` · ${buildPlan.totalTdp}W` : ''})`
-        : `${buildPlan.kits}× (${buildPlan.totalSticks} DIMMs) = ${fmtMoney(buildPlan.totalCost, item.currency, 0)}`;
-    sub.append(b);
   }
   head.append(sub);
 
@@ -2751,6 +2625,24 @@ function buildDetailRowElement(item) {
     syncRowMarkers(item.id);
   });
   actions.append(saveBtn);
+
+  const shareBtn = document.createElement('button');
+  shareBtn.type = 'button';
+  shareBtn.className = 'btn btn-secondary btn-sm';
+  shareBtn.textContent = 'Share';
+  shareBtn.title = 'Copy deal summary and permalink';
+  shareBtn.addEventListener('click', async () => {
+    const payload = buildShareDealText(item);
+    try {
+      await navigator.clipboard.writeText(payload);
+      shareBtn.textContent = 'Copied ✓';
+      if (els.srStatus) els.srStatus.textContent = `Copied deal link for ${item.title}.`;
+      setTimeout(() => { shareBtn.textContent = 'Share'; }, 1600);
+    } catch {
+      if (els.srStatus) els.srStatus.textContent = payload;
+    }
+  });
+  actions.append(shareBtn);
 
   const reportWrap = document.createElement('div');
   reportWrap.className = 'report-wrap';
@@ -2880,19 +2772,22 @@ function buildRowElement(item) {
   expBtn.setAttribute('aria-controls', detailRowDomId(item.id));
   expBtn.setAttribute('aria-label', `${isExpanded ? 'Hide' : 'Show'} details for ${item.title}`);
   expBtn.append(makeChevronIcon());
-  expBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleRowExpand(item, tr);
-  });
   expTd.append(expBtn);
   tr.append(expTd);
 
   const marketInfo = getMarketInfo(item);
   const valuePct = getListingValuePct(item, marketInfo);
-  const buildPlan = isPlannerActive() ? getBuildForItem(item) : null;
   const savedEntry = state.savedMap[item.id];
 
   const appendMarketPill = (td, peerLabel) => {
+    if (item.buying_option === 'auction') {
+      const a = document.createElement('span');
+      a.className = 'grade-tag grade-check';
+      a.title = 'Auction listing — price may rise';
+      a.textContent = 'Auction';
+      td.append(a);
+      return;
+    }
     if (marketInfo?.grade === 'check') {
       const c = document.createElement('span');
       c.className = 'grade-tag grade-check';
@@ -2948,20 +2843,6 @@ function buildRowElement(item) {
       drop.title = `Down from ${fmtMoney(savedEntry.price, item.currency, 2)} when saved`;
       drop.textContent = `↓ -${fmtMoney(savedEntry.price - item.total_price, item.currency, 0)} saved`;
       td.append(drop);
-    }
-    if (buildPlan) {
-      const b = document.createElement('span');
-      b.className = 'build-callout';
-      const strong = document.createElement('strong');
-      strong.textContent = fmtMoney(buildPlan.totalCost, item.currency, 0);
-      if (state.category === 'storage') {
-        b.append(document.createTextNode(`${buildPlan.drives}× `), strong, document.createTextNode(` · ${buildPlan.usableTb}TB`));
-      } else if (state.category === 'gpu') {
-        b.append(document.createTextNode(`${buildPlan.cards}× `), strong, document.createTextNode(` · ${buildPlan.totalVramGb}GB`));
-      } else {
-        b.append(document.createTextNode(`${buildPlan.kits}× `), strong, document.createTextNode(` · ${buildPlan.totalSticks}D`));
-      }
-      td.append(b);
     }
     if (item.shipping > 0) {
       const ship = document.createElement('span');
@@ -3109,13 +2990,12 @@ function buildRowElement(item) {
     rawValue: item.title,
     className: 'cell-name',
     build: (td) => {
-      const primaryLink = decorateOutboundListingUrl(item, state.affiliate, { placement: 'row' });
+      const primaryLink = getCachedRowOutbound(item);
       const a = document.createElement('a');
       a.className = 'item-link';
-      a.href = safeUrl(primaryLink.url);
+      a.href = primaryLink.url;
       a.target = '_blank';
       a.rel = primaryLink.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-      a.addEventListener('click', (e) => e.stopPropagation());
       const txt = document.createElement('span');
       txt.textContent = item.title;
       a.append(txt, makeExtIcon(12));
@@ -3126,13 +3006,6 @@ function buildRowElement(item) {
       renderRowMarkers(markers, item.id);
       td.append(markers);
     },
-  });
-
-  tr.addEventListener('click', (e) => {
-    if (e.target.closest('a, button, input, select, label')) return;
-    const sel = window.getSelection?.();
-    if (sel && sel.type === 'Range' && sel.toString().trim().length > 0) return;
-    toggleRowExpand(item, tr);
   });
 
   return tr;
@@ -3160,19 +3033,6 @@ function handleSortButton(button) {
 
   state.sortKey = key;
   state.sortDir = nextDir;
-
-  if (isPlannerActive()) {
-    if (state.category === 'storage' && state.plannerSortCost) {
-      state.plannerSortCost = false;
-      els.plannerSortCost.checked = false;
-    } else if (state.category === 'ram' && state.ramPlannerSortCost) {
-      state.ramPlannerSortCost = false;
-      els.ramPlannerSortCost.checked = false;
-    } else if (state.category === 'gpu' && state.gpuPlannerSortCost) {
-      state.gpuPlannerSortCost = false;
-      if (els.gpuPlannerSortCost) els.gpuPlannerSortCost.checked = false;
-    }
-  }
 
   for (const header of els.tableHead.rows[0].cells) {
     header.removeAttribute('aria-sort');
@@ -3214,23 +3074,22 @@ function handleSortButton(button) {
   els.srStatus.textContent = `Sorted by ${button.textContent.trim()}, ${nextDir}, ${filtered.length} rows`;
 }
 
-function renderTableBody(filtered) {
-  const plannerOn = isPlannerActive();
-  const sortByBuild = plannerOn && (
-    state.category === 'storage'
-      ? state.plannerSortCost
-      : state.category === 'gpu'
-        ? state.gpuPlannerSortCost
-        : state.ramPlannerSortCost
-  );
-  const sorted = [...filtered].sort((a, b) => {
-    if (sortByBuild) {
-      const ba = getBuildForItem(a);
-      const bb = getBuildForItem(b);
-      if (ba && bb && ba.totalCost !== bb.totalCost) return ba.totalCost - bb.totalCost;
+function findMinBy(list, getter) {
+  let best = null;
+  let bestVal = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    const v = getter(it);
+    if (Number.isFinite(v) && v < bestVal) {
+      bestVal = v;
+      best = it;
     }
-    return compareItems(a, b, state.sortKey, state.sortDir);
-  });
+  }
+  return best || list[0] || null;
+}
+
+function renderTableBody(filtered) {
+  const sorted = [...filtered].sort((a, b) => compareItems(a, b, state.sortKey, state.sortDir));
   const limit = Math.min(sorted.length, state.visibleLimit);
   state.lastSorted = sorted;
   const visible = sorted.slice(0, limit);
@@ -3264,38 +3123,8 @@ function renderTableBody(filtered) {
   }
 
   if (sorted.length > 0) {
-    if (plannerOn) {
-      const bestBuildRow = [...sorted].sort((a, b) => (getBuildForItem(a)?.totalCost ?? 1e12) - (getBuildForItem(b)?.totalCost ?? 1e12))[0];
-      const plan = getBuildForItem(bestBuildRow);
-      els.postureLabel.textContent = state.category === 'storage'
-        ? `${state.raidLayout.toUpperCase()} build`
-        : state.category === 'gpu'
-          ? `${state.gpuTargetVram} GB AI rig`
-          : `${state.ramTargetGb} GB build`;
-      els.postureBest.textContent = fmtMoney(plan.totalCost, bestBuildRow.currency, 0);
-      els.postureSub.textContent = state.category === 'storage'
-        ? `${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${plan.usableTb} TB`
-        : state.category === 'gpu'
-          ? `${plan.cards}× ${bestBuildRow.gpu_model || bestBuildRow.title} · ${plan.totalVramGb} GB`
-          : `${plan.kits}× (${plan.totalSticks} DIMMs) · ${bestBuildRow.retailer_name}`;
-
-      els.bestDealBanner?.replaceChildren();
-      els.bestDealBanner?.append(
-        document.createTextNode('Build: '),
-        Object.assign(document.createElement('strong'), { textContent: fmtMoney(plan.totalCost, bestBuildRow.currency, 0) }),
-        document.createTextNode(
-          state.category === 'storage'
-            ? ` (${plan.drives}× ${fmtStorageCap(bestBuildRow.capacity_gb)} · ${fmtMoney(plan.usablePricePerTb, bestBuildRow.currency, 2)}/TB)`
-            : state.category === 'gpu'
-              ? ` (${plan.cards}× ${bestBuildRow.gpu_model || bestBuildRow.title} · ${plan.totalVramGb} GB VRAM${plan.totalTdp ? ` · ${plan.totalTdp}W` : ''})`
-              : ` (${plan.kits}× ${bestBuildRow.kit_label} · ${plan.totalGb} GB)`
-        )
-      );
-    } else if (state.category === 'cpu') {
-      const scored = sorted.filter((x) => Number.isFinite(getCpuMetricValue(x, state.cpuMetric)));
-      const best = scored.length > 0
-        ? [...scored].sort((a, b) => getCpuMetricValue(a, state.cpuMetric) - getCpuMetricValue(b, state.cpuMetric))[0]
-        : sorted[0];
+    if (state.category === 'cpu') {
+      const best = findMinBy(sorted, (x) => getCpuMetricValue(x, state.cpuMetric));
       const metricVal = getCpuMetricValue(best, state.cpuMetric);
       const unit = state.cpuMetric === 'gb6_multi' ? '/GB' : state.cpuMetric === 'gb6_single' ? '/GB 1T' : '/PM';
       const labelStr = best.cpu_model || best.title;
@@ -3303,23 +3132,10 @@ function renderTableBody(filtered) {
       els.postureBest.textContent = Number.isFinite(metricVal)
         ? fmtMoney(metricVal, best.currency, 2)
         : fmtMoney(best.total_price, best.currency, 2);
+      if (els.postureUnit) els.postureUnit.textContent = Number.isFinite(metricVal) ? unit : '';
       els.postureSub.textContent = `${labelStr} · ${best.retailer_name}`;
-
-      els.bestDealBanner?.replaceChildren();
-      els.bestDealBanner?.append(
-        document.createTextNode('Best: '),
-        Object.assign(document.createElement('strong'), {
-          textContent: Number.isFinite(metricVal)
-            ? `${fmtMoney(metricVal, best.currency, 2)}${unit}`
-            : fmtMoney(best.total_price, best.currency, 2),
-        }),
-        document.createTextNode(` · ${labelStr} (${fmtMoney(best.total_price, best.currency, 0)}) · ${best.retailer_name}`)
-      );
     } else if (state.category === 'gpu') {
-      const scored = sorted.filter((x) => Number.isFinite(getGpuMetricValue(x, state.gpuMetric)));
-      const best = scored.length > 0
-        ? [...scored].sort((a, b) => getGpuMetricValue(a, state.gpuMetric) - getGpuMetricValue(b, state.gpuMetric))[0]
-        : sorted[0];
+      const best = findMinBy(sorted, (x) => getGpuMetricValue(x, state.gpuMetric));
       const metricVal = getGpuMetricValue(best, state.gpuMetric);
       const unit = state.gpuMetric === 'gb6_vulkan'
         ? '/Vulkan'
@@ -3335,20 +3151,10 @@ function renderTableBody(filtered) {
       els.postureBest.textContent = Number.isFinite(metricVal)
         ? fmtMoney(metricVal, best.currency, 2)
         : fmtMoney(best.total_price, best.currency, 2);
+      if (els.postureUnit) els.postureUnit.textContent = Number.isFinite(metricVal) ? unit : '';
       els.postureSub.textContent = `${labelStr} · ${best.retailer_name}`;
-
-      els.bestDealBanner?.replaceChildren();
-      els.bestDealBanner?.append(
-        document.createTextNode('Best: '),
-        Object.assign(document.createElement('strong'), {
-          textContent: Number.isFinite(metricVal)
-            ? `${fmtMoney(metricVal, best.currency, 2)}${unit}`
-            : fmtMoney(best.total_price, best.currency, 2),
-        }),
-        document.createTextNode(` · ${labelStr} (${fmtMoney(best.total_price, best.currency, 0)}) · ${best.retailer_name}`)
-      );
     } else {
-      const best = [...sorted].sort((a, b) => a.price_per_gb - b.price_per_gb)[0];
+      const best = findMinBy(sorted, (x) => x.price_per_gb);
       const bestPrice = state.category === 'storage'
         ? fmtMoney(best.price_per_tb, best.currency, 2)
         : fmtMoney(best.price_per_gb, best.currency, 2);
@@ -3356,19 +3162,13 @@ function renderTableBody(filtered) {
       const cap = state.category === 'storage' ? fmtStorageCap(best.capacity_gb) : fmtRamCap(best.capacity_gb);
 
       els.postureBest.textContent = bestPrice;
+      if (els.postureUnit) els.postureUnit.textContent = unit;
       els.postureSub.textContent = `${cap} · ${best.retailer_name}`;
-
-      els.bestDealBanner?.replaceChildren();
-      els.bestDealBanner?.append(
-        document.createTextNode('Best: '),
-        Object.assign(document.createElement('strong'), { textContent: `${bestPrice}${unit}` }),
-        document.createTextNode(` · ${cap} · ${best.retailer_name}`)
-      );
     }
   } else {
     els.postureBest.textContent = '—';
+    if (els.postureUnit) els.postureUnit.textContent = '';
     els.postureSub.textContent = 'No matches';
-    if (els.bestDealBanner) els.bestDealBanner.textContent = 'No matches';
   }
 }
 
@@ -3485,7 +3285,7 @@ function renderXySelectedCard(point) {
   pinBtn.textContent = isPinned ? 'Pinned' : 'Compare';
   pinBtn.addEventListener('click', () => {
     togglePin(item.id, null, item.title);
-    renderTableBody(getFilteredItems());
+    syncRowMarkers(item.id);
     renderXyScatter(lastScatterFiltered);
   });
   actions.append(pinBtn);
@@ -3497,7 +3297,7 @@ function renderXySelectedCard(point) {
   saveBtn.textContent = isSaved ? '★ Saved' : '☆ Save';
   saveBtn.addEventListener('click', () => {
     toggleSaved(item, null);
-    renderTableBody(getFilteredItems());
+    syncRowMarkers(item.id);
     renderXyScatter(lastScatterFiltered);
   });
   actions.append(saveBtn);
@@ -3573,13 +3373,22 @@ function renderXyScatter(filtered) {
 
   if (!els.xyDetails.open && !state.xySelectedId) return;
 
-  const model = buildScatterModel(lastScatterFiltered, {
-    category: state.category,
-    yMode: state.xyYMode,
-    logX: state.xyLogX,
-    clipOutliers: state.xyClipOutliers,
-    hiddenSeries: state.xyHiddenSeries,
-  });
+  const hiddenKey = [...state.xyHiddenSeries].sort().join(',');
+  const firstId = lastScatterFiltered[0]?.id || '';
+  const lastId = lastScatterFiltered[lastScatterFiltered.length - 1]?.id || '';
+  const modelKey = `${state.category}|${state.xyYMode}|${state.xyLogX ? 1 : 0}|${state.xyClipOutliers ? 1 : 0}|${hiddenKey}|${lastScatterFiltered.length}|${firstId}|${lastId}`;
+  let model = state.scatterModel;
+  if (state.scatterModelKey !== modelKey || !model) {
+    model = buildScatterModel(lastScatterFiltered, {
+      category: state.category,
+      yMode: state.xyYMode,
+      logX: state.xyLogX,
+      clipOutliers: state.xyClipOutliers,
+      hiddenSeries: state.xyHiddenSeries,
+    });
+    state.scatterModelKey = modelKey;
+    state.scatterModel = model;
+  }
 
   els.xyLegend.replaceChildren(
     ...model.seriesList.map((s) => {
@@ -3628,91 +3437,12 @@ function renderXyScatter(filtered) {
   });
 }
 
-let lastAmazonSpotlightKey = '';
-
-function renderAmazonSpotlight() {
-  if (!els.amazonPicksDetails || !els.amazonPicksGrid) return;
-  const picks = buildAmazonSpotlightLinks(state.category, state.affiliate);
-  if (picks.length === 0) {
-    els.amazonPicksDetails.hidden = true;
-    lastAmazonSpotlightKey = '';
-    return;
-  }
-  els.amazonPicksDetails.hidden = false;
-  const key = `${state.category}|${state.affiliate.amazonTag}`;
-  if (key === lastAmazonSpotlightKey) return;
-  lastAmazonSpotlightKey = key;
-
-  if (els.amazonPicksPill) {
-    const checked = picks[0]?.checkedAt ? ` · ${picks[0].checkedAt}` : '';
-    els.amazonPicksPill.textContent = state.category === 'storage'
-      ? `3 HDD · 3 SSD${checked}`
-      : `${picks.length} RAM${checked}`;
-  }
-
-  const frag = document.createDocumentFragment();
-  for (const pick of picks) {
-    const li = document.createElement('li');
-    li.className = 'amazon-pick-item';
-
-    const link = document.createElement('a');
-    link.className = 'amazon-pick-link';
-    link.href = safeUrl(pick.url);
-    link.target = '_blank';
-    link.rel = pick.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
-
-    const card = document.createElement('article');
-    card.className = 'amazon-pick-card';
-
-    const meta = document.createElement('header');
-    meta.className = 'amazon-pick-meta';
-
-    const kind = document.createElement('span');
-    kind.className = `amazon-pick-kind kind-${pick.kind.toLowerCase()}`;
-    kind.textContent = pick.kind;
-
-    const spec = document.createElement('span');
-    spec.className = 'amazon-pick-spec';
-    spec.textContent = pick.spec;
-
-    meta.append(kind, spec);
-
-    const title = document.createElement('h2');
-    title.className = 'amazon-pick-title';
-    title.textContent = pick.title;
-
-    const footer = document.createElement('div');
-    footer.className = 'amazon-pick-footer';
-
-    const priceWrap = document.createElement('span');
-    priceWrap.className = 'amazon-pick-price tabular';
-    const unitEl = document.createElement('strong');
-    unitEl.className = 'amazon-pick-unit';
-    unitEl.textContent = pick.unitPrice;
-    const totalEl = document.createElement('span');
-    totalEl.className = 'amazon-pick-total';
-    totalEl.textContent = `$${pick.price}`;
-    priceWrap.append(unitEl, document.createTextNode(' · '), totalEl);
-
-    const cta = document.createElement('span');
-    cta.className = 'amazon-pick-cta';
-    cta.append(document.createTextNode('Amazon'), makeExtIcon(12));
-
-    footer.append(priceWrap, cta);
-    card.append(meta, title, footer);
-    link.append(card);
-    li.append(link);
-    frag.append(li);
-  }
-  els.amazonPicksGrid.replaceChildren(frag);
-}
-
 function applyAndRender() {
   ensurePeerStats();
   renderFilterControls();
-  renderPlannerControls();
-  renderPriceBreakdown();
-  renderAmazonSpotlight();
+  if (els.breakdownMenu && !els.breakdownMenu.hidden) {
+    renderPriceBreakdown();
+  }
   renderTableHeader();
   const filtered = getFilteredItems();
   renderXyScatter(filtered);
@@ -3770,6 +3500,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   state.visibleLimit = INITIAL_ROW_LIMIT;
   state.sidebarCacheKey = '';
   state.peerCacheKey = '';
+  state.headerCacheKey = '';
+  state.scatterModelKey = '';
+  state.scatterModel = null;
   state.sortKey = nextCat === 'ram'
     ? 'price_per_gb'
     : nextCat === 'cpu'
@@ -3791,8 +3524,9 @@ async function selectCategory(nextCat, { focusTab = false } = {}) {
   els.resultsPane.setAttribute('aria-labelledby', `tab-${nextCat}`);
 
   if (changed && state.itemsByCategory[nextCat].length === 0) {
-    if (els.resultSummary) els.resultSummary.textContent = 'Loading…';
     await loadCategoryData(nextCat);
+  } else {
+    rebuildItemIndex();
   }
   applyAndRender();
 }
@@ -3812,7 +3546,9 @@ function initTabs() {
       e.stopPropagation();
       const cat = tab.dataset.category;
       if (cat === state.category && els.breakdownMenu) {
-        els.breakdownMenu.hidden = !els.breakdownMenu.hidden;
+        const opening = els.breakdownMenu.hidden;
+        if (opening) renderPriceBreakdown();
+        els.breakdownMenu.hidden = !opening;
         return;
       }
       if (els.breakdownMenu) els.breakdownMenu.hidden = true;
@@ -4119,6 +3855,39 @@ function openCompareDialog() {
   }
 }
 
+function buildCompareMarkdown(items) {
+  const mdEsc = (s) => String(s ?? '—').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+  const unitHdr = state.category === 'storage'
+    ? '$/TB'
+    : state.category === 'ram'
+      ? '$/GB'
+      : state.category === 'cpu'
+        ? (state.cpuMetric === 'gb6_multi' ? '$/GB' : state.cpuMetric === 'gb6_single' ? '$/GB 1T' : '$/PM')
+        : (state.gpuMetric === 'vram' ? '$/VRAM' : state.gpuMetric === 'tflop' ? '$/TFLOP' : '$/G3D');
+  const lines = [
+    `| Product | $ | ${unitHdr} | Spec | Condition | Retailer | Link |`,
+    `| --- | ---: | ---: | --- | --- | --- | --- |`,
+  ];
+  for (const item of items) {
+    const unitVal = getItemUnitSummary(item) || '—';
+    let spec = '—';
+    if (state.category === 'storage') {
+      spec = [fmtStorageCap(item.capacity_gb), item.interface, item.recording_tech].filter(Boolean).join(' · ');
+    } else if (state.category === 'ram') {
+      spec = [fmtRamCap(item.capacity_gb), (item.ram_type || '').toUpperCase(), item.speed_mts ? `${item.speed_mts} MT/s` : '', item.ecc ? 'ECC' : ''].filter(Boolean).join(' · ');
+    } else if (state.category === 'cpu') {
+      spec = [item.cpu_cores ? `${item.cpu_cores}C` : '', item.cpu_socket, item.passmark_score ? `PM ${item.passmark_score.toLocaleString()}` : ''].filter(Boolean).join(' · ');
+    } else {
+      spec = [item.vram_gb ? `${item.vram_gb}GB` : '', item.g3d_score ? `G3D ${item.g3d_score.toLocaleString()}` : '', item.fp16_tflops ? `${item.fp16_tflops} TF` : ''].filter(Boolean).join(' · ');
+    }
+    const permalink = `${window.location.origin}${categoryBasePath(state.category)}?item=${encodeURIComponent(item.id)}`;
+    lines.push(
+      `| ${mdEsc(item.title)} | ${fmtMoney(item.total_price, item.currency, 2)} | ${mdEsc(unitVal)} | ${mdEsc(spec)} | ${mdEsc(CONDITION_LABELS[item.condition] || item.condition)} | ${mdEsc(item.retailer_name)} | [Link](${permalink}) |`
+    );
+  }
+  return lines.join('\n');
+}
+
 function csvEscape(val) {
   const s = String(val ?? '');
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -4156,6 +3925,25 @@ function wireEvents() {
     if (event.command === '--sort') {
       handleSortButton(event.source);
     }
+  });
+
+  // Single event-delegated row expand handler (replaces ~750 per-row listeners)
+  els.tableBody.addEventListener('click', (e) => {
+    const expBtn = e.target.closest('button.expand-btn');
+    if (expBtn) {
+      e.stopPropagation();
+      const tr = expBtn.closest('tr.item-row');
+      const item = tr ? state.itemsById.get(tr.dataset.id) : null;
+      if (item && tr) toggleRowExpand(item, tr);
+      return;
+    }
+    if (e.target.closest('tr.detail-row')) return;
+    if (e.target.closest('a, button, input, select, label')) return;
+    const sel = window.getSelection?.();
+    if (sel && sel.type === 'Range' && sel.toString().trim().length > 0) return;
+    const tr = e.target.closest('tr.item-row');
+    const item = tr ? state.itemsById.get(tr.dataset.id) : null;
+    if (item && tr) toggleRowExpand(item, tr);
   });
 
   let searchTimer;
@@ -4213,71 +4001,6 @@ function wireEvents() {
       e.preventDefault();
       openLegalDialog();
     }
-  });
-
-  // Planner event bindings
-  els.raidLayout?.addEventListener('change', () => {
-    state.raidLayout = els.raidLayout.value;
-    applyAndRender();
-  });
-  els.raidTargetTb?.addEventListener('input', () => {
-    state.raidTargetTb = els.raidTargetTb.value;
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.raidMaxBays?.addEventListener('change', () => {
-    state.raidMaxBays = Number(els.raidMaxBays.value || 0);
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.plannerSortCost?.addEventListener('change', () => {
-    state.plannerSortCost = els.plannerSortCost.checked;
-    applyAndRender();
-  });
-  els.clearPlannerBtn?.addEventListener('click', () => {
-    state.raidTargetTb = '';
-    state.raidMaxBays = 0;
-    applyAndRender();
-  });
-
-  els.ramTargetGb?.addEventListener('input', () => {
-    state.ramTargetGb = els.ramTargetGb.value;
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.ramMaxSlots?.addEventListener('change', () => {
-    state.ramMaxSlots = Number(els.ramMaxSlots.value || 0);
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.ramPlannerSortCost?.addEventListener('change', () => {
-    state.ramPlannerSortCost = els.ramPlannerSortCost.checked;
-    applyAndRender();
-  });
-  els.clearRamPlannerBtn?.addEventListener('click', () => {
-    state.ramTargetGb = '';
-    state.ramMaxSlots = 0;
-    applyAndRender();
-  });
-
-  els.gpuTargetVram?.addEventListener('input', () => {
-    state.gpuTargetVram = els.gpuTargetVram.value;
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.gpuMaxCards?.addEventListener('change', () => {
-    state.gpuMaxCards = Number(els.gpuMaxCards.value || 0);
-    state.visibleLimit = INITIAL_ROW_LIMIT;
-    applyAndRender();
-  });
-  els.gpuPlannerSortCost?.addEventListener('change', () => {
-    state.gpuPlannerSortCost = els.gpuPlannerSortCost.checked;
-    applyAndRender();
-  });
-  els.clearGpuPlannerBtn?.addEventListener('click', () => {
-    state.gpuTargetVram = '';
-    state.gpuMaxCards = 0;
-    applyAndRender();
   });
 
   let rangeTimer;
@@ -4430,9 +4153,21 @@ function wireEvents() {
     }
   });
 
-  els.exportCsvBtn?.addEventListener('click', () => exportFilteredCsv());
   els.openCompareBtn.addEventListener('click', () => openCompareDialog());
   els.clearCompareBtn.addEventListener('click', () => clearPins());
+  els.copyCompareMdBtn?.addEventListener('click', async () => {
+    const items = getCurrentItems().filter((i) => state.pinned.has(i.id));
+    if (items.length === 0) return;
+    const md = buildCompareMarkdown(items);
+    try {
+      await navigator.clipboard.writeText(md);
+      els.copyCompareMdBtn.textContent = 'Copied ✓';
+      if (els.srStatus) els.srStatus.textContent = `Copied Markdown table for ${items.length} items.`;
+      setTimeout(() => { els.copyCompareMdBtn.textContent = 'Copy Markdown'; }, 1600);
+    } catch {
+      if (els.srStatus) els.srStatus.textContent = 'Unable to copy Markdown.';
+    }
+  });
   els.modalClearCompareBtn.addEventListener('click', () => {
     clearPins();
     els.compareDialog.close();
@@ -4548,12 +4283,6 @@ function wireEvents() {
 
   els.resetFiltersBtn.addEventListener('click', () => {
     resetCategoryFilters();
-    state.raidTargetTb = '';
-    state.raidMaxBays = 0;
-    state.ramTargetGb = '';
-    state.ramMaxSlots = 0;
-    state.gpuTargetVram = '';
-    state.gpuMaxCards = 0;
     state.visibleLimit = INITIAL_ROW_LIMIT;
     applyAndRender();
   });
@@ -4587,8 +4316,12 @@ function wireEvents() {
     applyAndRender();
   });
 
-  els.showAllBtn.addEventListener('click', () => {
+  const appendNextRows = () => {
     const prevCount = Math.min(state.lastSorted.length, state.visibleLimit);
+    if (prevCount >= state.lastSorted.length) {
+      els.showAllBtn.hidden = true;
+      return;
+    }
     state.visibleLimit = Math.min(state.lastSorted.length, state.visibleLimit + ROW_PAGE_STEP);
     const nextSlice = state.lastSorted.slice(prevCount, state.visibleLimit);
     if (nextSlice.length > 0) {
@@ -4602,7 +4335,29 @@ function wireEvents() {
       els.tableBody.append(frag);
     }
     els.showAllBtn.hidden = state.visibleLimit >= state.lastSorted.length;
-  });
+  };
+
+  els.showAllBtn.addEventListener('click', appendNextRows);
+
+  if (typeof IntersectionObserver === 'function' && els.showAllBtn) {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && !els.showAllBtn.hidden) {
+          appendNextRows();
+        }
+      }
+    }, { root: null, rootMargin: '320px 0px' });
+    io.observe(els.showAllBtn);
+  }
+  if (els.tableWrapper) {
+    els.tableWrapper.addEventListener('scroll', () => {
+      if (els.showAllBtn.hidden) return;
+      const { scrollTop, clientHeight, scrollHeight } = els.tableWrapper;
+      if (scrollTop + clientHeight >= scrollHeight - 260) {
+        appendNextRows();
+      }
+    }, { passive: true });
+  }
 
   els.mobileFiltersToggle.addEventListener('click', () => {
     const open = els.sidebarPanel.classList.toggle('is-open');
@@ -4638,7 +4393,12 @@ function wireEvents() {
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       state.sources = data.sources || [];
       renderSourcesTable();
-      await Promise.all([loadCategoryData('storage'), loadCategoryData('ram'), loadCategoryData('cpu'), loadCategoryData('gpu')]);
+      await Promise.all([
+        loadCategoryData('storage', { skipCache: true }),
+        loadCategoryData('ram', { skipCache: true }),
+        loadCategoryData('cpu', { skipCache: true }),
+        loadCategoryData('gpu', { skipCache: true }),
+      ]);
       applyAndRender();
       els.syncStatus.textContent = `Updated ${data.summary?.totalListings ?? 0} listings.`;
     } catch (err) {
@@ -4677,6 +4437,23 @@ async function boot() {
       loadAffiliateConfig().catch(() => {});
     }
     applyAndRender();
+    if (state.pendingItemId) {
+      const targetId = state.pendingItemId;
+      state.pendingItemId = '';
+      const targetItem = state.itemsById.get(targetId);
+      if (targetItem) {
+        if (!state.lastSorted.some((x) => x.id === targetId)) {
+          state.ifaces = null;
+          state.ramTypes = new Set(RAM_TYPE_OPTIONS.map((r) => r.id));
+          state.cpuSockets = null;
+          state.diskTypes = new Set(ALL_DISK_TYPE_IDS);
+          state.conditions = new Set(CONDITION_OPTIONS.map((c) => c.id));
+          state.retailers = null;
+          applyAndRender();
+        }
+        requestAnimationFrame(() => jumpToTableRow(targetId));
+      }
+    }
   } catch (err) {
     els.tableBody.replaceChildren();
     const tr = document.createElement('tr');

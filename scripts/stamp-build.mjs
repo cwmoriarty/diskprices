@@ -32,6 +32,11 @@ html = html.replace(
   `$1${repoUrl}/commit/${sha}$2${updated}$3`
 );
 html = html.replace(/href="\/styles\.css(?:\?v=[^"]*)?"/, `href="/styles.css?v=${shortSha}"`);
+html = html.replace(/href="\/app\.js(?:\?v=[^"]*)?"/, `href="/app.js?v=${shortSha}"`);
+html = html.replace(/href="\/planner\.mjs(?:\?v=[^"]*)?"/, `href="/planner.mjs?v=${shortSha}"`);
+html = html.replace(/href="\/affiliate\.mjs(?:\?v=[^"]*)?"/, `href="/affiliate.mjs?v=${shortSha}"`);
+html = html.replace(/href="\/scatter\.mjs(?:\?v=[^"]*)?"/, `href="/scatter.mjs?v=${shortSha}"`);
+html = html.replace(/href="\/fast-catalog\.mjs(?:\?v=[^"]*)?"/, `href="/fast-catalog.mjs?v=${shortSha}"`);
 html = html.replace(/src="\/app\.js(?:\?v=[^"]*)?"/, `src="/app.js?v=${shortSha}"`);
 fs.writeFileSync(htmlPath, html, 'utf8');
 
@@ -39,6 +44,7 @@ let appJs = fs.readFileSync(appJsPath, 'utf8');
 appJs = appJs.replace(/from '\.\/planner\.mjs(?:\?v=[^']*)?'/, `from './planner.mjs?v=${shortSha}'`);
 appJs = appJs.replace(/from '\.\/affiliate\.mjs(?:\?v=[^']*)?'/, `from './affiliate.mjs?v=${shortSha}'`);
 appJs = appJs.replace(/from '\.\/scatter\.mjs(?:\?v=[^']*)?'/, `from './scatter.mjs?v=${shortSha}'`);
+appJs = appJs.replace(/from '\.\/fast-catalog\.mjs(?:\?v=[^']*)?'/, `from './fast-catalog.mjs?v=${shortSha}'`);
 fs.writeFileSync(appJsPath, appJs, 'utf8');
 
 let scatterJs = fs.readFileSync(scatterJsPath, 'utf8');

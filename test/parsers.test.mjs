@@ -531,6 +531,106 @@ test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and
     null
   );
 
+  // eBay auction-only items must be rejected (prevents $9.99 starting bid leaks)
+  assert.equal(
+    normalizeEbayItem(
+      {
+        itemId: 'v1|997|0',
+        title: 'AMD Ryzen 5 9600X 6-Core AM5 Desktop Processor',
+        price: { value: '9.99', currency: 'USD' },
+        condition: 'Used',
+        buyingOptions: ['AUCTION'],
+        itemWebUrl: 'https://www.ebay.com/itm/997',
+      },
+      { category: 'cpu' }
+    ),
+    null
+  );
+
+  // Comparative HDD phrase in external SSD title & USB/flash interface detection
+  const sandiskDesk = parseStorageListing({
+    retailer: 'bestbuy',
+    retailerName: 'Best Buy',
+    externalId: 'sd-8tb',
+    title: 'SanDisk 8TB Desk Drive External SSD, Up to 1000MB/s, 4x Faster than a Desktop HDD, USB-C',
+    price: 599.99,
+    url: 'https://example.com/sandisk-desk-8tb',
+  });
+  assert.ok(sandiskDesk);
+  assert.equal(sandiskDesk.disk_type, 'external_ssd');
+  assert.equal(sandiskDesk.interface, 'USB-C / 3.2');
+
+  const usbFlash = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'uf-1',
+    title: 'SanDisk Ultra Flair 256GB USB 3.0 Flash Drive',
+    price: 19.99,
+    url: 'https://example.com/uf',
+  });
+  assert.ok(usbFlash);
+  assert.equal(usbFlash.disk_type, 'usb_flash');
+  assert.equal(usbFlash.interface, 'USB 3.0');
+
+  const microSd = parseStorageListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'msd-1',
+    title: 'Samsung PRO Plus 512GB microSDXC Memory Card',
+    price: 39.99,
+    url: 'https://example.com/msd',
+  });
+  assert.ok(microSd);
+  assert.equal(microSd.disk_type, 'microsd');
+  assert.equal(microSd.interface, 'microSD');
+
+  // Unbranded < $52/TB external SSD & multi-TB variation listing rejected
+  assert.equal(
+    parseStorageListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'fake-ssd-4tb',
+      title: 'Portable External SSD 4TB USB 3.1 Type-C High Speed Mobile Solid State Drive',
+      price: 49.99,
+      url: 'https://www.ebay.com/itm/fake4tb',
+    }),
+    null
+  );
+  assert.equal(
+    parseStorageListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'var-tb-1',
+      title: 'Samsung 990 PRO 1TB 2TB 4TB PCIe 4.0 NVMe M.2 Internal SSD',
+      price: 119.99,
+      url: 'https://www.ebay.com/itm/vartb1',
+    }),
+    null
+  );
+
+  // RAM CSODIMM & LRDIM typo detection
+  const csodimm = parseRamListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'cso-1',
+    title: 'Crucial 32GB (2x16GB) DDR5 6400MT/s CSODIMM Laptop Memory',
+    price: 110,
+    url: 'https://example.com/cso',
+  });
+  assert.ok(csodimm);
+  assert.equal(csodimm.ram_form_factor, 'sodimm');
+
+  const lrdimTypo = parseRamListing({
+    retailer: 'test',
+    retailerName: 'Test',
+    externalId: 'lrd-1',
+    title: 'Hynix 64GB DDR4 2666MHz PC4-21300 ECC LRDIM Server Memory',
+    price: 64,
+    url: 'https://example.com/lrd',
+  });
+  assert.ok(lrdimTypo);
+  assert.equal(lrdimTypo.ram_form_factor, 'lrdimm');
+
   // SQLite persistence check for new storage columns
   const db = openDb(':memory:');
   replaceRetailerListings(db, 'serverpartdeals', [hc530, equalLogic, lot]);

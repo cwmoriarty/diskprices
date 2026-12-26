@@ -134,6 +134,44 @@ test('CPU parser rejects heatsinks, coolers, motherboards, bundles, complete PCs
   });
   assert.equal(i75960x.cpu_socket, 'LGA2011-3');
   assert.ok(i75960x.passmark_score > 10000);
+
+  // Reject vague series-only listings without a concrete SKU
+  assert.equal(
+    parseCpuListing({
+      retailer: 'ebay',
+      retailerName: 'eBay',
+      externalId: 'vague-7000',
+      title: 'AMD Ryzen 5 7000 Series Processor AM5 CPU',
+      price: 150,
+      url: 'https://example.com/vague',
+    }),
+    null
+  );
+
+  // Handle sSpec token between Intel and model, and SP5 EPYC without the word EPYC
+  const srn40 = parseCpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'srn40',
+    title: 'Intel SRN40 i7-14700 2.1GHz 20-Core LGA1700 Processor',
+    price: 299,
+    url: 'https://example.com/srn40',
+  });
+  assert.ok(srn40);
+  assert.equal(srn40.cpu_model, 'Core i7-14700');
+  assert.equal(srn40.cpu_socket, 'LGA1700');
+
+  const sp5NoWord = parseCpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'sp5-9654',
+    title: 'AMD 9654 96-Core 2.4GHz SP5 Server Processor CPU',
+    price: 1999,
+    url: 'https://example.com/sp5-9654',
+  });
+  assert.ok(sp5NoWord);
+  assert.equal(sp5NoWord.cpu_model, 'EPYC 9654');
+  assert.equal(sp5NoWord.cpu_socket, 'SP5');
 });
 
 test('CPU peer medians and breakdown compute per-socket discounts for PassMark and GB6', () => {

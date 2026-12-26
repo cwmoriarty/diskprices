@@ -85,3 +85,31 @@ test('niceTicks, fmtCompactAxisVal, and getScatterYOptions cover all 4 categorie
   assert.equal(fmtCompactAxisVal(85, 'tok_s'), '85 tok/s');
   assert.equal(fmtCompactAxisVal(32000, 'number'), '32k');
 });
+
+test('buildScatterModel prevents far-edge X/Y outliers from squashing in-chart Y scale', () => {
+  const drives = Array.from({ length: 12 }, (_, i) => ({
+    id: `d-${i}`,
+    title: `${(i + 1) * 2}TB HDD`,
+    disk_type: 'internal_hdd',
+    capacity_gb: (i + 1) * 2000,
+    total_price: 40 + i * 35,
+    price_per_tb: Number(((40 + i * 35) / ((i + 1) * 2)).toFixed(2)),
+  }));
+  // Add an extreme $18,000 122TB enterprise U.2 outlier
+  drives.push({
+    id: 'd-extreme',
+    title: '122TB Enterprise U.2 SSD',
+    disk_type: 'u2',
+    capacity_gb: 122000,
+    total_price: 18000,
+    price_per_tb: 147.54,
+  });
+
+  const model = buildScatterModel(drives, { category: 'storage', yMode: 'capacity', clipOutliers: true, logX: true });
+  const extreme = model.points.find((p) => p.id === 'd-extreme');
+  assert.ok(extreme);
+  assert.equal(extreme.clamped, true);
+  assert.equal(extreme.clampedY, true);
+  // yMax should stay scaled to the in-chart 24TB drives (~26TB), NOT 131TB
+  assert.ok(model.yMax < 35, `Expected yMax < 35 TB, got ${model.yMax}`);
+});

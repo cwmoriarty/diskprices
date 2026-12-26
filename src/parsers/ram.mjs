@@ -1,6 +1,6 @@
 import { cleanTitle, detectBrand, normalizeCondition, parseWarranty, roundPrice, sanitizeImageUrl, stripHtml } from './common.mjs';
 
-const RAM_SIGNAL_RE = /\b(ddr[2345]l?|rdimm|r-dimm|lrdimm|lr-dimm|udimm|u-dimm|so-?dimm|pc[2345]l?-\d{4,5}|memory\s+(?:kit|module|upgrade)|server\s+ram|desktop\s+memory|laptop\s+memory|workstation\s+memory)\b/i;
+const RAM_SIGNAL_RE = /\b(ddr[2345]l?|rdimm|r-dimm|lrdimm?|lr-dimm|udimm|u-dimm|c?so-?dimm|pc[2345]l?-\d{4,5}|memory\s+(?:kit|module|upgrade)|server\s+ram|desktop\s+memory|laptop\s+memory|workstation\s+memory)\b/i;
 
 const RAM_REJECT_RE = new RegExp([
   '\\b(ssd|solid\\s*state|nvme|hard\\s*drive|hdd|micro\\s*sd|sdxc|sdhc|cfexpress|cfast|flash\\s+drive|usb\\s+flash)\\b',
@@ -110,13 +110,13 @@ export function detectRamType(text) {
 
 export function detectRamFormFactor(text) {
   const s = String(text || '').toLowerCase();
-  const hasEcc = /\becc\b|\bpc[345]l?-\d{4,5}[erl]\b|\brdimm\b|\br-dimm\b|\blrdimm\b|\blr-dimm\b|\bregistered\b|\bload[\s-]*reduced\b/.test(s)
+  const hasEcc = /\becc\b|\bpc[345]l?-\d{4,5}[erl]\b|\brdimm\b|\br-dimm\b|\blrdimm?\b|\blr-dimm\b|\bregistered\b|\bload[\s-]*reduced\b/.test(s)
     && !/\bnon[\s-]*ecc\b/.test(s);
 
-  if (/\bso-?dimm\b|\blaptop\b|\bnotebook\b|\bmacbook\b|\bimac\b/.test(s)) {
+  if (/\bc?so-?dimm\b|\blaptop\b|\bnotebook\b|\bmacbook\b|\bimac\b/.test(s)) {
     return { ramFormFactor: 'sodimm', ecc: hasEcc ? 1 : 0, buffered: 'unbuffered' };
   }
-  if (/\blr-?dimm\b|\bload[\s-]*reduced\b|\bpc[345]l?-\d{4,5}l\b/.test(s)) {
+  if (/\blr-?dimm?\b|\bload[\s-]*reduced\b|\bpc[345]l?-\d{4,5}l\b/.test(s)) {
     return { ramFormFactor: 'lrdimm', ecc: 1, buffered: 'load_reduced' };
   }
   if (/\br-?dimm\b|\bregistered\b|\bpc[345]l?-\d{4,5}r\b/.test(s)) {

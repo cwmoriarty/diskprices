@@ -372,19 +372,30 @@ export function buildScatterModel(items, {
   const inChartPoints = points.filter((p) => !p.clamped);
   const scalePoints = inChartPoints.length > 0 ? inChartPoints : points;
   const visXs = scalePoints.map((p) => p.x);
-  const visYs = points.map((p) => p.y);
+  const visYs = scalePoints.map((p) => p.y).sort((a, b) => a - b);
   const minXRaw = Math.min(...visXs);
   const maxXRaw = Math.max(...visXs);
-  const maxYRaw = Math.max(...visYs);
-  const minYRaw = Math.min(...visYs);
+  const minYRaw = visYs[0];
+  let maxYRaw = visYs[visYs.length - 1];
+  if (clipOutliers && visYs.length >= 6) {
+    const p90YIdx = Math.max(0, visYs.length - 1 - Math.floor((visYs.length - 1) * 0.1));
+    const p90Y = visYs[p90YIdx];
+    if (p90Y > 0 && maxYRaw > p90Y * 2.2) {
+      maxYRaw = p90Y;
+    }
+  }
 
   const xMin = logX ? Math.max(1, minXRaw * 0.85) : Math.max(0, minXRaw - (maxXRaw - minXRaw) * 0.04);
   const xMax = logX ? maxXRaw * 1.15 : maxXRaw + Math.max(10, (maxXRaw - minXRaw) * 0.06);
   const yMin = 0;
   const yMax = maxYRaw * 1.08;
 
+  for (const pt of points) {
+    pt.clampedY = Boolean(clipOutliers && pt.y > yMax);
+  }
+
   // Keep the frontier line inside the chart scale (exclude far-edge clamped points from the polyline)
-  frontier = computeParetoFrontier(inChartPoints);
+  frontier = computeParetoFrontier(inChartPoints.filter((p) => !p.clampedY));
   frontierIds = new Set(frontier.map((p) => p.id));
 
   return {
@@ -604,7 +615,7 @@ export function renderScatterSvg({
 
   for (const pt of ordered) {
     const cx = pt.clamped ? pad.left + plotW : mapX(pt.x);
-    const cy = mapY(pt.y);
+    const cy = pt.clampedY ? pad.top + 6 : mapY(pt.y);
     const isFrontier = model.frontierIds.has(pt.id);
     const isSelected = pt.id === selectedId;
     const isPinned = pinnedIds.has(pt.id);
@@ -614,7 +625,7 @@ export function renderScatterSvg({
     const r = isSelected ? 6.5 : isFrontier ? 5.2 : 4.2;
     const classes = ['xy-dot', seriesCls];
     if (isFrontier) classes.push('is-frontier');
-    if (pt.clamped) classes.push('is-edge');
+    if (pt.clamped || pt.clampedY) classes.push('is-edge');
     if (pt.valueTier === 'great') classes.push('is-great-value');
     else if (pt.valueTier === 'bad') classes.push('is-bad-value');
     if (isSelected) classes.push('is-selected');
@@ -664,12 +675,12 @@ export function renderScatterSvg({
     const plottedDotCoords = model.points.map((p) => ({
       id: p.id,
       x: p.clamped ? pad.left + plotW : mapX(p.x),
-      y: mapY(p.y),
+      y: p.clampedY ? pad.top + 6 : mapY(p.y),
     }));
 
     for (const pt of candidates) {
       const cx = pt.clamped ? pad.left + plotW : mapX(pt.x);
-      const cy = mapY(pt.y);
+      const cy = pt.clampedY ? pad.top + 6 : mapY(pt.y);
       const approxW = Math.min(140, pt.shortLabel.length * 6.8 + 8);
       const preferRight = cx <= pad.left + plotW * 0.68;
       const offsets = preferRight

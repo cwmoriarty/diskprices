@@ -6,8 +6,8 @@
   <!-- Impact-Site-Verification: 4120d5d0-399d-4520-acd1-4324cf454bc2 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
   <title>diskprices.app — CPU, GPU, RAM, SSD/HDD Prices</title>
   <meta name="description" content="CPU, GPU, RAM, and SSD/HDD prices sorted by price per TB, GB, and benchmark score.">
   <link rel="canonical" href="https://diskprices.app/">
@@ -52,6 +52,29 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="modulepreload" href="/app.js">
+  <link rel="modulepreload" href="/fast-catalog.mjs">
+  <link rel="modulepreload" href="/planner.mjs">
+  <link rel="modulepreload" href="/affiliate.mjs">
+  <link rel="modulepreload" href="/scatter.mjs">
+  <script type="speculationrules">
+    {
+      "prefetch": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/api/*" } },
+              { "not": { "href_matches": "/cwm/*" } },
+              { "not": { "href_matches": "/feeds/*" } },
+              { "not": { "href_matches": "/rss.xml" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
 </head>
 <body>
   <a href="#main-title" class="skip-link visually-hidden">Skip to price table</a>
@@ -90,6 +113,7 @@
           <div class="posture-label" id="posture-label">Best Value</div>
           <div class="posture-figure-row">
             <span class="posture-figure tabular" id="posture-best">—</span>
+            <span class="posture-unit tabular" id="posture-unit"></span>
           </div>
           <div class="posture-sub" id="posture-sub">Loading…</div>
         </div>
@@ -514,7 +538,7 @@
               </article>
               <article class="guide-card">
                 <h3>RAID Usable Math</h3>
-                <p>RAID 5 / Z1 uses 1 drive for parity, RAID 6 / Z2 uses 2, and RAID 1 / 10 halves raw capacity. Use the RAID Planner above to compare net cost per usable TB.</p>
+                <p>RAID 5 / Z1 uses 1 drive for parity, RAID 6 / Z2 uses 2, and RAID 1 / 10 halves raw capacity. Account for parity overhead when comparing total $/TB.</p>
               </article>
               <article class="guide-card">
                 <h3>New vs. Recertified</h3>
@@ -526,7 +550,7 @@
               </article>
               <article class="guide-card">
                 <h3>Local LLM VRAM &amp; $/TFLOP</h3>
-                <p>In 4-bit quantization (Q4_K_M), 70B models need ~46 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Use the AI VRAM Planner to price multi-GPU rigs, and watch for passive server GPUs or SXM modules that do not fit desktop cases.</p>
+                <p>In 4-bit quantization (Q4_K_M), 70B models need ~46 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Watch for passive server GPUs or SXM modules that do not fit desktop cases.</p>
               </article>
               <article class="guide-card">
                 <h3>Used Drive Checks</h3>
@@ -704,6 +728,7 @@
     <p class="modal-body">Lowest unit price highlighted.</p>
     <div class="compare-grid" id="compare-grid"></div>
     <form method="dialog" class="modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy-compare-md-btn">Copy Markdown</button>
       <button type="button" class="btn btn-secondary btn-sm" id="modal-clear-compare-btn">Clear</button>
       <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
     </form>

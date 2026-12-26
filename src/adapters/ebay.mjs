@@ -79,7 +79,12 @@ export function normalizeEbayItem(item, { category, locale = 'us', currency = 'U
   ) {
     return null;
   }
-  const priceObj = item.price || item.currentBidPrice;
+  // Reject auction-only listings whose currentBidPrice is an unrepresentative starting bid (e.g. $9.99 Ryzen 9600X)
+  const buyingOpts = Array.isArray(item.buyingOptions) ? item.buyingOptions : [];
+  if (buyingOpts.length > 0 && !buyingOpts.includes('FIXED_PRICE') && !buyingOpts.includes('BEST_OFFER')) {
+    return null;
+  }
+  const priceObj = item.price;
   const price = Number(priceObj?.value);
   if (!Number.isFinite(price) || price <= 0) return null;
 
@@ -190,7 +195,7 @@ export function createEbayAdapter(runtimeEnv = typeof process !== 'undefined' ? 
             q: query.q,
             category_ids: query.categoryId,
             limit: String(query.limit),
-            filter: 'buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER}',
+            filter: 'buyingOptions:{FIXED_PRICE}',
           });
           try {
             const res = await fetch(`https://${apiHost}/buy/browse/v1/item_summary/search?${params}`, { headers });
