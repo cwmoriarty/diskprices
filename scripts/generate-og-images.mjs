@@ -11,10 +11,11 @@ const PORT = 9341;
 const CARDS = [
   {
     file: 'og-card.png',
-    kicker: 'LIVE HARDWARE PRICE INDEX',
+    brand: 'diskprices.app',
+    kicker: 'HARDWARE PRICE LEDGER',
     headline: 'CPU, GPU, RAM, SSD/HDD Prices',
-    sub: 'Sorted by price per TB, GB, and benchmark score across independent retailers.',
-    pills: ['Storage · $/TB', 'RAM · $/GB', 'CPUs · $/PM', 'GPUs · $/G3D'],
+    sub: 'Sorted by price per TB, GB, and benchmark score across live retailers.',
+    pills: ['Disk · $/TB', 'RAM · $/GB', 'CPUs · $/PM', 'GPUs · $/G3D'],
     axisY: 'Performance / Capacity',
     dots: [
       [58, 222, '#74c69d', true], [112, 178, '#74c69d', true], [176, 134, '#6cb6ff', true],
@@ -23,15 +24,16 @@ const CARDS = [
       [278, 152, '#6cb6ff', false], [318, 128, '#f07178', false], [190, 222, '#b392f0', false],
       [296, 198, '#74c69d', false], [362, 146, '#f0b44c', false], [134, 244, '#6cb6ff', false],
     ],
-    labels: [[176, 120, 'Frontier'], [344, 48, 'Best value ↖']],
+    labels: [[176, 120, 'Frontier'], [344, 48, 'Best ↖']],
   },
   {
     file: 'og-storage.png',
-    kicker: 'STORAGE · HARD DRIVES & SSDS',
+    brand: 'diskprices.app',
+    kicker: 'DISK · HARD DRIVES & SSDS',
     headline: 'Disk Prices Sorted by $/TB',
-    sub: 'Verified CMR NAS HDDs, M.2 NVMe, U.2 enterprise SSDs, and RAID usable-capacity math.',
-    pills: ['Internal 3.5" CMR', 'M.2 NVMe', 'Enterprise U.2', 'RAID Planner'],
-    axisY: 'Capacity (TB)',
+    sub: 'CMR NAS HDDs, M.2 NVMe, SAS, and U.2 enterprise SSDs sorted by $/TB.',
+    pills: ['SATA / SAS HDD', 'M.2 NVMe', 'U.2 Enterprise', 'CMR Filter'],
+    axisY: 'TB',
     dots: [
       [48, 232, '#74c69d', true], [92, 184, '#74c69d', true], [146, 132, '#74c69d', true],
       [212, 86, '#74c69d', true], [336, 54, '#74c69d', true],
@@ -43,11 +45,12 @@ const CARDS = [
   },
   {
     file: 'og-ram.png',
+    brand: 'ramprices.app',
     kicker: 'MEMORY · DESKTOP, LAPTOP & ECC',
     headline: 'RAM Prices Sorted by $/GB',
-    sub: 'DDR5, DDR4, SO-DIMM, and server ECC RDIMM/LRDIMM kits with slot-budget planning.',
+    sub: 'DDR5, DDR4, SO-DIMM, and server ECC RDIMM/LRDIMM kits sorted by $/GB.',
     pills: ['DDR5 UDIMM', 'DDR4 Kits', 'Laptop SO-DIMM', 'Server ECC'],
-    axisY: 'Capacity (GB)',
+    axisY: 'GB',
     dots: [
       [56, 226, '#f0b44c', true], [116, 180, '#6cb6ff', true], [186, 134, '#74c69d', true],
       [272, 84, '#74c69d', true], [352, 56, '#74c69d', true],
@@ -59,11 +62,12 @@ const CARDS = [
   },
   {
     file: 'og-cpus.png',
+    brand: 'cpuprices.app',
     kicker: 'PROCESSORS · DESKTOP & SERVER',
-    headline: 'CPU Prices per Benchmark Score',
-    sub: 'Filter by socket, core count, and price per cpubenchmark.net PassMark or Geekbench 6 score.',
-    pills: ['AM5 / AM4', 'LGA1851 / 1700', 'EPYC SP3 / SP5', 'Xeon Server'],
-    axisY: 'PassMark / GB',
+    headline: 'CPU Prices per PassMark & GB',
+    sub: 'Filter by socket, core count, and $/PM or $/GB across desktop and server CPUs.',
+    pills: ['AMD AM5 / AM4', 'Intel LGA1851 / 1700', 'EPYC SP3 / SP5', 'Xeon Server'],
+    axisY: 'PM / GB',
     dots: [
       [54, 218, '#6cb6ff', true], [108, 166, '#f07178', true], [174, 116, '#f07178', true],
       [256, 78, '#f07178', true], [348, 52, '#f07178', true],
@@ -75,11 +79,12 @@ const CARDS = [
   },
   {
     file: 'og-gpus.png',
+    brand: 'diskprices.app / GPUs',
     kicker: 'GRAPHICS CARDS · GAMING & AI',
-    headline: 'GPU Prices per G3D, GB & VRAM',
-    sub: 'Compare GeForce RTX, Radeon RX, Intel Arc, and workstation GPUs on an interactive XY value graph.',
-    pills: ['$/G3D', 'Geekbench 6', '$/VRAM', 'XY Scatter Graph'],
-    axisY: 'PassMark G3D Mark',
+    headline: 'GPU Prices per G3D, VRAM & TFLOP',
+    sub: 'Compare GeForce RTX, Radeon RX, workstation, and AI GPUs on an interactive XY Plot.',
+    pills: ['$/G3D', '$/VRAM', '$/TFLOP', 'XY Plot'],
+    axisY: 'G3D',
     dots: [
       [58, 220, '#74c69d', true], [116, 168, '#74c69d', true], [174, 126, '#f07178', true],
       [246, 86, '#74c69d', true], [346, 56, '#74c69d', true],
@@ -114,23 +119,24 @@ function cardHtml(c) {
   body {
     width: 1200px;
     height: 630px;
-    background: #141415;
-    color: #ededed;
+    background: #111312;
+    color: #ebede9;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     display: flex;
-    padding: 52px 58px;
+    padding: 46px 52px;
     overflow: hidden;
   }
   .frame {
     width: 100%;
     height: 100%;
-    border: 1px solid rgba(237, 237, 237, 0.12);
-    border-radius: 20px;
-    background: #19191b;
-    padding: 46px 50px;
+    border: 1px solid rgba(235, 237, 233, 0.14);
+    border-left: 4px solid #74c69d;
+    border-radius: 6px;
+    background: #161817;
+    padding: 44px 48px;
     display: grid;
     grid-template-columns: 1.15fr 0.85fr;
-    gap: 38px;
+    gap: 36px;
     align-items: center;
   }
   .left {
@@ -143,10 +149,11 @@ function cardHtml(c) {
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 23px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.02em;
-    color: #ededed;
+    color: #ebede9;
   }
   .kicker {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -157,17 +164,17 @@ function cardHtml(c) {
     margin-bottom: 14px;
   }
   h1 {
-    font-size: 48px;
+    font-size: 46px;
     line-height: 1.08;
     letter-spacing: -0.03em;
     font-weight: 650;
-    color: #ededed;
+    color: #ebede9;
     margin-bottom: 18px;
   }
   .sub {
-    font-size: 20px;
+    font-size: 19px;
     line-height: 1.45;
-    color: #a8a8ad;
+    color: #a6aba6;
     max-width: 530px;
   }
   .pills {
@@ -182,14 +189,14 @@ function cardHtml(c) {
     color: #74c69d;
     background: rgba(116, 198, 157, 0.14);
     border: 1px solid rgba(116, 198, 157, 0.34);
-    padding: 7px 13px;
-    border-radius: 9px;
+    padding: 6px 12px;
+    border-radius: 4px;
   }
   .chart-card {
-    background: #131314;
-    border: 1px solid rgba(237, 237, 237, 0.11);
-    border-radius: 14px;
-    padding: 20px 20px 14px;
+    background: #121514;
+    border: 1px solid rgba(235, 237, 233, 0.12);
+    border-radius: 4px;
+    padding: 18px 18px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -218,7 +225,7 @@ function cardHtml(c) {
           <circle cx="12" cy="10" r="1"/>
           <line x1="8" y1="18" x2="16" y2="18"/>
         </svg>
-        <span>diskprices.app</span>
+        <span>${c.brand || 'diskprices.app'}</span>
       </div>
       <div>
         <div class="kicker">${c.kicker}</div>
@@ -231,8 +238,8 @@ function cardHtml(c) {
     </div>
     <div class="chart-card">
       <div class="chart-head">
-        <span>XY Value Graph</span>
-        <span class="chart-badge">↖ Better value</span>
+        <span>XY Plot</span>
+        <span class="chart-badge">↖ Best</span>
       </div>
       <svg width="390" height="300" viewBox="0 0 390 300">
         <line x1="36" y1="36" x2="36" y2="262" stroke="rgba(237,237,237,0.22)" stroke-width="1"/>
@@ -247,8 +254,8 @@ function cardHtml(c) {
         <path d="${frontierPath}" fill="none" stroke="#74c69d" stroke-width="2.2" stroke-dasharray="4 4"/>
         ${dotsSvg}
         ${labelsSvg}
-        <text x="206" y="286" text-anchor="middle" fill="#8c8c93" font-family="-apple-system, sans-serif" font-size="12">Price (USD) →</text>
-        <text x="16" y="150" text-anchor="middle" transform="rotate(-90 16 150)" fill="#8c8c93" font-family="-apple-system, sans-serif" font-size="12">${c.axisY}</text>
+        <text x="206" y="286" text-anchor="middle" fill="#848a84" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">$ (log)</text>
+        <text x="16" y="150" text-anchor="middle" transform="rotate(-90 16 150)" fill="#848a84" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">${c.axisY}</text>
       </svg>
     </div>
   </div>
@@ -260,7 +267,7 @@ const TOUCH_ICON_HTML = `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { width: 180px; height: 180px; background: #141415; display: flex; align-items: center; justify-content: center; }
+  body { width: 180px; height: 180px; background: #111312; display: flex; align-items: center; justify-content: center; }
 </style></head>
 <body>
   <svg width="118" height="118" viewBox="0 0 24 24" fill="none" stroke="#74c69d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">

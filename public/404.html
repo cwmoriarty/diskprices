@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
+  <title>404 — diskprices.app</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("diskprices_theme_v1");
+        if (t === "light") document.documentElement.dataset.theme = "light";
+        else if (t === "system") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = "dark";
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cwm/cwm.css">
+</head>
+<body class="cwm-page">
+  <main class="cwm-shell">
+    <header class="cwm-header">
+      <a href="/" class="cwm-back">← diskprices.app</a>
+      <h1>404 · Not found</h1>
+      <p class="cwm-lead">That page does not exist. Jump straight to a hardware index:</p>
+    </header>
+
+    <section class="cwm-card">
+      <div class="cwm-actions">
+        <a class="btn btn-primary btn-sm" href="https://diskprices.app/">Disk ($/TB)</a>
+        <a class="btn btn-secondary btn-sm" href="https://ramprices.app/">RAM ($/GB)</a>
+        <a class="btn btn-secondary btn-sm" href="https://cpuprices.app/">CPUs ($/PM)</a>
+        <a class="btn btn-secondary btn-sm" href="https://diskprices.app/gpus">GPUs ($/G3D)</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="libleft">
+    <div class="libleft-brand">👨‍💻 <a href="https://cwmoriarty.com">cwmoriarty.com</a></div>
+  </div>
+</body>
+</html>

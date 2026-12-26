@@ -229,9 +229,8 @@ export const SHOPIFY_RETAILERS = [
     defaultVendor: 'Sabrent',
     categories: ['storage'],
     collections: [
-      { handle: 'internal-memory', category: 'storage', maxPages: 2 },
-      { handle: 'external-memory', category: 'storage', maxPages: 2 },
-      { handle: 'active', category: 'storage', maxPages: 2 },
+      { handle: 'internal-memory', category: 'storage', maxPages: 1 },
+      { handle: 'external-memory', category: 'storage', maxPages: 1 },
     ],
   },
   {

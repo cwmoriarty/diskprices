@@ -157,6 +157,37 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --bg: var(--bg-light);
+  --sidebar: var(--sidebar-light);
+  --card: var(--card-light);
+  --raised: var(--raised-light);
+  --surface-dim: var(--surface-dim-light);
+  --border: var(--border-light);
+  --border-strong: var(--border-strong-light);
+  --text: var(--text-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted: var(--text-muted-light);
+  --accent: var(--accent-light);
+  --accent-hover: var(--accent-hover-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-ink: var(--accent-ink-light);
+  --danger: var(--danger-light);
+  --impact: var(--impact-light);
+  --impact-soft: var(--impact-soft-light);
+  --impact-border: var(--impact-border-light);
+  --row-stripe: var(--row-stripe-light);
+  --row-hover: var(--row-hover-light);
+  --shadow-sm: var(--shadow-sm-light);
+  --shadow-lg: var(--shadow-lg-light);
+  --scroll-track: var(--scroll-track-light);
+  --scroll-thumb: var(--scroll-thumb-light);
+  --libleft-fade-solid: var(--libleft-fade-solid-light);
+  --libleft-fade-mid: var(--libleft-fade-mid-light);
+  --xy-series-1: var(--xy-series-1-light);
+  --xy-series-2: var(--xy-series-2-light);
+  --xy-series-3: var(--xy-series-3-light);
+  --xy-series-4: var(--xy-series-4-light);
+  --xy-series-5: var(--xy-series-5-light);
 }
 
 :root[data-theme="dark"] {
@@ -192,40 +223,6 @@
   --xy-series-3: var(--xy-series-3-dark);
   --xy-series-4: var(--xy-series-4-dark);
   --xy-series-5: var(--xy-series-5-dark);
-}
-
-@supports (color: light-dark(white, black)) {
-  :root {
-    --bg: light-dark(var(--bg-light), var(--bg-dark));
-    --sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
-    --card: light-dark(var(--card-light), var(--card-dark));
-    --raised: light-dark(var(--raised-light), var(--raised-dark));
-    --surface-dim: light-dark(var(--surface-dim-light), var(--surface-dim-dark));
-    --border: light-dark(var(--border-light), var(--border-dark));
-    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
-    --text: light-dark(var(--text-light), var(--text-dark));
-    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
-    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
-    --accent: light-dark(var(--accent-light), var(--accent-dark));
-    --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
-    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-    --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
-    --danger: light-dark(var(--danger-light), var(--danger-dark));
-    --impact: light-dark(var(--impact-light), var(--impact-dark));
-    --impact-soft: light-dark(var(--impact-soft-light), var(--impact-soft-dark));
-    --impact-border: light-dark(var(--impact-border-light), var(--impact-border-dark));
-    --row-stripe: light-dark(var(--row-stripe-light), var(--row-stripe-dark));
-    --row-hover: light-dark(var(--row-hover-light), var(--row-hover-dark));
-    --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
-    --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
-    --libleft-fade-solid: light-dark(var(--libleft-fade-solid-light), var(--libleft-fade-solid-dark));
-    --libleft-fade-mid: light-dark(var(--libleft-fade-mid-light), var(--libleft-fade-mid-dark));
-    --xy-series-1: light-dark(var(--xy-series-1-light), var(--xy-series-1-dark));
-    --xy-series-2: light-dark(var(--xy-series-2-light), var(--xy-series-2-dark));
-    --xy-series-3: light-dark(var(--xy-series-3-light), var(--xy-series-3-dark));
-    --xy-series-4: light-dark(var(--xy-series-4-light), var(--xy-series-4-dark));
-    --xy-series-5: light-dark(var(--xy-series-5-light), var(--xy-series-5-dark));
-  }
 }
 
 @supports not (scrollbar-color: auto) {
@@ -1489,7 +1486,7 @@ h1 {
 
 .col-tooltip[popover] {
   padding: 5px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background-color: var(--card);
   color: var(--text);
@@ -1627,8 +1624,8 @@ th[aria-sort="descending"] .sort-icon::after {
 .price-drop-tag {
   display: inline-block;
   margin-inline-start: 6px;
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
@@ -1651,7 +1648,7 @@ th[aria-sort="descending"] .sort-icon::after {
   block-size: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -1801,8 +1798,8 @@ th[aria-sort="descending"] .sort-icon::after {
 .grade-tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
@@ -1848,7 +1845,7 @@ th[aria-sort="descending"] .sort-icon::after {
   align-items: baseline;
   gap: 6px 10px;
   padding: 8px 11px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 0.78rem;
   line-height: 1.4;
   background-color: var(--card);
@@ -1934,7 +1931,7 @@ th[aria-sort="descending"] .sort-icon::after {
 
 .report-choice-btn {
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--raised);
   color: var(--text-secondary);
@@ -2287,7 +2284,7 @@ dialog.modal::backdrop {
 .sources-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .sources-table {
@@ -2585,7 +2582,7 @@ dialog.modal::backdrop {
   justify-content: space-between;
   gap: 12px;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background-color: var(--raised);
 }

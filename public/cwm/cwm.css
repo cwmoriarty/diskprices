@@ -54,7 +54,7 @@
   padding: 18px;
   background-color: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
@@ -89,7 +89,7 @@
   inline-size: 100%;
   padding-block: 10px;
   padding-inline: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background-color: var(--raised);
   color: var(--text);

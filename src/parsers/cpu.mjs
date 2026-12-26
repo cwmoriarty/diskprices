@@ -37,16 +37,17 @@ export function extractCpuModel(title) {
   let m = s.match(/\b(ryzen\s+)?threadripper\s+(pro\s+)?(\d{4}(?:wx|x)?)\b/i);
   if (m) return `Threadripper ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
 
-  // 2. AMD Ryzen desktop/APU (including PRO and R3/R5/R7/R9 shorthand; skip bare "7000 Series" / "9000 Series")
+  // 2. AMD Ryzen desktop/APU (including PRO and R3/R5/R7/R9 shorthand; skip bare "7000 Series" / "7000X" / "9000 Series")
   m = s.match(/\bryzen\s+(?:r)?([3579])\s+(pro\s+)?(?:\d000\s+series\s+)?(\d{4}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/i);
-  if (m && !/^[1-9]000$/i.test(m[3])) {
+  if (m && !/^[1-9]000x?$/i.test(m[3])) {
     return `Ryzen ${m[1]} ${m[2] ? 'PRO ' : ''}${m[3].toUpperCase()}`;
   }
   if (/\bryzen\s+(?:r)?([3579])\b/i.test(s)) {
     const tier = s.match(/\bryzen\s+(?:r)?([3579])\b/i)[1];
     const isPro = /\bryzen\s+(?:r)?[3579]\s+pro\b/i.test(s);
-    for (const sub of s.matchAll(/\b([1-9]\d{3}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/gi)) {
-      if (!/^[1-9]000$/i.test(sub[1])) {
+    const cleaned = s.replace(/\b(?:fc)?(?:lga|socket)\s*\d{3,4}(?:-\d)?\b/gi, ' ');
+    for (const sub of cleaned.matchAll(/\b([1-9]\d{3}(?:x3d2?|xt|gt|ge|x|g|f)?)\b/gi)) {
+      if (!/^[1-9]000x?$/i.test(sub[1])) {
         return `Ryzen ${tier} ${isPro ? 'PRO ' : ''}${sub[1].toUpperCase()}`;
       }
     }
@@ -156,12 +157,12 @@ export function detectCpuSocket(title, model = '', bench = null) {
   if (/^epyc\s+8\d{3}/.test(m)) return 'SP6';
   if (/^epyc\s+7[0-9a-z]{2}\d/.test(m)) return 'SP3';
   if (/^core\s+ultra\s+[579]\s+2\d{2}/.test(m)) return 'LGA1851';
-  if (/^core\s+i[3579]-1[234]\d{3}/.test(m) || /^xeon\s+e-24\d{2}/.test(m)) return 'LGA1700';
+  if (/^core\s+i[3579]-1[234]\d{3}/.test(m) || /^xeon\s+e-24\d{2}/.test(m) || /^(?:pentium\s+gold|celeron)\s+g7\d{3}/.test(m)) return 'LGA1700';
   if (/^core\s+i[3579]-(?:79|99|109)\d{2}xe?$/.test(m) || /^xeon\s+w-2[12]\d{2}/.test(m)) return 'LGA2066';
   if (/^core\s+i7-(?:5820|5930|5960|6800|6850|6900|6950)[kx]/.test(m)) return 'LGA2011-3';
   if (/^xeon\s+w-32\d{2}/.test(m)) return 'LGA3647';
-  if (/^core\s+i[3579]-1[01]\d{3}/.test(m) || /^xeon\s+e-23\d{2}/.test(m)) return 'LGA1200';
-  if (/^core\s+i[3579]-[6789]\d{3}/.test(m) || /^xeon\s+e-2[12]\d{2}/.test(m)) return 'LGA1151';
+  if (/^core\s+i[3579]-1[01]\d{3}/.test(m) || /^xeon\s+e-23\d{2}/.test(m) || /^(?:pentium\s+gold|celeron)\s+g6\d{3}/.test(m)) return 'LGA1200';
+  if (/^core\s+i[3579]-[6789]\d{3}/.test(m) || /^xeon\s+e-2[12]\d{2}/.test(m) || /^(?:pentium\s+gold|celeron)\s+g[45]\d{3}/.test(m)) return 'LGA1151';
   if (/^core\s+i[3579]-[45]\d{3}/.test(m)) return 'LGA1150';
   if (/^core\s+i[3579]-[23]\d{3}/.test(m)) return 'LGA1155';
   if (/^xeon\s+e5-\d{4}[a-z]?\s+v[34]/.test(m)) return 'LGA2011-3';

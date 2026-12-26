@@ -154,6 +154,7 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
   const allSources = [];
 
   const reportCounts = (await kv.get("reports:counts", "json")) || {};
+  const reportCutoffMs = Date.now() - 14 * 86400 * 1000;
 
   for (const adapter of allAdapters) {
     if (!adapter.isConfigured()) continue;
@@ -166,8 +167,14 @@ async function rebuildUnifiedCatalog(kv, allAdapters, env = {}) {
     const items = Array.isArray(rawItems) ? rawItems : [];
     for (const item of items) {
       const rep = reportCounts[item.id];
-      // Auto-suppress stale snapshot items confirmed dead/changed by 2+ user reports
-      if (item.is_snapshot && rep && rep.count >= 2) continue;
+      // Auto-suppress stale snapshot items confirmed dead/changed by 2+ reports,
+      // or any listing confirmed sold_out by 3+ reports within the last 14 days
+      if (rep) {
+        if (item.is_snapshot && rep.count >= 2) continue;
+        const soldOut = Number(rep?.reasons?.sold_out || 0);
+        const lastAtMs = rep?.lastAt ? Date.parse(rep.lastAt) : 0;
+        if (soldOut >= 3 && lastAtMs >= reportCutoffMs) continue;
+      }
       if (item.category === "ram") allRam.push(item);
       else if (item.category === "cpu") allCpu.push(item);
       else if (item.category === "gpu") allGpu.push(item);
@@ -559,10 +566,31 @@ export default {
       });
     }
 
-    // User listing issue reports (sold out, wrong price, wrong spec)
+    // User listing issue reports (sold out, wrong price, wrong spec) — origin-checked & edge rate-limited
     if (url.pathname === "/api/report" && request.method === "POST") {
       if (!env.CATALOG_KV) {
         return jsonResponse({ error: "Storage unavailable" }, 503, { "Cache-Control": "no-store" });
+      }
+      const ALLOWED_REPORT_HOSTS = new Set([
+        "diskprices.app",
+        "www.diskprices.app",
+        "ramprices.app",
+        "www.ramprices.app",
+        "cpuprices.app",
+        "www.cpuprices.app",
+        "localhost",
+        "127.0.0.1",
+      ]);
+      const originHdr = request.headers.get("Origin");
+      if (originHdr) {
+        try {
+          const oh = new URL(originHdr).hostname.toLowerCase();
+          if (!ALLOWED_REPORT_HOSTS.has(oh)) {
+            return jsonResponse({ error: "Forbidden origin" }, 403, { "Cache-Control": "no-store" });
+          }
+        } catch {
+          return jsonResponse({ error: "Invalid origin" }, 403, { "Cache-Control": "no-store" });
+        }
       }
       const clHeader = Number(request.headers.get("Content-Length") || 0);
       if (Number.isFinite(clHeader) && clHeader > MAX_REPORT_BODY_BYTES) {
@@ -585,6 +613,26 @@ export default {
       const category = VALID_CATS.has(body?.category) ? body.category : "storage";
       if (!id || !VALID_REASONS.has(reason)) {
         return jsonResponse({ error: "Missing or invalid listing id / reason" }, 400, { "Cache-Control": "no-store" });
+      }
+      const clientIp = (request.headers.get("CF-Connecting-IP") || "unknown").replace(/[^a-fA-F0-9:.]/g, "").slice(0, 64);
+      const edgeCache = typeof caches !== "undefined" ? caches.default : null;
+      if (edgeCache) {
+        const dedupeReq = new Request(`https://rate.internal/report/dedupe/${encodeURIComponent(clientIp)}/${encodeURIComponent(id)}`);
+        if (await edgeCache.match(dedupeReq)) {
+          return jsonResponse({ ok: true, deduplicated: true }, 200, { "Cache-Control": "no-store" });
+        }
+        const bucketReq = new Request(`https://rate.internal/report/ip/${encodeURIComponent(clientIp)}`);
+        const bucketHit = await edgeCache.match(bucketReq);
+        const ipCount = bucketHit ? Number(await bucketHit.text()) || 0 : 0;
+        if (ipCount >= 5) {
+          return jsonResponse({ error: "Too many reports, try again later" }, 429, { "Cache-Control": "no-store", "Retry-After": "600" });
+        }
+        ctx?.waitUntil?.(
+          Promise.all([
+            edgeCache.put(dedupeReq, new Response("1", { headers: { "Cache-Control": "max-age=3600" } })),
+            edgeCache.put(bucketReq, new Response(String(ipCount + 1), { headers: { "Cache-Control": "max-age=600" } })),
+          ])
+        );
       }
       const now = new Date().toISOString();
       const entry = {

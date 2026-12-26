@@ -135,18 +135,36 @@ test('CPU parser rejects heatsinks, coolers, motherboards, bundles, complete PCs
   assert.equal(i75960x.cpu_socket, 'LGA2011-3');
   assert.ok(i75960x.passmark_score > 10000);
 
-  // Reject vague series-only listings without a concrete SKU
-  assert.equal(
-    parseCpuListing({
-      retailer: 'ebay',
-      retailerName: 'eBay',
-      externalId: 'vague-7000',
-      title: 'AMD Ryzen 5 7000 Series Processor AM5 CPU',
-      price: 150,
-      url: 'https://example.com/vague',
-    }),
-    null
-  );
+  // Reject vague series-only listings without a concrete SKU (including typo "7000x")
+  for (const vague of [
+    'AMD Ryzen 5 7000 Series Processor AM5 CPU',
+    'AMD Ryzen 7 7000x Processor (5.4 GHz, 8 Cores, LGA 1718/Socket AM5)',
+  ]) {
+    assert.equal(
+      parseCpuListing({
+        retailer: 'ebay',
+        retailerName: 'eBay',
+        externalId: vague,
+        title: vague,
+        price: 150,
+        url: 'https://example.com/vague',
+      }),
+      null,
+      `Expected reject: ${vague}`
+    );
+  }
+
+  const g5400 = parseCpuListing({
+    retailer: 'ebay',
+    retailerName: 'eBay',
+    externalId: 'g5400',
+    title: 'Intel Pentium Gold G5400 SR3X9 3.70Ghz Dual Core Processor',
+    price: 7.99,
+    url: 'https://example.com/g5400',
+  });
+  assert.ok(g5400);
+  assert.equal(g5400.cpu_socket, 'LGA1151');
+  assert.ok(g5400.passmark_score > 3000);
 
   // Handle sSpec token between Intel and model, and SP5 EPYC without the word EPYC
   const srn40 = parseCpuListing({

@@ -43,7 +43,7 @@ jobs:
             local b="$1"
             echo "=== Syncing batch $b ==="
             local body
-            body=$(curl -fsS -X POST "https://diskprices.app/api/sync?batch=${b}" \
+            body=$(curl -fsS --retry 3 --retry-delay 5 --retry-all-errors --max-time 95 -X POST "https://diskprices.app/api/sync?batch=${b}" \
               -H "Authorization: Bearer ${SYNC_TOKEN}")
             echo "$body" | jq '{ok, batch: .summary.batch, storageCount: .summary.storageCount, ramCount: .summary.ramCount, cpuCount: .summary.cpuCount, gpuCount: .summary.gpuCount, results: [.summary.results[] | {slug, status, count, error}]}'
           }
@@ -59,7 +59,7 @@ jobs:
 
       - name: Verify live API health
         run: |
-          curl -fsS "https://diskprices.app/api/health" | jq .
+          curl -fsS --retry 3 --retry-delay 3 --retry-all-errors --max-time 30 "https://diskprices.app/api/health" | jq .
 
   firebase-fallback-sync:
     name: Refresh Firebase Hosting Static Fallback (optional)

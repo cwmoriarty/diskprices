@@ -248,8 +248,8 @@ test('TechMikeNY Agent API and BigCommerce (PCSP / Unix Surplus) parsers normali
   assert.equal(cards[0].imageUrl, 'https://cdn11.bigcommerce.com/a4000.jpg');
 
   const all = getAllAdapters({});
-  for (const slug of ['techmikeny', 'pcserverandparts', 'unixsurplus']) {
+  for (const [slug, expectedBatch] of [['techmikeny', 2], ['pcserverandparts', 2], ['unixsurplus', 3]]) {
     const adapter = all.find((a) => a.slug === slug);
-    assert.ok(adapter && adapter.batch === 2 && adapter.isConfigured(), `Expected batch-2 configured adapter: ${slug}`);
+    assert.ok(adapter && adapter.batch === expectedBatch && adapter.isConfigured(), `Expected batch-${expectedBatch} configured adapter: ${slug}`);
   }
 });

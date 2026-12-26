@@ -531,7 +531,7 @@ test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and
     null
   );
 
-  // eBay auction-only items must be rejected (prevents $9.99 starting bid leaks)
+  // eBay auction-only and missing-capacitor damaged hardware must be rejected
   assert.equal(
     normalizeEbayItem(
       {
@@ -543,6 +543,20 @@ test('storage parser extracts drive catalog specs, lots, PWDIS, array pulls, and
         itemWebUrl: 'https://www.ebay.com/itm/997',
       },
       { category: 'cpu' }
+    ),
+    null
+  );
+  assert.equal(
+    normalizeEbayItem(
+      {
+        itemId: 'v1|996|0',
+        title: 'Samsung M378A5143DB0-CPB DDR4 1Rx8 8GB PC4-2666V x2 Missing Cap SKU 29606',
+        price: { value: '11.99', currency: 'USD' },
+        condition: 'Used',
+        buyingOptions: ['FIXED_PRICE'],
+        itemWebUrl: 'https://www.ebay.com/itm/996',
+      },
+      { category: 'ram' }
     ),
     null
   );
