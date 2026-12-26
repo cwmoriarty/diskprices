@@ -47,7 +47,7 @@ const EBAY_QUERIES = [
   { category: 'gpu', categoryId: '27386', q: 'AMD Radeon RX Intel Arc Instinct MI50 MI100 GPU', limit: 200 },
 ];
 
-const FOR_PARTS_RE = /\b(for\s+parts|not\s+working|non[\s-]?working|parts\s+only|broken|defective|dead\s+(?:card|gpu|drive)|no\s+post|no\s+display|no\s+video|no\s+output|untested|not\s+tested|unverified|power(?:s)?\s+on\s+only|as[\s-]is|salvage|crashing|artifact(?:ing|s)?|bad\s+fan|bent\s+pins?|broken\s+pins?|missing\s+pins?|faulty|damaged|needs\s+repair|for\s+repair|blue\s*screen|bsod|code\s*43|does\s+not\s+work|doesn['’]t\s+work|won['’]t\s+(?:boot|post|display|turn\s+on)|read\s+desc(?:ription)?.*broken|box\s+only|empty\s+box|cooler\s+only|no\s+(?:cpu|processor|gpu|drive|hdd|ssd)\s+included)\b/i;
+const FOR_PARTS_RE = /\b(for\s+parts|not\s+working|non[\s-]?working|parts\s+only|broken|defective|dead\s+(?:card|gpu|drive)|no\s+post|no\s+display|no\s+video|no\s+output|untested|not\s+tested|unverified|power(?:s)?\s+on\s+only|as[\s-]is|salvage|crashing|artifact(?:ing|s)?|bad\s+fan|bent\s+pins?|broken\s+pins?|missing\s+(?:pins?|cap(?:acitor)?s?|ics?|chips?|resistors?|smd|components?)|faulty|damaged|needs\s+repair|for\s+repair|blue\s*screen|bsod|code\s*43|does\s+not\s+work|doesn['’]t\s+work|won['’]t\s+(?:boot|post|display|turn\s+on)|read\s+desc(?:ription)?.*broken|box\s+only|empty\s+box|cooler\s+only|no\s+(?:cpu|processor|gpu|drive|hdd|ssd)\s+included)\b/i;
 
 function extractShippingCost(item) {
   const opts = Array.isArray(item.shippingOptions) ? item.shippingOptions : [];

@@ -18,6 +18,13 @@ function injectFastPreload(html, category) {
   return html.includes("</head>") ? html.replace("</head>", `  ${link}\n</head>`) : html;
 }
 
+function etagMatches(inm, etag) {
+  if (!inm || !etag) return false;
+  const norm = (v) => String(v).trim().replace(/^W\//i, "");
+  const target = norm(etag);
+  return String(inm).split(",").some((part) => norm(part) === target || part.trim() === "*");
+}
+
 async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, contentType = "application/json; charset=utf-8", extraHeaders = {}, fallbackText = null }) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const cacheKey = cache ? new Request(request.url, { method: "GET" }) : null;
@@ -26,7 +33,7 @@ async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, conte
     const hit = await cache.match(cacheKey);
     if (hit) {
       const etag = hit.headers.get("ETag");
-      if (etag && request.headers.get("If-None-Match") === etag) {
+      if (etagMatches(request.headers.get("If-None-Match"), etag)) {
         return new Response(null, { status: 304, headers: hit.headers });
       }
       return hit;
@@ -49,7 +56,7 @@ async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, conte
     ...extraHeaders,
   });
 
-  if (request.headers.get("If-None-Match") === etag) {
+  if (etagMatches(request.headers.get("If-None-Match"), etag)) {
     return new Response(null, { status: 304, headers });
   }
 

@@ -2523,8 +2523,8 @@ function buildDetailRowElement(item) {
     rEl.textContent = `#${marketInfo.rank} of ${marketInfo.groupSize} peers`;
     sub.append(rEl);
   }
-  const discountPct = getPeerDiscountPct(item, state.category, state.peerMedians, getActivePeerMetric());
-  if (discountPct >= 12 && marketInfo?.grade !== 'check' && item.buying_option !== 'auction') {
+  const discountPct = getListingValuePct(item, marketInfo);
+  if (Number.isFinite(discountPct) && discountPct >= 12 && marketInfo?.grade !== 'check' && item.buying_option !== 'auction') {
     const disc = document.createElement('span');
     disc.className = 'value-tag';
     disc.textContent = `-${discountPct}% vs median`;
