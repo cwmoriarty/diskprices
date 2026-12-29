@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /cwm/
+Disallow: /api/sync
+Sitemap: https://diskprices.app/sitemap.xml

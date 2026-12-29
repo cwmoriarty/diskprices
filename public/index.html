@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="impact-site-verification" value="4120d5d0-399d-4520-acd1-4324cf454bc2" content="4120d5d0-399d-4520-acd1-4324cf454bc2">
+  <!-- Impact-Site-Verification: 4120d5d0-399d-4520-acd1-4324cf454bc2 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
+  <title>diskprices.app — CPU, GPU, RAM, SSD/HDD Prices</title>
+  <meta name="description" content="CPU, GPU, RAM, and SSD/HDD prices sorted by price per TB, GB, and benchmark score.">
+  <link rel="canonical" href="https://diskprices.app/">
+  <meta property="og:site_name" content="diskprices.app">
+  <meta property="og:title" content="diskprices.app — CPU, GPU, RAM, SSD/HDD Prices">
+  <meta property="og:description" content="CPU, GPU, RAM, and SSD/HDD prices sorted by price per TB, GB, and benchmark score.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://diskprices.app/">
+  <meta property="og:image" content="https://diskprices.app/og-card.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="diskprices.app — CPU, GPU, RAM, and SSD/HDD price tracker with interactive XY value scatter graph">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="diskprices.app — CPU, GPU, RAM, SSD/HDD Prices">
+  <meta name="twitter:description" content="CPU, GPU, RAM, and SSD/HDD prices sorted by price per TB, GB, and benchmark score.">
+  <meta name="twitter:image" content="https://diskprices.app/og-card.png">
+  <meta name="twitter:image:alt" content="diskprices.app — CPU, GPU, RAM, and SSD/HDD price tracker with interactive XY value scatter graph">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — All Hardware Deals (RSS)" href="https://diskprices.app/rss.xml">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — Storage Deals (RSS)" href="https://diskprices.app/feeds/storage.xml">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — RAM Deals (RSS)" href="https://diskprices.app/feeds/ram.xml">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — CPU Deals (RSS)" href="https://diskprices.app/feeds/cpus.xml">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — GPU Deals (RSS)" href="https://diskprices.app/feeds/gpus.xml">
+  <link rel="alternate" type="application/rss+xml" title="diskprices.app — Price Drops (RSS)" href="https://diskprices.app/feeds/drops.xml">
+  <link rel="alternate" type="application/feed+json" title="diskprices.app — Hardware Deals (JSON Feed)" href="https://diskprices.app/feeds/deals.json">
+  <script id="ld-json" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"diskprices.app","url":"https://diskprices.app/","potentialAction":{"@type":"SearchAction","target":"https://diskprices.app/?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("diskprices_theme_v1");
+        if (t === "light") {
+          document.documentElement.dataset.theme = "light";
+        } else if (t === "system") {
+          delete document.documentElement.dataset.theme;
+        } else {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="modulepreload" href="/app.js">
+  <link rel="modulepreload" href="/fast-catalog.mjs">
+  <link rel="modulepreload" href="/planner.mjs">
+  <link rel="modulepreload" href="/affiliate.mjs">
+  <link rel="modulepreload" href="/scatter.mjs">
+  <script type="speculationrules">
+    {
+      "prefetch": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/api/*" } },
+              { "not": { "href_matches": "/cwm/*" } },
+              { "not": { "href_matches": "/feeds/*" } },
+              { "not": { "href_matches": "/rss.xml" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
+</head>
+<body>
+  <a href="#main-title" class="skip-link visually-hidden">Skip to price table</a>
+
+  <div class="mobile-bar">
+    <div class="mobile-bar-inner">
+      <a href="/" class="brand-compact">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+          <circle cx="12" cy="10" r="4"></circle>
+          <circle cx="12" cy="10" r="0.8"></circle>
+          <line x1="8" y1="18" x2="16" y2="18"></line>
+        </svg>
+        <span id="mobile-brand-name">diskprices.app</span>
+      </a>
+      <div class="mobile-bar-meta">
+        <button type="button" class="btn-ghost btn-sm" id="mobile-filters-toggle" aria-expanded="false" aria-controls="sidebar-panel">Filters</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar-panel" aria-label="Catalog filters">
+      <div class="sidebar-top">
+        <a href="/" class="brand">
+          <svg class="brand-mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+            <circle cx="12" cy="10" r="4"></circle>
+            <circle cx="12" cy="10" r="0.8"></circle>
+            <line x1="8" y1="18" x2="16" y2="18"></line>
+          </svg>
+          <span class="brand-name" id="brand-name">diskprices.app</span>
+        </a>
+
+        <div class="posture-card">
+          <div class="posture-label" id="posture-label">Best Value</div>
+          <div class="posture-figure-row">
+            <span class="posture-figure tabular" id="posture-best">—</span>
+            <span class="posture-unit tabular" id="posture-unit"></span>
+          </div>
+          <div class="posture-sub" id="posture-sub">Loading…</div>
+        </div>
+      </div>
+
+      <form class="filters-form" id="filters-form" autocomplete="off">
+        <div class="filters-card-head">
+          <span class="filters-card-title">Filters</span>
+          <button type="button" class="link-btn" id="reset-filters-btn">Reset all</button>
+        </div>
+
+        <details class="filter-section" data-cat-filter="storage" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Interface</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="interface" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="interface" data-mode="none">None</button>
+            </div>
+            <div class="check-list check-grid" id="interface-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
+            <span class="nav-group-label" id="cap-filter-label">Capacity (<span id="cap-unit-label">TB</span>)</span>
+          </summary>
+          <div class="filter-body">
+            <div class="range-row">
+              <input type="number" id="min-cap" min="0" step="any" placeholder="Min" aria-label="Minimum capacity">
+              <span class="range-sep">–</span>
+              <input type="number" id="max-cap" min="0" step="any" placeholder="Max" aria-label="Maximum capacity">
+            </div>
+            <div class="preset-row" id="cap-presets"></div>
+            <div class="filter-inline-action">
+              <button type="button" class="link-btn" id="clear-cap-btn">Clear range</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Price</span>
+          </summary>
+          <div class="filter-body">
+            <div class="range-row">
+              <input type="number" id="min-price" min="0" step="any" placeholder="Min $" aria-label="Minimum price">
+              <span class="range-sep">–</span>
+              <input type="number" id="max-price" min="0" step="any" placeholder="Max $" aria-label="Maximum price">
+            </div>
+            <div class="filter-inline-action">
+              <button type="button" class="link-btn" id="clear-price-btn">Clear $</button>
+            </div>
+            <div class="check-list check-grid price-quick-checks">
+              <label class="filter-check-row" for="drops-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="drops-only">
+                  <span class="check-row-label">Price drops</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="low-30d-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="low-30d-only">
+                  <span class="check-row-label">30d low</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="live-only" id="live-only-row" hidden>
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="live-only">
+                  <span class="check-row-label">Live only</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="storage" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Drive type</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="disk_type" data-mode="none">None</button>
+            </div>
+            <div id="disk-type-groups"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="ram" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">Generation</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="ram_type" data-mode="none">None</button>
+            </div>
+            <div class="check-list check-grid" id="ram-type-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="ram" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">Form factor</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="ram_ff" data-mode="none">None</button>
+            </div>
+            <div class="check-list" id="ram-ff-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="cpu" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">Socket</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="cpu_socket" data-mode="none">None</button>
+            </div>
+            <div id="cpu-socket-groups"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="gpu" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">GPU class</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="gpu_tier" data-mode="none">None</button>
+            </div>
+            <div class="check-list" id="gpu-tier-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Condition</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="condition" data-mode="new">New only</button>
+            </div>
+            <div class="check-list check-grid" id="condition-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Retailers</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row">
+              <button type="button" class="link-btn" data-toggle-group="retailer" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="retailer" data-mode="none">None</button>
+            </div>
+            <div class="check-list" id="retailer-list"></div>
+          </div>
+        </details>
+
+        <details class="filter-section" open>
+          <summary class="filter-head">
+            <span class="nav-group-label" id="brand-filter-label">Brand</span>
+          </summary>
+          <div class="filter-body">
+            <div class="mini-actions-row" id="brand-mini-actions" hidden>
+              <button type="button" class="link-btn" data-toggle-group="brand" data-mode="all">All</button>
+              <button type="button" class="link-btn" data-toggle-group="brand" data-mode="none">None</button>
+            </div>
+            <div class="select-stack" id="brand-select-wrap">
+              <select id="brand-select" aria-label="Filter by brand">
+                <option value="all">All brands</option>
+              </select>
+            </div>
+            <div class="check-list check-grid" id="brand-check-list" hidden></div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="storage" open>
+          <summary class="filter-head">
+            <span class="nav-group-label">Features</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="drive-kind-select" aria-label="Filter by drive kind">
+                <option value="all">Kind: Any</option>
+              </select>
+              <label class="filter-check-row" for="cmr-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="cmr-only">
+                  <span class="check-row-label">CMR only</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="hide-array-pulls">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="hide-array-pulls">
+                  <span class="check-row-label">Hide array pulls</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="single-drives-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="single-drives-only">
+                  <span class="check-row-label">Single drives only</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="ram" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">Features</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="ecc-select" aria-label="ECC filter">
+                <option value="all">ECC: Any</option>
+                <option value="no">Non-ECC</option>
+                <option value="yes">ECC</option>
+              </select>
+              <select id="min-speed-select" aria-label="Minimum memory speed">
+                <option value="0">Speed: Any</option>
+                <option value="3200">3200+ MT/s</option>
+                <option value="4800">4800+ MT/s</option>
+                <option value="5600">5600+ MT/s</option>
+                <option value="6000">6000+ MT/s</option>
+                <option value="6400">6400+ MT/s</option>
+              </select>
+              <select id="kit-select" aria-label="Kit module count">
+                <option value="all">Kit: Any</option>
+                <option value="1">1× module</option>
+                <option value="2">2× kit</option>
+                <option value="4">4× kit</option>
+                <option value="8+">8×+ kit</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <details class="filter-section" data-cat-filter="gpu" open hidden>
+          <summary class="filter-head">
+            <span class="nav-group-label">Features</span>
+          </summary>
+          <div class="filter-body">
+            <div class="select-stack">
+              <select id="gpu-cooling-select" aria-label="Filter by GPU cooling">
+                <option value="all">Cooling: Any</option>
+                <option value="active">Active fans</option>
+                <option value="blower">Blower exhaust</option>
+                <option value="passive">Passive (server)</option>
+              </select>
+            </div>
+            <div class="check-list">
+              <label class="filter-check-row" for="gpu-tensor3-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-tensor3-only">
+                  <span class="check-row-label">Tensor cores (Gen 3+)</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="gpu-low-power-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-low-power-only">
+                  <span class="check-row-label">Low power (≤75W)</span>
+                </span>
+              </label>
+              <label class="filter-check-row" for="gpu-pcie-only">
+                <span class="check-row-left">
+                  <input type="checkbox" class="chk" id="gpu-pcie-only">
+                  <span class="check-row-label">Standard PCIe only</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </form>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-tools">
+          <button type="button" class="btn btn-secondary btn-xs" id="sources-btn">Sources</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="rss-feed-btn" title="Copy RSS feed URL for current filters">RSS</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="legal-btn">Disclosures</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="page-header">
+        <h1 id="main-title" class="visually-hidden" tabindex="-1">diskprices.app</h1>
+
+        <div class="tabs-bar">
+          <div class="category-tabs" id="category-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Product category">
+            <button type="button" role="tab" id="tab-storage" data-category="storage" aria-selected="true" focusgroupstart>
+              <span>Disk</span>
+            </button>
+            <button type="button" role="tab" id="tab-ram" data-category="ram" aria-selected="false">
+              <span>RAM</span>
+            </button>
+            <button type="button" role="tab" id="tab-cpu" data-category="cpu" aria-selected="false">
+              <span>CPUs</span>
+            </button>
+            <button type="button" role="tab" id="tab-gpu" data-category="gpu" aria-selected="false">
+              <span>GPUs</span>
+            </button>
+          </div>
+
+          <div class="header-controls">
+            <div class="theme-group" role="group" aria-label="Color theme">
+              <button type="button" class="theme-btn" data-theme-value="system" aria-pressed="false" aria-label="Auto theme" title="Auto">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+              </button>
+              <button type="button" class="theme-btn" data-theme-value="light" aria-pressed="false" aria-label="Light theme" title="Light">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <line x1="12" y1="2" x2="12" y2="4"></line>
+                  <line x1="12" y1="20" x2="12" y2="22"></line>
+                  <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                  <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                  <line x1="2" y1="12" x2="4" y2="12"></line>
+                  <line x1="20" y1="12" x2="22" y2="12"></line>
+                  <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+                  <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+                </svg>
+              </button>
+              <button type="button" class="theme-btn" data-theme-value="dark" aria-pressed="true" aria-label="Dark theme" title="Dark">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-breakdown-menu" id="breakdown-menu" hidden>
+          <div class="tab-breakdown-head">
+            <span id="breakdown-summary-label">Value by Type</span>
+            <button type="button" class="link-btn" id="breakdown-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div class="breakdown-list" id="breakdown-list"></div>
+        </div>
+      </header>
+
+      <section class="results-section" id="results-pane" role="tabpanel" aria-labelledby="tab-storage">
+        <div class="workbench-toolbar">
+          <search class="search-field">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label for="search-input" class="visually-hidden">Search</label>
+            <input id="search-input" type="search" placeholder="Search model, brand, SKU…" autocomplete="off">
+            <kbd class="keycap" aria-hidden="true">/</kbd>
+          </search>
+        </div>
+
+        <details class="tool-disclosure xy-disclosure" id="xy-details" open>
+          <summary class="tool-disclosure-summary">
+            <span id="xy-summary-label">XY Plot</span>
+          </summary>
+          <div class="disclosure-body xy-body">
+            <div class="xy-toolbar" id="xy-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="XY Plot controls" aria-controls="xy-svg">
+              <div class="xy-controls">
+                <div class="xy-pill-group" id="xy-y-pills" role="group" aria-label="Y-axis" hidden></div>
+              </div>
+              <div class="xy-legend" id="xy-legend" role="group" aria-label="Series"></div>
+            </div>
+            <div class="xy-stage" id="xy-stage">
+              <svg id="xy-svg" class="xy-svg" role="img" aria-label="XY Plot"></svg>
+              <div id="xy-tooltip" class="xy-tooltip" role="tooltip" hidden></div>
+            </div>
+            <div class="xy-selected-card" id="xy-selected-card" hidden aria-live="polite"></div>
+          </div>
+        </details>
+
+        <div class="table-card">
+          <div tabindex="0" role="region" aria-labelledby="table-caption" class="table-wrapper" id="table-wrapper">
+            <table class="price-table" id="listings-table">
+              <caption id="table-caption" class="visually-hidden">Disks sorted by price per TB</caption>
+              <thead id="table-head"></thead>
+              <tbody id="table-body">
+                <tr><td colspan="7" class="empty-cell">Loading listings…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="table-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="show-all-btn" hidden>Show all</button>
+        </div>
+
+        <details class="tool-disclosure guide-disclosure" id="guide-details">
+          <summary class="tool-disclosure-summary">
+            <span>Buying Guide</span>
+            <span class="meta-pill">CMR · RAID · Condition · ECC · Local LLM</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="guide-grid">
+              <article class="guide-card">
+                <h3>CMR vs. SMR</h3>
+                <p>Choose CMR drives (Exos, Ultrastar, Red Plus/Pro, IronWolf, MG series) for NAS and ZFS arrays. SMR drives slow down sustained writes and RAID rebuilds.</p>
+              </article>
+              <article class="guide-card">
+                <h3>RAID Usable Math</h3>
+                <p>RAID 5 / Z1 uses 1 drive for parity, RAID 6 / Z2 uses 2, and RAID 1 / 10 halves raw capacity. Account for parity overhead when comparing total $/TB.</p>
+              </article>
+              <article class="guide-card">
+                <h3>New vs. Recertified</h3>
+                <p>Factory-recertified enterprise drives typically include 2-year warranties at a much lower price per TB. Seller-refurbished drives usually carry 90-day coverage; new retail drives offer 3–5 years.</p>
+              </article>
+              <article class="guide-card">
+                <h3>RAM &amp; ECC Fit</h3>
+                <p>Desktops take UDIMM and laptops take SO-DIMM. Server RDIMM and LRDIMM kits require ECC-capable workstation or server boards and cannot mix with unbuffered modules.</p>
+              </article>
+              <article class="guide-card">
+                <h3>Local LLM VRAM &amp; $/TFLOP</h3>
+                <p>In 4-bit quantization (Q4_K_M), 70B models need ~46 GB VRAM, 30B needs ~20 GB, and 13B fits in 12 GB. Watch for passive server GPUs or SXM modules that do not fit desktop cases.</p>
+              </article>
+              <article class="guide-card">
+                <h3>Used Drive Checks</h3>
+                <p>SAS drives need a SAS HBA, not SATA motherboard ports. Storage array pulls may ship with 520-byte sectors, and some enterprise SATA drives need a Molex adapter or 3.3V pin tape (PWDIS) on older power supplies.</p>
+              </article>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <footer class="page-footer">
+        <nav class="footer-links" aria-label="Hardware indexes and feeds">
+          <a href="https://diskprices.app/">Disk</a>
+          <a href="https://diskprices.app/nas-drives">NAS CMR Drives</a>
+          <a href="https://diskprices.app/nvme-ssds">NVMe SSDs</a>
+          <a href="https://ramprices.app/">RAM</a>
+          <a href="https://ramprices.app/ddr5-ram">DDR5</a>
+          <a href="https://ramprices.app/server-ram">ECC Server RAM</a>
+          <a href="https://cpuprices.app/">CPUs</a>
+          <a href="https://cpuprices.app/am5-cpus">AM5 CPUs</a>
+          <a href="https://diskprices.app/gpus">GPUs</a>
+          <a href="https://diskprices.app/gaming-gpus">Gaming GPUs</a>
+          <a href="https://diskprices.app/ai-gpus">AI GPUs</a>
+          <a href="https://diskprices.app/low-power-gpus">Low-Power GPUs</a>
+          <a href="https://diskprices.app/rss.xml">Deals RSS</a>
+        </nav>
+        <p>
+          Prices and stock change frequently. Verify terms on the retailer's site.
+          <button type="button" class="inline-link-btn" id="footer-feeds-btn">RSS Feeds</button> ·
+          <button type="button" class="inline-link-btn" id="footer-legal-btn">Disclosures</button>.
+        </p>
+        <p class="footer-meta">
+          As an Amazon Associate I earn from qualifying purchases. · No ad trackers · Contact: <code class="email-code">diskprices@cwmoriarty.com</code>
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <div role="status" aria-live="polite" aria-atomic="true" class="visually-hidden" id="sr-status"></div>
+  <div id="col-tooltips"></div>
+
+  <dialog id="sources-dialog" class="modal modal-wide" closedby="any" aria-labelledby="sources-dialog-title">
+    <h2 id="sources-dialog-title" class="modal-title">Sources</h2>
+    <p class="modal-body">
+      Catalogs refresh automatically. Links go directly to each retailer.
+    </p>
+    <div class="dialog-toolbar">
+      <button type="button" class="btn btn-primary btn-sm" id="sync-now-btn">Refresh</button>
+      <span class="sync-status tabular" id="sync-status"></span>
+    </div>
+    <div class="sources-table-wrap">
+      <table class="sources-table">
+        <thead>
+          <tr>
+            <th>Retailer</th>
+            <th>Source</th>
+            <th>Status</th>
+            <th>Drives</th>
+            <th>RAM</th>
+            <th>CPUs</th>
+            <th>GPUs</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody id="sources-tbody"></tbody>
+      </table>
+    </div>
+    <form method="dialog" class="modal-actions">
+      <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="feeds-dialog" class="modal modal-wide" closedby="any" aria-labelledby="feeds-dialog-title">
+    <h2 id="feeds-dialog-title" class="modal-title">Deals RSS Feeds</h2>
+    <p class="modal-body">
+      Live below-median deals and price drops. Subscribe in any RSS reader, Discord bot, or automation tool.
+    </p>
+    <div class="feeds-list">
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="feed-name">All Hardware Deals</a>
+          <span class="feed-desc">Balanced top deals across Disks, RAM, CPUs, and GPUs</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/rss.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/drops.xml" target="_blank" rel="noopener noreferrer" class="feed-name">Live Price Drops</a>
+          <span class="feed-desc">Freshly detected price reductions across all categories</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/drops.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/storage.xml" target="_blank" rel="noopener noreferrer" class="feed-name">Disk Deals ($/TB)</a>
+          <span class="feed-desc">CMR NAS HDDs, M.2 NVMe SSDs, and U.2 enterprise drives</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/storage.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/ram.xml" target="_blank" rel="noopener noreferrer" class="feed-name">RAM Deals ($/GB)</a>
+          <span class="feed-desc">DDR5, DDR4, SO-DIMM, and ECC server memory kits</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/ram.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/cpus.xml" target="_blank" rel="noopener noreferrer" class="feed-name">CPU Value Deals ($/PM)</a>
+          <span class="feed-desc">Ryzen, Intel Core, EPYC, and Xeon processors</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/cpus.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/gpus.xml" target="_blank" rel="noopener noreferrer" class="feed-name">GPU Value Deals ($/G3D &amp; $/VRAM)</a>
+          <span class="feed-desc">GeForce RTX, Radeon RX, workstation, and AI GPUs</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/gpus.xml">Copy URL</button>
+      </div>
+      <div class="feed-row">
+        <div class="feed-row-info">
+          <a href="/feeds/deals.json" target="_blank" rel="noopener noreferrer" class="feed-name">JSON Feed 1.1</a>
+          <span class="feed-desc">Machine-readable JSON feed for bots and scripts</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-copy-feed="https://diskprices.app/feeds/deals.json">Copy URL</button>
+      </div>
+    </div>
+    <form method="dialog" class="modal-actions">
+      <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="legal-dialog" class="modal modal-wide" closedby="any" aria-labelledby="legal-dialog-title">
+    <h2 id="legal-dialog-title" class="modal-title">Disclosures</h2>
+    <div class="legal-stack">
+      <section>
+        <h3>Pricing</h3>
+        <p>Prices, specs, and stock are pulled automatically and change often. Verify final terms on the retailer's page before buying.</p>
+      </section>
+      <section>
+        <h3>Trademarks</h3>
+        <p><strong>diskprices.app</strong> is independent. All brands and trademarks belong to their owners.</p>
+      </section>
+      <section>
+        <h3>Affiliates</h3>
+        <p>As an Amazon Associate I earn from qualifying purchases. Outbound links to Amazon, Newegg, Best Buy, B&amp;H, Adorama, Walmart, and eBay may earn a commission at no extra cost to you. Sorting is strictly by price.</p>
+      </section>
+      <section>
+        <h3>Privacy</h3>
+        <p>No ad cookies or personal tracking. Theme and saved items stay in browser <code>localStorage</code>.</p>
+      </section>
+      <section>
+        <h3>Shortcuts</h3>
+        <p><kbd class="inline-kbd">/</kbd> search · <kbd class="inline-kbd">Esc</kbd> clear · <kbd class="inline-kbd">1</kbd> Disk · <kbd class="inline-kbd">2</kbd> RAM · <kbd class="inline-kbd">3</kbd> CPUs · <kbd class="inline-kbd">4</kbd> GPUs · <kbd class="inline-kbd">c</kbd> compare · <kbd class="inline-kbd">?</kbd> help.</p>
+      </section>
+      <section>
+        <h3>Retailers</h3>
+        <p>To add a feed or opt out, email <code class="email-code">diskprices@cwmoriarty.com</code>.</p>
+      </section>
+    </div>
+    <form method="dialog" class="modal-actions">
+      <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <div class="compare-dock" id="compare-dock" hidden aria-live="polite">
+    <span class="compare-dock-count tabular" id="compare-dock-count">0 pinned</span>
+    <button type="button" class="btn btn-primary btn-xs" id="open-compare-btn">Compare</button>
+    <button type="button" class="btn btn-secondary btn-xs" id="clear-compare-btn">Clear</button>
+  </div>
+
+  <dialog id="compare-dialog" class="modal modal-xl" closedby="any" aria-labelledby="compare-dialog-title">
+    <h2 id="compare-dialog-title" class="modal-title">Compare</h2>
+    <p class="modal-body">Lowest unit price highlighted.</p>
+    <div class="compare-grid" id="compare-grid"></div>
+    <form method="dialog" class="modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy-compare-md-btn">Copy Markdown</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="modal-clear-compare-btn">Clear</button>
+      <button value="close" class="btn btn-secondary btn-sm" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <div class="libleft">
+    <div class="libleft-brand">👨‍💻 <a href="https://cwmoriarty.com">cwmoriarty.com</a></div>
+    <a class="libleft-updated" href="https://github.com/cwmoriarty/diskprices/commit/72972e802e4634dcbb34f4c9f402a413f58ab176" target="_blank" rel="noopener noreferrer"><span>Updated</span><span class="tabular">2026-12-14 01:24</span></a>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

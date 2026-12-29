@@ -1,0 +1,13 @@
+.env
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/kv-seed.json
+firebase-debug.log
+firebase-debug.*.log
+.firebase/
+node_modules/
+functions/node_modules/
+cloudflare/node_modules/
+cloudflare/.cloudflare/
+.DS_Store
