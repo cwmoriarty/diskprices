@@ -4215,7 +4215,22 @@ async function boot() {
     const td = document.createElement('td');
     td.colSpan = getActiveColumns().length + 1;
     td.className = 'empty-cell';
-    td.textContent = `Failed to load listings: ${err.message}`;
+    const msg = document.createTextNode(`Failed to load listings (${err.message}). `);
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-secondary btn-xs';
+    retryBtn.textContent = 'Retry';
+    retryBtn.addEventListener('click', () => {
+      retryBtn.disabled = true;
+      retryBtn.textContent = 'Retrying…';
+      loadCategoryData(state.category, { skipCache: true })
+        .then(() => applyAndRender())
+        .catch(() => {
+          retryBtn.disabled = false;
+          retryBtn.textContent = 'Retry';
+        });
+    });
+    td.append(msg, retryBtn);
     tr.append(td);
     els.tableBody.append(tr);
   }

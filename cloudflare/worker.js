@@ -27,16 +27,19 @@ function etagMatches(inm, etag) {
 
 async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, contentType = "application/json; charset=utf-8", extraHeaders = {}, fallbackText = null }) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = cache ? new Request(request.url, { method: "GET" }) : null;
+  const reqUrl = new URL(request.url);
+  // Strip marketing/tracking query params (utm_*, fbclid, etc.) so traffic spikes share one PoP cache entry
+  const normUrl = new URL(reqUrl.pathname, reqUrl.origin).toString();
+  const cacheKey = cache ? new Request(normUrl, { method: "GET" }) : null;
 
-  if (cache && cacheKey && request.method === "GET") {
+  if (cache && cacheKey && (request.method === "GET" || request.method === "HEAD")) {
     const hit = await cache.match(cacheKey);
     if (hit) {
       const etag = hit.headers.get("ETag");
       if (etagMatches(request.headers.get("If-None-Match"), etag)) {
         return new Response(null, { status: 304, headers: hit.headers });
       }
-      return hit;
+      return request.method === "HEAD" ? new Response(null, { status: 200, headers: hit.headers }) : hit;
     }
   }
 
@@ -61,7 +64,28 @@ async function serveEdgeCachedKv(request, env, ctx, { kvKey, cacheControl, conte
   }
 
   const fullResp = new Response(body, { status: 200, headers });
-  if (cache && cacheKey && raw !== null && request.method === "GET") {
+  if (cache && cacheKey && raw !== null) {
+    ctx?.waitUntil?.(cache.put(cacheKey, fullResp.clone()));
+  }
+  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : fullResp;
+}
+
+async function serveEdgeCachedResponse(request, ctx, { cacheUrl, cacheControl, contentType, build }) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = cache ? new Request(cacheUrl, { method: "GET" }) : null;
+  if (cache && cacheKey && (request.method === "GET" || request.method === "HEAD")) {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      return request.method === "HEAD" ? new Response(null, { status: hit.status, headers: hit.headers }) : hit;
+    }
+  }
+  const body = await build();
+  const headers = securityHeaders({
+    "Content-Type": contentType,
+    "Cache-Control": cacheControl,
+  });
+  const fullResp = new Response(body, { status: 200, headers });
+  if (cache && cacheKey) {
     ctx?.waitUntil?.(cache.put(cacheKey, fullResp.clone()));
   }
   return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : fullResp;
@@ -672,22 +696,35 @@ export default {
         price: Number.isFinite(Number(body?.price)) ? Number(body.price) : null,
         at: now,
       };
-      const [prevLog, prevCounts] = await Promise.all([
-        env.CATALOG_KV.get("reports:log", "json"),
-        env.CATALOG_KV.get("reports:counts", "json"),
-      ]);
-      const nextLog = [entry, ...(Array.isArray(prevLog) ? prevLog : [])].slice(0, 250);
-      const nextCounts = prevCounts && typeof prevCounts === "object" ? { ...prevCounts } : {};
-      const cur = nextCounts[id] || { count: 0, reasons: {}, title: entry.title, retailer: entry.retailer, category, price: entry.price };
-      cur.count += 1;
-      cur.reasons[reason] = (cur.reasons[reason] || 0) + 1;
-      cur.lastAt = now;
-      nextCounts[id] = cur;
-      await Promise.all([
-        env.CATALOG_KV.put("reports:log", JSON.stringify(nextLog)),
-        env.CATALOG_KV.put("reports:counts", JSON.stringify(nextCounts)),
-      ]);
-      return jsonResponse({ ok: true, count: cur.count }, 200, { "Cache-Control": "no-store" });
+      // Coalesce burst writes per listing (Cloudflare KV allows ~1 write/sec per key)
+      if (edgeCache) {
+        const writeLockReq = new Request("https://rate.internal/report/kv-write-lock");
+        if (await edgeCache.match(writeLockReq)) {
+          return jsonResponse({ ok: true, queued: true }, 202, { "Cache-Control": "no-store" });
+        }
+        ctx?.waitUntil?.(edgeCache.put(writeLockReq, new Response("1", { headers: { "Cache-Control": "max-age=3" } })));
+      }
+      try {
+        const [prevLog, prevCounts] = await Promise.all([
+          env.CATALOG_KV.get("reports:log", "json"),
+          env.CATALOG_KV.get("reports:counts", "json"),
+        ]);
+        const nextLog = [entry, ...(Array.isArray(prevLog) ? prevLog : [])].slice(0, 250);
+        const nextCounts = prevCounts && typeof prevCounts === "object" ? { ...prevCounts } : {};
+        const cur = nextCounts[id] || { count: 0, reasons: {}, title: entry.title, retailer: entry.retailer, category, price: entry.price };
+        cur.count += 1;
+        cur.reasons[reason] = (cur.reasons[reason] || 0) + 1;
+        cur.lastAt = now;
+        nextCounts[id] = cur;
+        await Promise.all([
+          env.CATALOG_KV.put("reports:log", JSON.stringify(nextLog)),
+          env.CATALOG_KV.put("reports:counts", JSON.stringify(nextCounts)),
+        ]);
+        return jsonResponse({ ok: true, count: cur.count }, 200, { "Cache-Control": "no-store" });
+      } catch (err) {
+        console.error(JSON.stringify({ event: "report_kv_error", error: String(err) }));
+        return jsonResponse({ ok: true, queued: true }, 202, { "Cache-Control": "no-store" });
+      }
     }
 
     // Authenticated report log inspection
@@ -737,16 +774,16 @@ export default {
       );
     }
 
-    // Dynamic host-aware XML Sitemap & robots.txt
+    // Dynamic host-aware XML Sitemap & robots.txt (edge-cached to protect KV under crawler bursts)
     if (url.pathname === "/sitemap.xml") {
-      const src = env.CATALOG_KV ? await env.CATALOG_KV.get("catalog:sources", "json") : null;
-      const xml = buildSitemapXml(src?.generatedAt || new Date().toISOString(), url.hostname);
-      return new Response(request.method === "HEAD" ? null : xml, {
-        status: 200,
-        headers: securityHeaders({
-          "Content-Type": "application/xml; charset=utf-8",
-          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-        }),
+      return serveEdgeCachedResponse(request, ctx, {
+        cacheUrl: new URL("/sitemap.xml", `https://${url.hostname}`).toString(),
+        cacheControl: "public, max-age=3600, stale-while-revalidate=86400",
+        contentType: "application/xml; charset=utf-8",
+        build: async () => {
+          const src = env.CATALOG_KV ? await env.CATALOG_KV.get("catalog:sources", "json") : null;
+          return buildSitemapXml(src?.generatedAt || new Date().toISOString(), url.hostname);
+        },
       });
     }
 
@@ -772,24 +809,26 @@ export default {
           : rawCat === "gpus"
             ? "gpu"
             : defaultCat;
-      const doc = await env.CATALOG_KV.get(`catalog:${cat}`, "json");
-      const xml = buildFilteredRssXml(doc?.items || [], {
-        category: cat,
-        params: url.searchParams,
-        host: url.hostname,
-        affiliateConfig: extractPublicAffiliateConfig(env),
-        generatedAt: doc?.generatedAt || new Date().toISOString(),
-      });
-      return new Response(request.method === "HEAD" ? null : xml, {
-        status: 200,
-        headers: securityHeaders({
-          "Content-Type": "application/rss+xml; charset=utf-8",
-          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
-        }),
+      const sortedParams = new URLSearchParams([...url.searchParams.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+      const cacheUrl = new URL(`/feeds/filter.xml?${sortedParams.toString()}`, `https://${url.hostname}`).toString();
+      return serveEdgeCachedResponse(request, ctx, {
+        cacheUrl,
+        cacheControl: "public, max-age=600, s-maxage=900, stale-while-revalidate=3600",
+        contentType: "application/rss+xml; charset=utf-8",
+        build: async () => {
+          const doc = await env.CATALOG_KV.get(`catalog:${cat}`, "json");
+          return buildFilteredRssXml(doc?.items || [], {
+            category: cat,
+            params: url.searchParams,
+            host: url.hostname,
+            affiliateConfig: extractPublicAffiliateConfig(env),
+            generatedAt: doc?.generatedAt || new Date().toISOString(),
+          });
+        },
       });
     }
 
-    // Live Deals RSS 2.0 & JSON Feed 1.1 endpoints
+    // Live Deals RSS 2.0 & JSON Feed 1.1 endpoints (edge-cached so RSS readers and bots never hammer KV)
     const RSS_SCOPES = {
       "/rss.xml": "all",
       "/deals.xml": "all",
@@ -802,71 +841,66 @@ export default {
     };
     if (env.CATALOG_KV && (url.pathname in RSS_SCOPES || url.pathname === "/feeds/deals.json")) {
       const scope = RSS_SCOPES[url.pathname] || "all";
-      const needAll = scope === "all" || scope === "drops";
-      const [storageDoc, ramDoc, cpuDoc, gpuDoc] = await Promise.all([
-        needAll || scope === "storage" ? env.CATALOG_KV.get("catalog:storage", "json") : null,
-        needAll || scope === "ram" ? env.CATALOG_KV.get("catalog:ram", "json") : null,
-        needAll || scope === "cpu" ? env.CATALOG_KV.get("catalog:cpu", "json") : null,
-        needAll || scope === "gpu" ? env.CATALOG_KV.get("catalog:gpu", "json") : null,
-      ]);
-      const catalogs = {
-        storage: storageDoc?.items || [],
-        ram: ramDoc?.items || [],
-        cpu: cpuDoc?.items || [],
-        gpu: gpuDoc?.items || [],
-      };
-      const generatedAt = storageDoc?.generatedAt || ramDoc?.generatedAt || cpuDoc?.generatedAt || gpuDoc?.generatedAt || new Date().toISOString();
-      const affiliateConfig = extractPublicAffiliateConfig(env);
-
-      if (url.pathname === "/feeds/deals.json") {
-        const feed = buildJsonFeed(catalogs, { scope: "all", affiliateConfig, generatedAt });
-        return new Response(request.method === "HEAD" ? null : JSON.stringify(feed, null, 2), {
-          status: 200,
-          headers: securityHeaders({
-            "Content-Type": "application/feed+json; charset=utf-8",
-            "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
-          }),
-        });
-      }
-
-      const xml = buildRssXml(catalogs, { scope, affiliateConfig, generatedAt });
-      return new Response(request.method === "HEAD" ? null : xml, {
-        status: 200,
-        headers: securityHeaders({
-          "Content-Type": "application/rss+xml; charset=utf-8",
-          "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
-        }),
+      const isJsonFeed = url.pathname === "/feeds/deals.json";
+      return serveEdgeCachedResponse(request, ctx, {
+        cacheUrl: new URL(url.pathname, `https://${url.hostname}`).toString(),
+        cacheControl: "public, max-age=600, s-maxage=900, stale-while-revalidate=3600",
+        contentType: isJsonFeed ? "application/feed+json; charset=utf-8" : "application/rss+xml; charset=utf-8",
+        build: async () => {
+          const needAll = scope === "all" || scope === "drops";
+          const [storageDoc, ramDoc, cpuDoc, gpuDoc] = await Promise.all([
+            needAll || scope === "storage" ? env.CATALOG_KV.get("catalog:storage", "json") : null,
+            needAll || scope === "ram" ? env.CATALOG_KV.get("catalog:ram", "json") : null,
+            needAll || scope === "cpu" ? env.CATALOG_KV.get("catalog:cpu", "json") : null,
+            needAll || scope === "gpu" ? env.CATALOG_KV.get("catalog:gpu", "json") : null,
+          ]);
+          const catalogs = {
+            storage: storageDoc?.items || [],
+            ram: ramDoc?.items || [],
+            cpu: cpuDoc?.items || [],
+            gpu: gpuDoc?.items || [],
+          };
+          const generatedAt = storageDoc?.generatedAt || ramDoc?.generatedAt || cpuDoc?.generatedAt || gpuDoc?.generatedAt || new Date().toISOString();
+          const affiliateConfig = extractPublicAffiliateConfig(env);
+          if (isJsonFeed) {
+            return JSON.stringify(buildJsonFeed(catalogs, { scope: "all", affiliateConfig, generatedAt }), null, 2);
+          }
+          return buildRssXml(catalogs, { scope, affiliateConfig, generatedAt });
+        },
       });
     }
 
-    // Live KV-backed catalog APIs with fallback to Firebase Hosting static snapshots
+    // Live KV-backed catalog APIs
     if (env.CATALOG_KV && url.pathname === "/api/health") {
-      const src = await env.CATALOG_KV.get("catalog:sources", "json");
-      let counts = src?.counts;
-      if (!counts) {
-        const [storage, ram, cpu, gpu] = await Promise.all([
-          env.CATALOG_KV.get("catalog:storage", "json"),
-          env.CATALOG_KV.get("catalog:ram", "json"),
-          env.CATALOG_KV.get("catalog:cpu", "json"),
-          env.CATALOG_KV.get("catalog:gpu", "json"),
-        ]);
-        counts = {
-          storage: storage?.count ?? 0,
-          ram: ram?.count ?? 0,
-          cpu: cpu?.count ?? 0,
-          gpu: gpu?.count ?? 0,
-        };
-      }
-      return jsonResponse(
-        {
-          ok: true,
-          source: src ? "cloudflare-kv" : "firebase-fallback",
-          generatedAt: src?.generatedAt || null,
-          counts,
+      return serveEdgeCachedResponse(request, ctx, {
+        cacheUrl: new URL("/api/health", `https://${url.hostname}`).toString(),
+        cacheControl: "public, max-age=60, stale-while-revalidate=300",
+        contentType: "application/json; charset=utf-8",
+        build: async () => {
+          const src = await env.CATALOG_KV.get("catalog:sources", "json");
+          let counts = src?.counts;
+          if (!counts) {
+            const [storage, ram, cpu, gpu] = await Promise.all([
+              env.CATALOG_KV.get("catalog:storage", "json"),
+              env.CATALOG_KV.get("catalog:ram", "json"),
+              env.CATALOG_KV.get("catalog:cpu", "json"),
+              env.CATALOG_KV.get("catalog:gpu", "json"),
+            ]);
+            counts = {
+              storage: storage?.count ?? 0,
+              ram: ram?.count ?? 0,
+              cpu: cpu?.count ?? 0,
+              gpu: gpu?.count ?? 0,
+            };
+          }
+          return JSON.stringify({
+            ok: true,
+            source: src ? "cloudflare-kv" : "empty",
+            generatedAt: src?.generatedAt || null,
+            counts,
+          });
         },
-        200,
-        { "Cache-Control": "no-cache" }
-      );
+      });
     }
 
     // Ultra-compact columnar catalog endpoint for sub-100ms browser loads (Edge-cached + ETag 304)
@@ -880,14 +914,13 @@ export default {
       const cat = url.pathname.slice("/api/fast/".length);
       const fastResp = await serveEdgeCachedKv(request, env, ctx, {
         kvKey: `fast:${cat}`,
-        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        cacheControl: "public, max-age=600, s-maxage=900, stale-while-revalidate=7200",
         extraHeaders: { "X-Catalog-Source": "cloudflare-kv-fast" },
       });
       if (fastResp) return fastResp;
-      // Graceful fallback to standard catalog before first fast:* sync
       const stdResp = await serveEdgeCachedKv(request, env, ctx, {
         kvKey: `catalog:${cat}`,
-        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        cacheControl: "public, max-age=600, s-maxage=900, stale-while-revalidate=7200",
         extraHeaders: { "X-Catalog-Source": "cloudflare-kv" },
       });
       if (stdResp) return stdResp;
@@ -912,7 +945,7 @@ export default {
               : "catalog:storage";
       const resp = await serveEdgeCachedKv(request, env, ctx, {
         kvKey: key,
-        cacheControl: "public, max-age=300, stale-while-revalidate=3600",
+        cacheControl: "public, max-age=600, s-maxage=900, stale-while-revalidate=7200",
         extraHeaders: { "X-Catalog-Source": "cloudflare-kv" },
       });
       if (resp) return resp;

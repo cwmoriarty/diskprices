@@ -8,6 +8,7 @@ const RAM_REJECT_RE = new RegExp([
   '\\b(graphics\\s+card|rtx\\s*\\d+|rx\\s*\\d+|heatsink\\s+only|dummy\\s+ram|light\\s+enhancement\\s+kit|blank\\s+dimm|filler)\\b',
   '\\b(enclosure|caddy|adapter|cable|hub|charger|cooler|fan|case|bag)\\b',
   '\\b(optane\\s+persistent|persistent\\s+memory|dcpmm|nma1xxd)\\b',
+  '\\b(mixed\\s+lot|assorted\\s+lot|for\\s+parts|not\\s+working|broken|untested|defective)\\b',
 ].join('|'), 'i');
 
 export const RAM_TYPES = [

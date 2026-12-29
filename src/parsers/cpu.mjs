@@ -8,6 +8,8 @@ const REJECT_CPU_RE = new RegExp([
   '\\b(1u\\s*server|2u\\s*server|4u\\s*server|rack\\s*server|tower\\s*server|poweredge\\s+r\\d|proliant\\s+dl\\d)\\b',
   '\\b(rtx\\s*\\d{4}|rx\\s*\\d{4}|geforce|radeon\\s+rx|graphics\\s*card|gpu|ssd|hdd|nvme|rdimm|lrdimm|udimm|so-?dimm)\\b',
   '\\b(bundle|combo|kit\\s*with|w\\/\\s*motherboard|with\\s+motherboard|liquid\\s*cooler|idrac|cable|adapter|mixed\\s+models?|assorted\\s+cpus?)\\b',
+  '\\b(engineering\\s*sample|qualification\\s*sample|intel\\s+confidential|for\\s+parts|not\\s+working|broken|untested|bent\\s+pins?)\\b',
+  '\\b(?:xeon|epyc|ryzen|core)\\b.*\\b(?:es|qs)\\b',
 ].join('|'), 'i');
 
 const CPU_SIGNAL_RE = /\b(ryzen|epyc|threadripper|xeon|core\s+(?:ultra|i[3579])|pentium\s+gold|celeron\s+g\d|processor|cpu)\b/i;
