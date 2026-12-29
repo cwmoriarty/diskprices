@@ -588,7 +588,17 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
+  min-block-size: 54px;
+  align-content: flex-start;
 }
+
+#interface-list { min-block-size: 108px; }
+#disk-type-groups { min-block-size: 132px; }
+#ram-type-list { min-block-size: 28px; }
+#ram-ff-list { min-block-size: 108px; }
+#cpu-socket-groups { min-block-size: 170px; }
+#gpu-tier-list { min-block-size: 82px; }
+#condition-list { min-block-size: 56px; }
 
 .preset-chip {
   appearance: none;
