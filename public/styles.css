@@ -593,7 +593,8 @@ body {
 }
 
 #interface-list { min-block-size: 108px; }
-#disk-type-groups { min-block-size: 132px; }
+.price-quick-checks { min-block-size: 61px; align-content: flex-start; }
+#disk-type-groups { min-block-size: 170px; }
 #ram-type-list { min-block-size: 28px; }
 #ram-ff-list { min-block-size: 108px; }
 #cpu-socket-groups { min-block-size: 170px; }
