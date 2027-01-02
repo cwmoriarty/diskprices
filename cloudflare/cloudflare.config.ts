@@ -23,9 +23,17 @@ export default defineConfig({
     env: {
       CATALOG_KV: bindings.kv({ id: "0c513c1802164358ab10684302c82f02" }),
       ASSETS: bindings.assets(),
+      REPORT_LIMITER: bindings.rateLimit({
+        namespace: "1001",
+        simple: {
+          limit: 10,
+          period: 60,
+        },
+      }),
     },
     observability: {
       enabled: true,
+      redactQueryString: true,
       traces: {
         enabled: true,
       },

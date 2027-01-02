@@ -10,7 +10,54 @@ import { encodeFastCatalog } from "../public/fast-catalog.mjs";
 import { isSupportedListing } from "../public/planner.mjs";
 
 const MAX_REPORT_BODY_BYTES = 4096;
+const MAX_FILTER_FEED_QUERY_BYTES = 512;
+const MAX_REPORT_COUNT_KEYS = 500;
+const PROD_REPORT_HOSTS = new Set([
+  "diskprices.app",
+  "www.diskprices.app",
+  "ramprices.app",
+  "www.ramprices.app",
+  "cpuprices.app",
+  "www.cpuprices.app",
+]);
 const CSP_HEADER = "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+
+async function readBoundedText(request, maxBytes) {
+  const clHeader = Number(request.headers.get("Content-Length") || 0);
+  if (Number.isFinite(clHeader) && clHeader > maxBytes) {
+    return { ok: false, status: 413, error: "Payload too large" };
+  }
+  if (!request.body) {
+    const raw = await request.text();
+    if (raw.length > maxBytes) return { ok: false, status: 413, error: "Payload too large" };
+    return { ok: true, text: raw };
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || !value.byteLength) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false, status: 413, error: "Payload too large" };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+}
 
 function injectFastPreload(html, category) {
   if (!html || !category) return html;
@@ -614,7 +661,7 @@ export default {
       }
       return new Response("Method Not Allowed", {
         status: 405,
-        headers: { Allow: "GET, POST" },
+        headers: securityHeaders({ Allow: "GET, POST", "Cache-Control": "no-store" }),
       });
     }
 
@@ -623,38 +670,44 @@ export default {
       if (!env.CATALOG_KV) {
         return jsonResponse({ error: "Storage unavailable" }, 503, { "Cache-Control": "no-store" });
       }
-      const ALLOWED_REPORT_HOSTS = new Set([
-        "diskprices.app",
-        "www.diskprices.app",
-        "ramprices.app",
-        "www.ramprices.app",
-        "cpuprices.app",
-        "www.cpuprices.app",
-        "localhost",
-        "127.0.0.1",
-      ]);
+      const isLocalDev = url.hostname === "localhost" || url.hostname === "127.0.0.1";
       const originHdr = request.headers.get("Origin");
+      const secFetchSite = request.headers.get("Sec-Fetch-Site") || "";
       if (originHdr) {
         try {
           const oh = new URL(originHdr).hostname.toLowerCase();
-          if (!ALLOWED_REPORT_HOSTS.has(oh)) {
+          const allowed = PROD_REPORT_HOSTS.has(oh) || (isLocalDev && (oh === "localhost" || oh === "127.0.0.1"));
+          if (!allowed) {
             return jsonResponse({ error: "Forbidden origin" }, 403, { "Cache-Control": "no-store" });
           }
         } catch {
           return jsonResponse({ error: "Invalid origin" }, 403, { "Cache-Control": "no-store" });
         }
+      } else if (secFetchSite !== "same-origin") {
+        return jsonResponse({ error: "Origin required" }, 403, { "Cache-Control": "no-store" });
       }
-      const clHeader = Number(request.headers.get("Content-Length") || 0);
-      if (Number.isFinite(clHeader) && clHeader > MAX_REPORT_BODY_BYTES) {
-        return jsonResponse({ error: "Payload too large" }, 413, { "Cache-Control": "no-store" });
+      const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
+      if (!contentType.includes("application/json")) {
+        return jsonResponse({ error: "Expected application/json" }, 415, { "Cache-Control": "no-store" });
+      }
+      const clientIp = (request.headers.get("CF-Connecting-IP") || "unknown").replace(/[^a-fA-F0-9:.]/g, "").slice(0, 64);
+      if (env.REPORT_LIMITER) {
+        try {
+          const { success } = await env.REPORT_LIMITER.limit({ key: `report:${clientIp}` });
+          if (!success) {
+            return jsonResponse({ error: "Too many reports, try again later" }, 429, { "Cache-Control": "no-store", "Retry-After": "60" });
+          }
+        } catch {
+          // Fall through to caches.default limiter if binding unavailable in local dev
+        }
+      }
+      const rawRead = await readBoundedText(request, MAX_REPORT_BODY_BYTES);
+      if (!rawRead.ok) {
+        return jsonResponse({ error: rawRead.error }, rawRead.status, { "Cache-Control": "no-store" });
       }
       let body = null;
       try {
-        const rawText = await request.text();
-        if (rawText.length > MAX_REPORT_BODY_BYTES) {
-          return jsonResponse({ error: "Payload too large" }, 413, { "Cache-Control": "no-store" });
-        }
-        body = JSON.parse(rawText);
+        body = JSON.parse(rawRead.text);
       } catch {
         return jsonResponse({ error: "Invalid JSON" }, 400, { "Cache-Control": "no-store" });
       }
@@ -666,7 +719,6 @@ export default {
       if (!id || !VALID_REASONS.has(reason)) {
         return jsonResponse({ error: "Missing or invalid listing id / reason" }, 400, { "Cache-Control": "no-store" });
       }
-      const clientIp = (request.headers.get("CF-Connecting-IP") || "unknown").replace(/[^a-fA-F0-9:.]/g, "").slice(0, 64);
       const edgeCache = typeof caches !== "undefined" ? caches.default : null;
       if (edgeCache) {
         const dedupeReq = new Request(`https://rate.internal/report/dedupe/${encodeURIComponent(clientIp)}/${encodeURIComponent(id)}`);
@@ -716,9 +768,18 @@ export default {
         cur.reasons[reason] = (cur.reasons[reason] || 0) + 1;
         cur.lastAt = now;
         nextCounts[id] = cur;
+        // Bound reports:counts map so KV value cannot grow indefinitely
+        const countEntries = Object.entries(nextCounts);
+        const boundedCounts = countEntries.length > MAX_REPORT_COUNT_KEYS
+          ? Object.fromEntries(
+              countEntries
+                .sort((a, b) => Date.parse(b[1]?.lastAt || 0) - Date.parse(a[1]?.lastAt || 0))
+                .slice(0, MAX_REPORT_COUNT_KEYS)
+            )
+          : nextCounts;
         await Promise.all([
           env.CATALOG_KV.put("reports:log", JSON.stringify(nextLog)),
-          env.CATALOG_KV.put("reports:counts", JSON.stringify(nextCounts)),
+          env.CATALOG_KV.put("reports:counts", JSON.stringify(boundedCounts)),
         ]);
         return jsonResponse({ ok: true, count: cur.count }, 200, { "Cache-Control": "no-store" });
       } catch (err) {
@@ -762,7 +823,7 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method Not Allowed", {
         status: 405,
-        headers: { Allow: "GET, HEAD" },
+        headers: securityHeaders({ Allow: "GET, HEAD", "Cache-Control": "no-store" }),
       });
     }
 
@@ -800,6 +861,12 @@ export default {
 
     // Filter-scoped RSS 2.0 feed (/feeds/filter.xml?c=storage&min_cap=16&cmr=1&drops=1...)
     if (env.CATALOG_KV && url.pathname === "/feeds/filter.xml") {
+      if (url.search.length > MAX_FILTER_FEED_QUERY_BYTES) {
+        return new Response("Query string too long", {
+          status: 400,
+          headers: securityHeaders({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }),
+        });
+      }
       const rawCat = (url.searchParams.get("c") || url.searchParams.get("category") || "").toLowerCase();
       const defaultCat = url.hostname === "ramprices.app" ? "ram" : url.hostname === "cpuprices.app" ? "cpu" : "storage";
       const cat = rawCat === "ram" || rawCat === "cpu" || rawCat === "gpu" || rawCat === "storage"
