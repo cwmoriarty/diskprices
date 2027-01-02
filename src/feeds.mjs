@@ -186,6 +186,15 @@ const FEED_META = {
   },
 };
 
+function safeHttpUrl(rawUrl, fallback = '') {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return fallback;
+}
+
 function buildDealEntry(entry, affiliateCfg, generatedAt) {
   const { item, cat, discountPct, dropAmt } = entry;
   const unitText = formatUnitMetric(item);
@@ -197,11 +206,13 @@ function buildDealEntry(entry, affiliateCfg, generatedAt) {
       : 'Top value';
 
   const title = `[${badge}] ${unitText} · ${item.title} — ${priceText} (${item.retailer_name})`;
-  const primary = decorateOutboundListingUrl(item, affiliateCfg, { placement: 'rss' });
-  const checks = buildRetailerCheckLinks(item, cat, affiliateCfg, { placement: 'rss' });
-  const amzCheck = checks.find((c) => c.id === 'amazon');
-  const specs = formatSpecsLine(item);
   const pageLink = categoryPageUrl(cat);
+  const primary = decorateOutboundListingUrl(item, affiliateCfg, { placement: 'rss' });
+  const primaryUrl = safeHttpUrl(primary.url, pageLink);
+  const checks = buildRetailerCheckLinks(item, cat, affiliateCfg, { placement: 'rss' });
+  const rawAmzCheck = checks.find((c) => c.id === 'amazon');
+  const amzUrl = rawAmzCheck ? safeHttpUrl(rawAmzCheck.url, '') : '';
+  const specs = formatSpecsLine(item);
   const pubIso = item.updated_at || generatedAt || new Date().toISOString();
 
   // Stable GUID keyed by listing ID + whole-dollar price so RSS clients only re-alert on genuine price changes
@@ -210,13 +221,13 @@ function buildDealEntry(entry, affiliateCfg, generatedAt) {
   const summaryHtml = [
     `<p><strong>${escapeXml(unitText)}</strong> — <strong>${escapeXml(priceText)}</strong>${dropAmt >= 1 ? ` (down from ${escapeXml(fmtMoney(item.prev_price, item.currency))})` : ''}${discountPct >= 10 ? ` · ${discountPct}% below peer median` : ''}.</p>`,
     `<p>${escapeXml(specs)}</p>`,
-    `<p><a href="${escapeXml(primary.url)}">View listing at ${escapeXml(item.retailer_name)}</a>${amzCheck ? ` · <a href="${escapeXml(amzCheck.url)}">Check price on Amazon</a>` : ''} · <a href="${escapeXml(pageLink)}">Compare on diskprices.app</a></p>`,
+    `<p><a href="${escapeXml(primaryUrl)}">View listing at ${escapeXml(item.retailer_name)}</a>${amzUrl ? ` · <a href="${escapeXml(amzUrl)}">Check price on Amazon</a>` : ''} · <a href="${escapeXml(pageLink)}">Compare on diskprices.app</a></p>`,
   ].join('');
 
   return {
     guid,
     title,
-    link: primary.url,
+    link: primaryUrl,
     pageLink,
     category: cat,
     pubIso,

@@ -253,6 +253,16 @@ function summarizeLowest(items, category) {
   return '';
 }
 
+function isValidHttpUrl(val) {
+  if (!val || typeof val !== 'string') return false;
+  try {
+    const u = new URL(val.trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function isValidHttpsUrl(val) {
   if (!val || typeof val !== 'string') return false;
   const s = val.trim();
@@ -345,7 +355,7 @@ export function buildRouteSeoMetadata(route, { items = [], totalCatalogCount = 0
             : item.condition === 'used'
               ? 'https://schema.org/UsedCondition'
               : 'https://schema.org/RefurbishedCondition',
-          url: item.url,
+          ...(isValidHttpUrl(item.url) ? { url: item.url.trim() } : {}),
           seller: { '@type': 'Organization', name: item.retailer_name },
           shippingDetails: {
             '@type': 'OfferShippingDetails',
@@ -451,24 +461,24 @@ export function injectSeoIntoHtml(html, seo) {
   const escAlt = escapeHtmlAttr(seo.ogAlt);
 
   let out = html
-    .replace(/<title>[^<]*<\/title>/i, `<title>${escTitle}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${escDesc}">`)
-    .replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${escCanon}">`)
-    .replace(/<meta property="og:title" content="[^"]*">/i, `<meta property="og:title" content="${escTitle}">`)
-    .replace(/<meta property="og:description" content="[^"]*">/i, `<meta property="og:description" content="${escDesc}">`)
-    .replace(/<meta property="og:url" content="[^"]*">/i, `<meta property="og:url" content="${escCanon}">`)
-    .replace(/<meta property="og:image" content="[^"]*">/i, `<meta property="og:image" content="${escImg}">`)
-    .replace(/<meta property="og:image:alt" content="[^"]*">/i, `<meta property="og:image:alt" content="${escAlt}">`)
-    .replace(/<meta name="twitter:title" content="[^"]*">/i, `<meta name="twitter:title" content="${escTitle}">`)
-    .replace(/<meta name="twitter:description" content="[^"]*">/i, `<meta name="twitter:description" content="${escDesc}">`)
-    .replace(/<meta name="twitter:image" content="[^"]*">/i, `<meta name="twitter:image" content="${escImg}">`)
-    .replace(/<meta name="twitter:image:alt" content="[^"]*">/i, `<meta name="twitter:image:alt" content="${escAlt}">`);
+    .replace(/<title>[^<]*<\/title>/i, () => `<title>${escTitle}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/i, () => `<meta name="description" content="${escDesc}">`)
+    .replace(/<link rel="canonical" href="[^"]*">/i, () => `<link rel="canonical" href="${escCanon}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/i, () => `<meta property="og:title" content="${escTitle}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/i, () => `<meta property="og:description" content="${escDesc}">`)
+    .replace(/<meta property="og:url" content="[^"]*">/i, () => `<meta property="og:url" content="${escCanon}">`)
+    .replace(/<meta property="og:image" content="[^"]*">/i, () => `<meta property="og:image" content="${escImg}">`)
+    .replace(/<meta property="og:image:alt" content="[^"]*">/i, () => `<meta property="og:image:alt" content="${escAlt}">`)
+    .replace(/<meta name="twitter:title" content="[^"]*">/i, () => `<meta name="twitter:title" content="${escTitle}">`)
+    .replace(/<meta name="twitter:description" content="[^"]*">/i, () => `<meta name="twitter:description" content="${escDesc}">`)
+    .replace(/<meta name="twitter:image" content="[^"]*">/i, () => `<meta name="twitter:image" content="${escImg}">`)
+    .replace(/<meta name="twitter:image:alt" content="[^"]*">/i, () => `<meta name="twitter:image:alt" content="${escAlt}">`);
 
   const ldScript = `<script id="ld-json" type="application/ld+json">${safeJsonLd(seo.jsonLd)}</script>`;
   if (/<script id="ld-json" type="application\/ld\+json">[\s\S]*?<\/script>/i.test(out)) {
-    out = out.replace(/<script id="ld-json" type="application\/ld\+json">[\s\S]*?<\/script>/i, ldScript);
+    out = out.replace(/<script id="ld-json" type="application\/ld\+json">[\s\S]*?<\/script>/i, () => ldScript);
   } else {
-    out = out.replace('</head>', `  ${ldScript}\n</head>`);
+    out = out.replace('</head>', () => `  ${ldScript}\n</head>`);
   }
   return out;
 }
