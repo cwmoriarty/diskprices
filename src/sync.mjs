@@ -105,7 +105,7 @@ export async function runSync(db, { only = null, logger = console } = {}) {
         });
         logger.log(`[sync] ${adapter.name}: ${listings.length} items (${storageCount} storage, ${ramCount} ram, ${cpuCount} cpu, ${gpuCount} gpu)`);
       } catch (err) {
-        const now = syncedAt || new Date().toISOString();
+        const now = new Date().toISOString();
         upsertSource(db, {
           slug: adapter.slug,
           name: adapter.name,

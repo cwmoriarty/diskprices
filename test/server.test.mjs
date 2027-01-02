@@ -98,6 +98,23 @@ test('HTTP server serves UI, listings API, and sources API', async () => {
     // Path traversal blocked
     const badRes = await fetch(`${base}/..%2Fpackage.json`);
     assert.ok(badRes.status === 403 || badRes.status === 404);
+
+    // Malformed percent-encoding returns 400 instead of 500
+    const badUriRes = await fetch(`${base}/%E0%A4%A`);
+    assert.equal(badUriRes.status, 400);
+
+    // Cross-origin POST /api/sync is rejected
+    const csrfRes = await fetch(`${base}/api/sync`, {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(csrfRes.status, 403);
+
+    const crossSiteRes = await fetch(`${base}/api/sync`, {
+      method: 'POST',
+      headers: { 'Sec-Fetch-Site': 'cross-site' },
+    });
+    assert.equal(crossSiteRes.status, 403);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     db.close();

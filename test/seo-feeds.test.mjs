@@ -197,3 +197,58 @@ test('selectTopDeals, buildRssXml, and buildJsonFeed rank below-median deals & p
   assert.equal(seoCache.routes['/ram']?.canonicalUrl, 'https://ramprices.app/');
   assert.equal(seoCache.routes['/cpus']?.canonicalUrl, 'https://cpuprices.app/');
 });
+
+test('injectSeoIntoHtml preserves $ tokens literally and RSS/JSON-LD reject non-HTTP(S) URLs', () => {
+  const sampleHtml = [
+    '<html><head>',
+    '<title>Old</title>',
+    '<meta name="description" content="Old">',
+    '<link rel="canonical" href="https://diskprices.app/">',
+    '<meta property="og:title" content="Old">',
+    '<meta property="og:description" content="Old">',
+    '<meta property="og:url" content="https://diskprices.app/">',
+    '<meta property="og:image" content="https://diskprices.app/og-card.png">',
+    '<meta property="og:image:alt" content="Old">',
+    '<meta name="twitter:title" content="Old">',
+    '<meta name="twitter:description" content="Old">',
+    '<meta name="twitter:image" content="https://diskprices.app/og-card.png">',
+    '<meta name="twitter:image:alt" content="Old">',
+    '<script id="ld-json" type="application/ld+json">{}</script>',
+    '</head><body>MARKER_BODY</body></html>',
+  ].join('\n');
+
+  const out = injectSeoIntoHtml(sampleHtml, {
+    title: "Drive $$200 $' $&",
+    description: "Deal $' $& $$",
+    canonicalUrl: 'https://diskprices.app/',
+    ogImageUrl: 'https://diskprices.app/og-card.png',
+    ogAlt: "alt $'",
+    jsonLd: { name: "Test $$200 $' $&" },
+  });
+  assert.equal(out.split('MARKER_BODY').length - 1, 1);
+  assert.ok(out.includes("<title>Drive $$200 $' $&amp;</title>"));
+
+  const badListing = {
+    id: 'bad:1',
+    category: 'storage',
+    disk_type: 'internal_hdd',
+    capacity_gb: 14000,
+    total_price: 100,
+    prev_price: 150,
+    price_per_gb: 0.007,
+    price_per_tb: 7.14,
+    condition: 'used',
+    retailer: 'unknown',
+    retailer_name: 'Unknown',
+    title: 'Test Drive 14TB',
+    url: 'javascript:alert(1)',
+  };
+
+  const seo = buildRouteSeoMetadata(resolveSeoRoute('/storage'), { items: [badListing] });
+  const offer = seo.jsonLd['@graph'][1].mainEntity.itemListElement[0].item.offers;
+  assert.equal(offer.url, undefined);
+
+  const rss = buildRssXml({ storage: [badListing] }, { scope: 'storage', generatedAt: '2026-12-14T09:00:00Z' });
+  assert.ok(!rss.includes('javascript:'));
+  assert.ok(rss.includes('<link>https://diskprices.app/</link>'));
+});

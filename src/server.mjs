@@ -98,7 +98,12 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-      const pathname = decodeURIComponent(url.pathname);
+      let pathname;
+      try {
+        pathname = decodeURIComponent(url.pathname);
+      } catch {
+        return sendJson(req, res, 400, { error: 'Invalid URL encoding' });
+      }
 
       if (pathname === '/api/health' && req.method === 'GET') {
         return sendJson(req, res, 200, {
@@ -156,6 +161,21 @@ export function createAppServer({ db, publicDir = DEFAULT_PUBLIC_DIR, syncFn = r
       }
 
       if (pathname === '/api/sync' && req.method === 'POST') {
+        const origin = req.headers.origin;
+        const secFetchSite = req.headers['sec-fetch-site'] || '';
+        if (secFetchSite === 'cross-site') {
+          return sendJson(req, res, 403, { error: 'Forbidden origin' });
+        }
+        if (origin) {
+          try {
+            const oh = new URL(origin).hostname.toLowerCase();
+            if (oh !== 'localhost' && oh !== '127.0.0.1' && oh !== '[::1]') {
+              return sendJson(req, res, 403, { error: 'Forbidden origin' });
+            }
+          } catch {
+            return sendJson(req, res, 403, { error: 'Invalid origin' });
+          }
+        }
         const onlyParam = url.searchParams.get('only');
         const only = onlyParam ? onlyParam.split(',').filter(Boolean) : null;
         const summary = await triggerSync(only);
